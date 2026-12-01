@@ -870,6 +870,7 @@ async function showText(ref: TextRef, focus: boolean): Promise<HTMLElement | und
   const resource = textResource(ref.path);
   if (!resource) return undefined;
   await view.show(resource.path, resource.mediaType);
+  docBlocks();
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
   setPlace(blockOf(el) ?? docBlocks()[0]);
@@ -981,7 +982,13 @@ let blocksCache: { path: string; blocks: HTMLElement[] } | undefined;
 
 function docBlocks(): HTMLElement[] {
   if (!view.currentPath) return [];
-  if (blocksCache?.path !== view.currentPath) blocksCache = { path: view.currentPath, blocks: view.blocks() };
+  if (blocksCache?.path !== view.currentPath) {
+    blocksCache = { path: view.currentPath, blocks: view.blocks() };
+    // Every paragraph can take focus (only the place is in the Tab order), so a screen reader that
+    // moves focus with its reading cursor (NVDA: "Automatically set system focus to focusable
+    // elements") moves the place too, and reading aloud starts where the screen reader is.
+    for (const el of blocksCache.blocks) if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+  }
   return blocksCache.blocks;
 }
 
@@ -1036,11 +1043,12 @@ function isOnScreen(el: HTMLElement): boolean {
   return box.bottom > area.top && box.top < area.bottom;
 }
 
-// Alt+Down and Alt+Up move by heading everywhere except the book's text box in screen
-// reader mode, where screen reader add-ons use them (NVDA's sentenceNav: next and previous
-// sentence). There H and Shift+H move by heading instead.
+// Alt+Shift+Down and Alt+Shift+Up move by heading. So do Alt+Down and Alt+Up, unless the
+// screen reader takes them first: NVDA's SentenceNav add-on uses them for next and previous
+// sentence everywhere, and Reader never sees them. In screen reader mode's text box, H and
+// Shift+H move by heading instead.
 document.addEventListener('keydown', (event) => {
-  if (!event.altKey || event.ctrlKey || event.shiftKey || event.metaKey) return;
+  if (!event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
   if (event.target === ui.plain || plain.hasFocus || document.querySelector('dialog:modal, dialog[aria-modal="true"][open]')) return;
   event.preventDefault();
@@ -1240,7 +1248,7 @@ async function onSpeechFinished(): Promise<void> {
     return;
   }
   await view.show(next.path, next.mediaType);
-  speech.load(next.path, view.blocks(), 0, view.lang);
+  speech.load(next.path, [...docBlocks()], 0, view.lang);
   speech.play();
 }
 
