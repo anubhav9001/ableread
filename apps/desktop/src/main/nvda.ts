@@ -13,7 +13,9 @@ export class Nvda {
   private constructor(private readonly log: AppLog) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const k = require('koffi') as typeof import('koffi');
-    const dir = app.isPackaged ? path.join(process.resourcesPath, 'nvda') : path.join(app.getAppPath(), 'vendor', 'nvda');
+    // The DLL must match Reader's own processor type (x64 or arm64), not NVDA's: the installer for
+    // each one carries its own copy (vendor/nvda/<arch>).
+    const dir = app.isPackaged ? path.join(process.resourcesPath, 'nvda') : path.join(app.getAppPath(), 'vendor', 'nvda', process.arch);
     const lib = k.load(path.join(dir, 'nvdaControllerClient.dll'));
     this.api = {
       testIfRunning: lib.func('uint32 __stdcall nvdaController_testIfRunning()'),
