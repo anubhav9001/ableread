@@ -995,12 +995,18 @@ function setPlace(el: HTMLElement | undefined): void {
   if (place?.isConnected) place.tabIndex = -1;
   place = el;
   if (el) el.tabIndex = 0;
-  if (srMode && !followingCaret && plain.ready) {
-    const offset = placeOffset();
-    if (offset !== undefined) plain.place(offset);
-  }
+  // While reading aloud the text cursor stays put, so the screen reader doesn't read each phrase
+  // over the voice (Narrator reads every line the cursor arrives at); it catches up on pause.
+  if (!isPlaying()) placeCaret();
   updateNow();
   savePosition();
+}
+
+/** Screen reader mode: puts the text cursor at the place. */
+function placeCaret(): void {
+  if (!srMode || followingCaret || !plain.ready) return;
+  const offset = placeOffset();
+  if (offset !== undefined) plain.place(offset);
 }
 
 function focusPlace(): void {
@@ -1177,7 +1183,11 @@ function togglePlay(): void {
 }
 
 function onPlayState(playing: boolean): void {
-  if (!playing) showReading(undefined);
+  if (!playing) {
+    showReading(undefined);
+    // The text cursor stayed put while reading aloud: it moves to where reading stopped.
+    placeCaret();
+  }
   setButton(ui.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
 }
 
