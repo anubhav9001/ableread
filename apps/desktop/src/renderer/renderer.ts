@@ -1037,6 +1037,34 @@ document.addEventListener('keydown', (event) => {
   handle(event.key === 'ArrowDown' ? 'next-heading' : 'prev-heading');
 });
 
+// Tab and Shift+Tab go round within the page. From the first control (Skip to book text),
+// Shift+Tab left the page, and Windows put the keyboard in the app's own menu (Help); from the
+// last, Tab did the same. Dialogs keep their own order (they are modal).
+document.addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (document.querySelector('dialog:modal, dialog[aria-modal="true"][open]') || menuBar?.active) return;
+    const stops = [...document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')].filter(
+      (el) =>
+        el.tabIndex >= 0 && !el.hidden && !(el as HTMLButtonElement).disabled && el.offsetParent !== null &&
+        !el.closest('[hidden], dialog, #ui-menubar'),
+    );
+    if (stops.length < 2) return;
+    const first = stops[0]!;
+    const last = stops[stops.length - 1]!;
+    const here = document.activeElement;
+    if (event.shiftKey && (here === first || here === document.body)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && here === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  },
+  true,
+);
+
 let tabbing = false;
 document.addEventListener('keydown', (event) => (tabbing = event.key === 'Tab'), true);
 document.addEventListener('mousedown', () => (tabbing = false), true);
@@ -1529,11 +1557,11 @@ function updateNow(): void {
 
 /** eBraille: switches between print text (translated) and the braille itself, and reopens the book. */
 async function toggleBraillePrint(): Promise<void> {
+  // Only in an eBraille book: elsewhere it changes nothing (a tester pressed it in an EPUB).
+  if (!book || book.format !== 'ebraille') return announce('This works only in eBraille books.');
   settings.brailleAsPrint = settings.brailleAsPrint === false;
   saveSettings();
-  const now = settings.brailleAsPrint ? 'print text' : 'braille';
-  if (!book || book.format !== 'ebraille') return announce(`eBraille books will show as ${now}.`);
-  await openBook(book, `Showing ${now}.`);
+  await openBook(book, `Showing ${settings.brailleAsPrint ? 'print text' : 'braille'}.`);
 }
 
 function whereAmI(): void {

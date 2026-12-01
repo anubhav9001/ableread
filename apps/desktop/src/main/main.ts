@@ -397,6 +397,21 @@ function menuAccelerator(accelerator: string): (() => void) | undefined {
     // placeholder (the book text) comes back to the box (see native-host.ts).
     toPage();
     item.click(undefined, window, window?.webContents);
+    // A command that leaves focus where it was (Faster, Slower, the eBraille switch…) gave no
+    // focus event, so the keyboard stayed with the page and the arrow keys stopped moving through
+    // the book. Unless the command moved focus or opened a dialog, the box gets it back.
+    setTimeout(() => {
+      if (!window || !nativeBox?.shown || nativeBox.hasKeyboard) return;
+      window.webContents
+        .executeJavaScript("document.activeElement?.id === 'ui-plain-native' && !document.querySelector('dialog[open]')")
+        .then((stay: boolean) => {
+          if (stay && nativeBox?.shown && !nativeBox.hasKeyboard && window?.isFocused()) {
+            log.info('native', 'Keyboard back to the box after the shortcut');
+            nativeBox.focus();
+          }
+        })
+        .catch(() => undefined);
+    }, 250);
   };
 }
 
