@@ -5,3 +5,4 @@ export { configureMath, isDisplayMath, langOf, mathDescription, mathSpeech, prep
 export { headingLevelOf, markContentsHeadings, setBookContents } from './contents-headings.js';
 export { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayColours, displayCss, normalizeDisplay, type DisplaySettings } from './display.js';
 export { brailleTable, brailleToPrint, clearBrailleToPrint, prepareBrailleToPrint, printLanguage, showingBrailleAsPrint, translateNavLabels } from './braille.js';
+export { showReading, spokenRange, spokenSpan, spokenText, type SpokenText } from './speech-text.js';

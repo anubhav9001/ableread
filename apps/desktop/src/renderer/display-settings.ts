@@ -38,6 +38,8 @@ export class DisplaySettingsView {
     this.colour('bg', 'Background colour');
     this.fieldset.append(this.custom);
     this.check('hidePages', 'Hide printed page numbers in the text');
+    this.select('highlight', 'Highlight while reading aloud', DISPLAY_CHOICES.highlight);
+    this.select('highlightColour', 'Highlight colour', DISPLAY_CHOICES.highlightColour);
     const reset = document.createElement('button');
     reset.type = 'button';
     reset.textContent = 'Reset display settings';
@@ -47,6 +49,11 @@ export class DisplaySettingsView {
     });
     this.fieldset.append(reset);
     this.apply();
+  }
+
+  /** The settings now (the highlight while reading aloud is applied by the renderer). */
+  get current(): DisplaySettings {
+    return this.settings;
   }
 
   /** Shows the current settings in the controls (when Settings opens). */

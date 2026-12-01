@@ -27,6 +27,13 @@ export interface DisplaySettings {
   bg: string;
   /** Hide printed page numbers in the text. */
   hidePages: boolean;
+  /**
+   * What is highlighted while the book is read aloud with the device voice: the phrase (the
+   * paragraph or line being read), the sentence, the word, or nothing. Recorded narration
+   * highlights its phrases.
+   */
+  highlight: 'phrase' | 'sentence' | 'word' | 'off';
+  highlightColour: 'yellow' | 'green' | 'blue' | 'pink' | 'underline';
 }
 
 export const DEFAULT_DISPLAY: DisplaySettings = {
@@ -42,6 +49,8 @@ export const DEFAULT_DISPLAY: DisplaySettings = {
   fg: '#000000',
   bg: '#ffffff',
   hidePages: false,
+  highlight: 'phrase',
+  highlightColour: 'yellow',
 };
 
 /** The choices, with the words each app shows for them. */
@@ -87,7 +96,28 @@ export const DISPLAY_CHOICES = {
     ['sepia', 'Dark brown on cream (sepia)'],
     ['custom', 'Your own colours'],
   ],
+  highlight: [
+    ['phrase', 'By phrase (the paragraph or line being read)'],
+    ['sentence', 'By sentence'],
+    ['word', 'By word'],
+    ['off', 'Off'],
+  ],
+  highlightColour: [
+    ['yellow', 'Yellow'],
+    ['green', 'Green'],
+    ['blue', 'Light blue'],
+    ['pink', 'Pink'],
+    ['underline', 'Underline only'],
+  ],
 } as const;
+
+const HIGHLIGHTS: Record<DisplaySettings['highlightColour'], [bg: string, fg: string] | undefined> = {
+  yellow: ['#ffe066', '#000000'],
+  green: ['#a8eba8', '#000000'],
+  blue: ['#bcd8ff', '#000000'],
+  pink: ['#ffc2dc', '#000000'],
+  underline: undefined,
+};
 
 const FONTS: Record<Exclude<DisplaySettings['font'], 'book'>, string> = {
   sans: '"Segoe UI", Roboto, "Noto Sans", system-ui, sans-serif',
@@ -124,6 +154,8 @@ export function normalizeDisplay(value: unknown): DisplaySettings {
     fg: colour(v.fg, DEFAULT_DISPLAY.fg),
     bg: colour(v.bg, DEFAULT_DISPLAY.bg),
     hidePages: v.hidePages === true,
+    highlight: pick('highlight', v.highlight, DEFAULT_DISPLAY.highlight),
+    highlightColour: pick('highlightColour', v.highlightColour, DEFAULT_DISPLAY.highlightColour),
   };
 }
 
@@ -165,5 +197,22 @@ export function displayCss(scope: string, s: DisplaySettings, base: number, pad 
     rules.push(`${scope} .current-phrase, ${scope} .current-phrase * { color: var(--highlight-fg) !important; background-color: var(--highlight-bg) !important; }`);
   }
   if (s.hidePages) rules.push(`${scope} :is(${PAGE_MARKERS}), ${scope} .pagebreak { display: none !important; }`);
+  // The highlight while reading aloud: the phrase (.current-phrase, each app's class), or the
+  // sentence or word (the reader-reading highlight, speech-text.ts), in the chosen colour.
+  const mark = HIGHLIGHTS[s.highlightColour];
+  const look = mark
+    ? `background-color: ${mark[0]} !important; color: ${mark[1]} !important;`
+    : 'background-color: transparent !important; color: inherit !important; text-decoration: underline 3px !important; text-underline-offset: 3px;';
+  if (s.highlight === 'phrase') {
+    rules.push(`${scope} .current-phrase, ${scope} .current-phrase * { ${look} }`);
+    if (!mark) rules.push(`${scope} .current-phrase { outline: none !important; }`);
+  } else {
+    // The phrase stays marked only by a thin outline, so a sighted helper sees where reading is.
+    rules.push(`${scope} .current-phrase, ${scope} .current-phrase * { background-color: transparent !important; color: inherit !important; }`);
+    rules.push(`${scope} .current-phrase { outline: ${s.highlight === 'off' ? 'none' : '1px dotted currentColor'} !important; }`);
+    if (s.highlight !== 'off') {
+      rules.push(`::highlight(reader-reading) { ${mark ? `background-color: ${mark[0]}; color: ${mark[1]};` : 'text-decoration: underline 3px; text-underline-offset: 3px;'} }`);
+    }
+  }
   return rules.join('\n');
 }

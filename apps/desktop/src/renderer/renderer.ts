@@ -27,7 +27,11 @@ import {
   prepareBrailleToPrint,
   setBookContents,
   showingBrailleAsPrint,
+  showReading,
+  spokenRange,
+  spokenSpan,
   translateNavLabels,
+  type SpokenText,
 } from '@accessible-reader/web-view';
 import { Bookmarks, type Spot } from './bookmarks';
 import { CatalogBrowser } from './catalog-browser';
@@ -144,7 +148,7 @@ const view = new DocumentView(ui.text, bookUrl, (target) => {
   rememberSpot();
   void goToText(target, true);
 });
-const speech = new SpeechPlayer({ block: onSpeechBlock, state: onPlayState, finished: () => void onSpeechFinished() });
+const speech = new SpeechPlayer({ block: onSpeechBlock, state: onPlayState, finished: () => void onSpeechFinished(), word: onSpeechWord });
 const library = new LibraryView(
   {
     dialog: $<HTMLDialogElement>('ui-library-dialog'),
@@ -1173,6 +1177,7 @@ function togglePlay(): void {
 }
 
 function onPlayState(playing: boolean): void {
+  if (!playing) showReading(undefined);
   setButton(ui.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
 }
 
@@ -1186,7 +1191,20 @@ function onClip(index: number): void {
   savePosition();
 }
 
+/**
+ * The device voice reached a word: highlight it, or its sentence, as Settings, Display, Highlight
+ * while reading aloud asks (shared rules in web-view, display.ts and speech-text.ts).
+ */
+function onSpeechWord(_el: HTMLElement, spoken: SpokenText, at: number, length: number): void {
+  const unit = display.current.highlight;
+  if (unit !== 'sentence' && unit !== 'word') return;
+  const span = unit === 'word' ? ([at, at + length] as [number, number]) : spokenSpan(spoken.text, at, 'sentence', view.lang);
+  if (span) showReading(spokenRange(spoken, span[0], span[1]));
+}
+
 function onSpeechBlock(_index: number, el: HTMLElement): void {
+  // A new phrase: the last one's word or sentence highlight goes (the next word sets it again).
+  showReading(undefined);
   view.highlightElement(el);
   setPlace(el);
   // When stepping by hand, move the screen reader to the new phrase; never while reading aloud.

@@ -1,9 +1,11 @@
-import { speakableText } from '@accessible-reader/web-view';
+import { spokenText, type SpokenText } from '@accessible-reader/web-view';
 export interface SpeechEvents {
   block(index: number, element: HTMLElement): void;
   state(playing: boolean): void;
   /** Reached the end of the loaded blocks while playing; the caller loads the next document or stops. */
   finished(): void;
+  /** The voice reached a word: its place in the block's spoken text (for highlighting it or its sentence). */
+  word?(element: HTMLElement, spoken: SpokenText, at: number, length: number): void;
 }
 
 /** Reads text blocks aloud with the device's voices (Windows SAPI/OneCore voices in Electron). */
@@ -75,8 +77,13 @@ export class SpeechPlayer {
     const el = this.blocks[this.index];
     if (!el) return;
     speechSynthesis.cancel();
-    // Equations as words (data-speech, see math.ts), not their symbols run together.
-    const u = new SpeechSynthesisUtterance(speakableText(el) || (el.innerText || el.textContent || '').trim());
+    // The text as on screen, equations as words (data-speech, see math.ts), with where each
+    // character came from, so the word being read can be highlighted (speech-text.ts).
+    const spoken = spokenText(el);
+    const u = new SpeechSynthesisUtterance(spoken.text || (el.innerText || el.textContent || '').trim());
+    u.onboundary = (e) => {
+      if (this.utterance === u && e.name === 'word') this.events.word?.(el, spoken, e.charIndex, e.charLength || 1);
+    };
     u.rate = this.rate;
     if (this.lang) u.lang = this.lang;
     const voice = this.voice ? speechSynthesis.getVoices().find((v) => v.name === this.voice) : undefined;
