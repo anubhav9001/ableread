@@ -46,6 +46,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       onBlock: _onBlock,
       onState: _onPlayState,
       onFinished: _onSpeechFinished,
+      onWord: (index, start, end) => _bridge.call('spokenWord', [index, start, end]),
       onVoiceFailed: () => _announce(
           "The phone's reading voice could not be started. If this copy of the app is a Dual App, "
           'open the normal copy instead, or check Text-to-speech in accessibility settings.'));
@@ -323,6 +324,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (mounted) setState(() => _playing = _isPlaying);
     // While reading aloud the app itself knows the place; following the screen reader is for when it is quiet.
     _bridge.call('setTracking', [!_isPlaying]);
+    // The word or sentence highlight goes when reading stops.
+    if (!_isPlaying) _bridge.call('spokenWord', [-1, 0, 0]);
   }
 
   void _onClip(int index) {
@@ -336,6 +339,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _doc?.index = index;
     // The screen reader stays on the button pressed (see _sayBlock), so it can be pressed again.
     _bridge.call('highlightBlock', [index, false]);
+    // A new phrase: the last word or sentence highlight goes (the next word sets it again).
+    _bridge.call('spokenWord', [-1, 0, 0]);
     _updateLocation();
     _scheduleSave();
   }

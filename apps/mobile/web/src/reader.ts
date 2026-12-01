@@ -25,7 +25,11 @@ import {
   normalizeDisplay,
   prepareBrailleToPrint,
   setBookContents,
+  showReading,
   speakableText,
+  spokenRange,
+  spokenSpan,
+  spokenText,
   translateNavLabels,
 } from '@accessible-reader/web-view';
 
@@ -130,8 +134,9 @@ function describeDoc(index: number): TextDoc {
     path: view.currentPath!,
     index,
     lang: view.lang,
-    // Equations as their words (data-speech; see math.ts), not their symbols run together.
-    blocks: blocks.map((b) => ({ text: speakableText(b) || (b.innerText || b.textContent || '').trim(), heading: headingLevel(b) })),
+    // The text as on screen, equations as their words (data-speech; see math.ts), from the same
+    // map the word highlight uses (speech-text.ts), so the voice's word positions match the page.
+    blocks: blocks.map((b) => ({ text: spokenText(b).text || (b.innerText || b.textContent || '').trim(), heading: headingLevel(b) })),
   };
 }
 
@@ -491,6 +496,19 @@ const methods = {
     document.documentElement.style.setProperty('--font-scale', String(scale));
     fontScale = scale;
     showDisplay();
+  },
+
+  /**
+   * The phone's voice reached a word of block `index` (start and end in its spoken text):
+   * highlight the word or its sentence, as Settings, Display asks; -1 clears it.
+   */
+  spokenWord(index: number, start: number, end: number) {
+    const el = index >= 0 ? blocks[index] : undefined;
+    const unit = displaySettings.highlight;
+    if (!el || (unit !== 'word' && unit !== 'sentence')) return showReading(undefined);
+    const spoken = spokenText(el);
+    const span = unit === 'word' ? ([start, end] as [number, number]) : spokenSpan(spoken.text, start, 'sentence', book?.metadata.language ?? '');
+    showReading(span ? spokenRange(spoken, span[0], span[1]) : undefined);
   },
 
   /** How the book's text looks (Settings, Display; shared rules in web-view, display.ts). */

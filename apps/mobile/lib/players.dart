@@ -144,9 +144,16 @@ class RecordedPlayer {
 
 /// Reads text blocks aloud with the phone's text-to-speech voice.
 class SpeechReader {
-  SpeechReader({required this.onBlock, required this.onState, required this.onFinished, required this.onVoiceFailed}) {
+  SpeechReader({required this.onBlock, required this.onState, required this.onFinished, required this.onVoiceFailed, this.onWord}) {
     _tts.setCompletionHandler(_onDone);
+    // Word positions as the voice reads (Android 8 and later), for the word or sentence highlight.
+    _tts.setProgressHandler((text, start, end, word) {
+      if (playing && _speaking == _token) onWord?.call(index, start, end);
+    });
   }
+
+  /// The voice reached a word of block `index`: its start and end in the block's text.
+  final void Function(int index, int start, int end)? onWord;
 
   final void Function(int index) onBlock;
   final void Function(bool playing) onState;

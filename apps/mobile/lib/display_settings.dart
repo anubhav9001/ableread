@@ -29,6 +29,13 @@ final displayChoices = <String, List<(Object, String)>>{
     ('sepia', 'Dark brown on cream (sepia)'),
     ('custom', 'Your own colours'),
   ],
+  'highlight': [
+    ('phrase', 'By phrase (the paragraph or line being read)'),
+    ('sentence', 'By sentence'),
+    ('word', 'By word'),
+    ('off', 'Off'),
+  ],
+  'highlightColour': [('yellow', 'Yellow'), ('green', 'Green'), ('blue', 'Light blue'), ('pink', 'Pink'), ('underline', 'Underline only')],
 };
 
 /// Colours to pick from for "Your own colours" (no colour wheel: named colours read well with TalkBack).
@@ -62,6 +69,8 @@ const _defaults = <String, Object>{
   'fg': '#000000',
   'bg': '#ffffff',
   'hidePages': false,
+  'highlight': 'phrase',
+  'highlightColour': 'yellow',
 };
 
 /// Settings, Display: how the book's text looks. Each choice is saved at once; the reader applies
@@ -171,6 +180,8 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
                 title: const Text('Background colour'), subtitle: Text(_colourName('${_d['bg']}')), onTap: () => _chooseColour('bg', 'Background colour')),
           ],
           toggle('hidePages', 'Hide printed page numbers in the text'),
+          choice('highlight', 'Highlight while reading aloud'),
+          choice('highlightColour', 'Highlight colour'),
           ListTile(
             title: const Text('Reset display settings'),
             leading: const Icon(Icons.restart_alt),
