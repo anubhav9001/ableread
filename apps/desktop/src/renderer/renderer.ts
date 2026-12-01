@@ -1187,6 +1187,10 @@ function onPlayState(playing: boolean): void {
     showReading(undefined);
     // The text cursor stayed put while reading aloud: it moves to where reading stopped.
     placeCaret();
+    // Text mode: the screen reader goes on from where reading stopped, if it was in the book text
+    // (focus on a button that paused, such as Play, stays there).
+    const active = document.activeElement;
+    if (!srMode && place?.isConnected && active !== place && (active === document.body || ui.text.contains(active))) view.focus(place);
   }
   setButton(ui.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
 }
