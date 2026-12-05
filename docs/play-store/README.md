@@ -5,7 +5,7 @@ Everything needed to fill in Google Play Console for AbleRead, in the order Play
 | | |
 |---|---|
 | App ID (package name) | `org.saksham.ableread` (permanent) |
-| App bundle | `AbleRead-0.13.0.aab` (version 0.13.0, version code 28), in the release folders |
+| App bundle | `AbleRead-0.13.0.aab` (version 0.13.0, version code 29), in the release folders |
 | Signing | Play App Signing: Google keeps the app signing key; our keystore (see `apps/mobile/android/key.properties`, not in git) is the **upload key** |
 | Category | Books & Reference |
 | Privacy policy URL | https://github.com/anubhav9001/accessible-reader/blob/main/docs/privacy-policy.md |
