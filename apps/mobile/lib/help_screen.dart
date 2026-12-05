@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app_log.dart';
 import 'app_version.dart';
@@ -7,6 +8,9 @@ import 'app_version.dart';
 /// "Reading commands": what every button and menu item in the app does.
 class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
+
+  static const privacyPolicyUrl =
+      'https://github.com/anubhav9001/accessible-reader/blob/main/docs/privacy-policy.md';
 
   static const _sections = <(String, List<(String, String)>)>[
     (
@@ -93,6 +97,15 @@ class HelpScreen extends StatelessWidget {
               ),
           ],
           const Padding(padding: EdgeInsets.only(top: 24), child: AppVersionText()),
+          // Google Play requires a link to the privacy policy inside the app.
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.privacy_tip_outlined),
+              label: const Text('Privacy policy'),
+              onPressed: () => launchUrl(Uri.parse(privacyPolicyUrl), mode: LaunchMode.externalApplication),
+            ),
+          ),
           // Tester builds keep a log; copying it lets a tester paste it into a report.
           if (AppLog.enabled)
             Padding(

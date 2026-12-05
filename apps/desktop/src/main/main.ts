@@ -335,6 +335,7 @@ function buildMenu(): void {
         item('&Reading commands', 'help', 'F1'),
         { type: 'separator' },
         { label: 'Report a &problem…', click: () => void shell.openExternal('https://github.com/anubhav9001/accessible-reader/issues/new/choose') },
+        { label: 'Pri&vacy policy', click: () => void shell.openExternal('https://github.com/anubhav9001/accessible-reader/blob/main/docs/privacy-policy.md') },
         ...(log.enabled
           ? [{ label: 'Open &log folder', click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
           : []),
