@@ -1,0 +1,447 @@
+"""AbleRead 0.13.0 test plan and test cases workbook."""
+import sys
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.formatting.rule import FormulaRule
+from openpyxl.workbook.defined_name import DefinedName
+
+OUT = sys.argv[1]
+F = 'Arial'
+H1 = Font(name=F, size=16, bold=True, color='17306B')
+H2 = Font(name=F, size=12, bold=True, color='17306B')
+B = Font(name=F, size=11, bold=True)
+N = Font(name=F, size=11)
+HEAD = Font(name=F, size=11, bold=True, color='FFFFFF')
+NAVY = PatternFill('solid', fgColor='17306B')
+FILL = PatternFill('solid', fgColor='FFF2CC')  # cells testers fill in
+NEW = PatternFill('solid', fgColor='E2EFDA')
+WRAP = Alignment(wrap_text=True, vertical='top')
+thin = Side(style='thin', color='BFBFBF')
+BOX = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+RESULTS = ['Pass', 'Fail', 'Partly works', 'Blocked', 'Not tested', 'Not applicable']
+
+wb = Workbook()
+
+# ---------------------------------------------------------------- Test plan
+ws = wb.active
+ws.title = 'Test plan'
+ws.sheet_properties.tabColor = '17306B'
+ws.column_dimensions['A'].width = 28
+ws.column_dimensions['B'].width = 100
+rows = [
+    ('h1', 'AbleRead 0.13.0: test plan'),
+    ('p', 'Prepared by', 'Anubhav Mitra, Saksham'),
+    ('p', 'Version under test', 'AbleRead 0.13.0 (Android build 28), released 4 December 2026'),
+    ('p', 'Please return by', 'Friday 11 December 2026, or tell us if you need longer'),
+    ('h2', '1. Purpose'),
+    ('p', 'Why we test', 'Reader is now called AbleRead, with a new logo. This version also changes how reading aloud and your screen reader work together in screen reader mode on Windows. We want to know that the new name installs cleanly over Reader, that the fixes work for you, and that nothing that worked before has stopped working.'),
+    ('h2', '2. What to test'),
+    ('p', 'In scope', 'Installing over Reader and the new name; getting books (your device, Project Gutenberg, Sugamya Pustakalaya); the reading modes; reading aloud; every navigation command; table of contents, bookmarks, Go back; screen reader mode on Windows; reading with TalkBack on Android; settings and display; eBraille; help and the app log.'),
+    ('p', 'Most important this time', 'Test cases marked "Yes" in the column "New in 0.13.0" (green rows): screen reader mode while reading aloud on Windows, and the new name. Please do these first.'),
+    ('p', 'Not in scope', 'Tactile graphics in eBraille PDFs, searching Sugamya by language, and reading aloud with the phone screen locked: these are known limits, listed in the release notes.'),
+    ('h2', '3. What you need'),
+    ('p', 'Devices', 'A Windows 10 or 11 PC (64-bit), a Windows PC with an ARM processor if you have one, and/or an Android phone with Android 7 or later. You don\'t need all of them: test what you have.'),
+    ('p', 'Files', 'From Reader tester builds / 0.13.0 (Saksham OneDrive) or Reader experimental app / 0.13.0 (DAISY SharePoint): AbleRead-Setup-0.13.0.exe (Windows), AbleRead-Setup-0.13.0-arm64.exe (Windows on ARM), AbleRead-0.13.0.apk (Android).'),
+    ('p', 'Screen readers', 'NVDA (with and without the SentenceNav add-on if you use it), JAWS or Narrator on Windows; TalkBack on Android. Note which one you used on the "Tester details" sheet.'),
+    ('p', 'Books', 'At least one EPUB with headings and page numbers, one DAISY book (a Sugamya DAISY book is ideal), and if you can, an eBraille book and a book with recorded narration. Sugamya Pustakalaya books work well: for example The Making of Modern South Africa has page numbers.'),
+    ('h2', '4. How to fill in this workbook'),
+    ('p', 'Step 1', 'Fill in the "Tester details" sheet: the yellow cells in column B.'),
+    ('p', 'Step 2', 'Go to the "Test cases" sheet. Each row is one test. Read the columns Preconditions, Steps and Expected result, then do the steps.'),
+    ('p', 'Step 3', 'In column "Result", choose one: Pass, Fail, Partly works, Blocked (couldn\'t try it because something else failed), Not tested, or Not applicable (for example an Android test when you only have Windows). The cell has a list: press Alt+Down Arrow to open it.'),
+    ('p', 'Step 4', 'For anything that isn\'t Pass, write what happened in "What happened". If something went wrong, put the time in "Time (for the log)", so we can find that moment in the app log.'),
+    ('p', 'Step 5', 'The "Summary" sheet counts your results by area as you go. You don\'t need to fill it in.'),
+    ('p', 'Step 6', 'Reply to the tester mail with this workbook and the app log attached. Windows: Help, Open log folder, attach reader.log (and reader.old.log if there is one). Android: Help, Copy the app log, then paste it into the mail.'),
+    ('p', 'Yellow cells', 'Only the yellow cells are for you to fill in. Everything else is the test itself.'),
+    ('p', 'Green rows', 'New or changed in 0.13.0. Please test these first.'),
+    ('p', 'Screen reader tip', 'In Excel, each sheet\'s first row holds the column names, and the test cases are an Excel table, so NVDA and JAWS read the column name as you move across a row. Ctrl+Home goes to the top; Ctrl+Down Arrow goes to the last row.'),
+    ('h2', '5. Example of a filled-in row'),
+    ('p', 'Test case', 'SR-08: Next page in screen reader mode, paused'),
+    ('p', 'Result', 'Fail'),
+    ('p', 'What happened', 'Pressed Alt+Page Down on page 41. AbleRead said "Page 42, the hills were...", but NVDA read current line as "the river..." which is two lines further on.'),
+    ('p', 'Time (for the log)', '10:42'),
+    ('p', 'Notes', 'Book: Inner Engineering, Sugamya DAISY. Happens every time.'),
+    ('h2', '6. Priority and when testing is done'),
+    ('p', 'High', 'Must work for the app to be usable, or new in this version. Please test all of these.'),
+    ('p', 'Medium', 'Important everyday features. Test as many as you can.'),
+    ('p', 'Low', 'Nice to check if you have time.'),
+    ('p', 'Done when', 'Every High test has a result, and anything that failed is described with a time and the app log attached.'),
+    ('h2', '7. Contact'),
+    ('p', 'Questions', 'Reply to the tester mail, or use Help, Report a problem in the app.'),
+]
+r = 1
+for row in rows:
+    kind = row[0]
+    if kind == 'h1':
+        ws.cell(r, 1, row[1]).font = H1
+        r += 2
+        continue
+    if kind == 'h2':
+        r += 1 if r > 3 else 0
+        ws.cell(r, 1, row[1]).font = H2
+        r += 1
+        continue
+    a = ws.cell(r, 1, row[1]); a.font = B; a.alignment = WRAP
+    b = ws.cell(r, 2, row[2]); b.font = N; b.alignment = WRAP
+    if row[1] == 'Yellow cells':
+        b.fill = FILL
+    if row[1] == 'Green rows':
+        b.fill = NEW
+    r += 1
+
+# ---------------------------------------------------------------- Tester details
+td = wb.create_sheet('Tester details')
+td.column_dimensions['A'].width = 42
+td.column_dimensions['B'].width = 60
+td.column_dimensions['C'].width = 52
+for c, h in enumerate(['Question', 'Your answer', 'Example'], 1):
+    x = td.cell(1, c, h); x.font = HEAD; x.fill = NAVY
+details = [
+    ('Your name', '', 'Dipendra Manocha'),
+    ('Date you tested', '', '8 December 2026'),
+    ('Device and model', '', 'Surface Pro 7, ARM processor'),
+    ('Windows or Android version', '', 'Windows 11 24H2'),
+    ('AbleRead file you installed', '', 'AbleRead-Setup-0.13.0-arm64.exe'),
+    ('Version shown in Help, About AbleRead (Android: bottom of My books)', '', '0.13.0'),
+    ('Version you installed over', '', 'Reader 0.12.1'),
+    ('Screen reader and version', '', 'NVDA 2026.3.2'),
+    ('Screen reader add-ons', '', 'SentenceNav'),
+    ('Braille display, if any', '', 'Orbit Reader 20'),
+    ('"Use the Windows text box" in Settings: on or off', '', 'On (the default)'),
+    ('Books you tested with (title and format)', '', 'Inner Engineering (Sugamya DAISY); Gitanjali (EPUB)'),
+    ('Anything else we should know', '', 'Mostly read with NVDA say all, mixed with reading aloud'),
+]
+for i, (q, a, e) in enumerate(details, 2):
+    td.cell(i, 1, q).font = B
+    x = td.cell(i, 2, a); x.font = N; x.fill = FILL; x.border = BOX
+    td.cell(i, 3, e).font = Font(name=F, size=11, italic=True, color='595959')
+    for c in (1, 2, 3):
+        td.cell(i, c).alignment = WRAP
+td.freeze_panes = 'A2'
+
+# ---------------------------------------------------------------- Test cases
+W, A, BOTH = 'Windows', 'Android', 'Windows and Android'
+cases = []
+def tc(id_, area, platform, mode, prio, new, pre, steps, expected):
+    cases.append((id_, area, platform, mode, prio, 'Yes' if new else 'No', pre, steps, expected))
+
+# Install and the new name
+tc('INS-01', 'Install and new name', W, 'Any', 'High', True, 'Reader 0.12.1 or earlier installed. Reader closed.',
+   '1. Run AbleRead-Setup-0.13.0.exe (on an ARM PC, AbleRead-Setup-0.13.0-arm64.exe).\n2. If Windows warns, choose More info, then Run anyway.\n3. Wait for it to finish.',
+   'Installs without asking for administrator rights. The Start menu and desktop shortcuts are called AbleRead. The old Reader shortcuts are gone.')
+tc('INS-02', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
+   '1. Open AbleRead from the Start menu.\n2. Listen to the window title.\n3. Open Help, About AbleRead.',
+   'The window is called AbleRead (with the book title when a book is open). About says "AbleRead version 0.13.0".')
+tc('INS-03', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
+   '1. Open My books (Ctrl+B).\n2. Open a book you were reading before.\n3. Open Bookmarks (Ctrl+Shift+B).',
+   'All your books are listed. The book opens at the place you left it. Your bookmarks are still there.')
+tc('INS-04', 'Install and new name', W, 'Any', 'Medium', True, 'You were signed in to Sugamya Pustakalaya in Reader.',
+   '1. Open Online libraries (Ctrl+L) and choose Sugamya Pustakalaya.',
+   'You are still signed in; no password is asked for.')
+tc('INS-05', 'Install and new name', W, 'Any', 'Medium', True, 'INS-01 done.',
+   '1. Open Windows Settings, Apps, Installed apps.\n2. Search for AbleRead, then for Reader.',
+   'One entry, "AbleRead 0.13.0". No separate Reader entry.')
+tc('INS-06', 'Install and new name', A, 'Any', 'High', True, 'Reader installed on the phone.',
+   '1. Open AbleRead-0.13.0.apk and install it.\n2. If Play Protect warns, choose More details, then Install anyway.\n3. Find the app on the home screen or in the app list.',
+   'It installs over Reader (no second app). It is called AbleRead. Your books and places are kept.')
+tc('INS-07', 'Install and new name', A, 'Any', 'High', True, 'INS-06 done.',
+   '1. Open AbleRead.\n2. Go to the bottom of My books.',
+   'The version shown is 0.13.0.')
+tc('INS-08', 'Install and new name', BOTH, 'Any', 'Low', True, 'A sighted helper, if available.',
+   '1. Ask a sighted helper to look at the app icon on the desktop, taskbar or home screen.',
+   'The icon is a dark blue square with a white open book shaped like the letter A, braille dots, print lines, an amber dot and sound waves.')
+
+# Getting books
+tc('BK-01', 'Getting books', BOTH, 'Any', 'High', False, 'An EPUB file on your device.',
+   'Windows: Open book (Ctrl+O). Android: Add book. Choose the EPUB.',
+   'The book opens, and AbleRead says its title and the reading mode.')
+tc('BK-02', 'Getting books', BOTH, 'Any', 'High', False, 'A zipped DAISY 2.02 or DAISY 3 book on your device.',
+   'Open the DAISY zip file as in BK-01.',
+   'The book opens. A book with recorded narration offers Audio and Text and audio modes.')
+tc('BK-03', 'Getting books', BOTH, 'Any', 'Medium', False, 'Internet connection.',
+   '1. Online libraries (Ctrl+L), choose Project Gutenberg.\n2. Search for a title, for example Gitanjali.\n3. Choose a book, then Download and open.',
+   'Search results are read clearly. The book downloads, appears in My books and opens.')
+tc('BK-04', 'Getting books', BOTH, 'Any', 'High', False, 'A Sugamya Pustakalaya account.',
+   '1. Online libraries, choose Sugamya Pustakalaya.\n2. Sign in.\n3. Search by title or author, and open a book\'s details.',
+   'Sign-in works. Results and book details are read clearly.')
+tc('BK-05', 'Getting books', BOTH, 'Any', 'High', False, 'BK-04 done.',
+   '1. On a book in DAISY or EPUB format, choose Ask for this book.\n2. Later (it can take hours), open My download requests and choose the book.',
+   'The request is accepted. When ready, the book downloads with progress announced, appears in My books and opens.')
+tc('BK-06', 'Getting books', BOTH, 'Any', 'Medium', False, 'At least two books in My books.',
+   '1. Open My books.\n2. Find a book and remove it (Android: More options, Remove from phone).',
+   'The book is removed; the others stay.')
+tc('BK-07', 'Getting books', BOTH, 'Any', 'Medium', False, 'A book open, part way through.',
+   '1. Close the book (Windows: Ctrl+W; Android: More reading options, Close book).\n2. Open it again from My books.',
+   'You return to My books. The book reopens at the same place.')
+
+# Reading modes and reading aloud
+tc('MD-01', 'Reading modes', BOTH, 'Text', 'High', False, 'A text book (EPUB) open.',
+   '1. Choose Text mode (Windows: Ctrl+1).\n2. Play (Windows: Ctrl+Space).\n3. Pause after a few sentences.',
+   'The device voice reads from your place. It pauses straight away.')
+tc('MD-02', 'Reading modes', BOTH, 'Audio', 'High', False, 'A DAISY book with recorded narration open.',
+   '1. Choose Audio mode (Windows: Ctrl+2).\n2. Play, then pause.',
+   'The recorded narration plays. The text is hidden.')
+tc('MD-03', 'Reading modes', BOTH, 'Text and audio', 'High', False, 'A DAISY book with recorded narration open.',
+   '1. Choose Text and audio (Windows: Ctrl+3; Android: Both).\n2. Play.',
+   'The narration plays and the phrase being read is highlighted in the text.')
+tc('MD-04', 'Reading modes', BOTH, 'Any', 'Low', False, 'A book with text only (no narration).',
+   'Try to choose Audio or Text and audio mode.',
+   'A mode the book can\'t support is dimmed, or AbleRead says why it isn\'t available.')
+tc('MD-05', 'Reading modes', BOTH, 'Text', 'Medium', False, 'Reading aloud.',
+   'Windows: Faster (Ctrl+]) and Slower (Ctrl+[). Android: Settings, Reading speed.',
+   'The speed changes, and the new speed is announced (Windows).')
+
+# Navigation in Text mode
+tc('NV-01', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book open in Text mode, paused.',
+   'Next and previous phrase (Windows: Alt+Right, Alt+Left; Android: the Next phrase and Previous phrase buttons).',
+   'Each press moves one phrase and reads it.')
+tc('NV-02', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book with headings open in Text mode.',
+   'Next and previous heading (Windows: Alt+Shift+Down, Alt+Shift+Up, or Alt+Down, Alt+Up without SentenceNav; Android: the heading buttons).',
+   'Each press moves to the next or previous heading and reads it. At the end it says "No next heading".')
+tc('NV-03', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book with page numbers open.',
+   'Next and previous page (Windows: Alt+Page Down, Alt+Page Up; Android: More reading options).',
+   'Each press moves one printed page and says the page number.')
+tc('NV-04', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book with a table of contents open.',
+   'Next and previous section (Windows: Ctrl+Page Down, Ctrl+Page Up; Android: More reading options).',
+   'Moves to the next section at the same level of the contents, skipping sub-sections, and says its name.')
+tc('NV-05', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book with page numbers open.',
+   '1. Go to page (Windows: Ctrl+G).\n2. Type a page number and press Enter.',
+   'You arrive at that page and hear its first words. A page that doesn\'t exist says "Page ... not found".')
+tc('NV-06', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book with a table of contents open.',
+   '1. Table of contents (Windows: Ctrl+T; Android: Contents).\n2. Move with Up and Down; Right and Left open and close parts; a letter jumps to an entry.\n3. Press Enter on an entry.',
+   'The current entry is marked. Enter goes to that place in the book and puts you in the text there.')
+tc('NV-07', 'Navigation (Text mode)', BOTH, 'Text', 'Medium', False, 'A book with several heading levels.',
+   '1. Set Heading depth to level 1 only (Settings, or Navigate menu on Windows).\n2. Use Next heading.',
+   'Next heading stops only at level 1 headings (chapters).')
+tc('NV-08', 'Navigation (Text mode)', BOTH, 'Text', 'Medium', False, 'A book open.',
+   '1. Jump somewhere (Go to page, the contents, or a link).\n2. Go back (Windows: Backspace in the text).\n3. Go forward (Windows: Shift+Backspace).',
+   'Go back returns to where you were before the jump; Go forward returns to the jump.')
+tc('NV-09', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book open.',
+   '1. Add bookmark (Windows: Ctrl+D), keep or change the suggested name.\n2. Move elsewhere.\n3. Bookmarks (Windows: Ctrl+Shift+B), choose the bookmark.',
+   'The bookmark is saved with a name. Choosing it returns to that exact place.')
+tc('NV-10', 'Navigation (Text mode)', BOTH, 'Any', 'Medium', False, 'A book open.',
+   'Where am I (Windows: Ctrl+I) and Book information (Windows: Ctrl+Shift+I).',
+   'Where am I gives the contents entry, heading, page and how far through the book. Book information gives title, author, format and more.')
+tc('NV-11', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'Reading aloud in Text mode.',
+   'While the voice reads, use next phrase, next heading, next page, next section and Go to page.',
+   'Each command moves the voice to the new place, every time, without stopping.')
+
+# Book sync, Text mode
+tc('SY-01', 'Sync with screen reader (Text mode)', BOTH, 'Text', 'High', False, 'Screen reader running. A book open in Text mode.',
+   '1. Play.\n2. Pause after a paragraph or two.\n3. Read on with your screen reader (NVDA: Down Arrow or say all; TalkBack: swipe right).',
+   'The screen reader goes on from where the voice stopped.')
+tc('SY-02', 'Sync with screen reader (Text mode)', BOTH, 'Text', 'High', False, 'NVDA: Settings, Browse mode, "Automatically set system focus to focusable elements" turned on.',
+   '1. Move through the book with your screen reader.\n2. Press Play (Windows: Ctrl+Space).',
+   'The voice starts at the paragraph where the screen reader was.')
+tc('SY-03', 'Sync with screen reader (Text mode)', BOTH, 'Text', 'High', False, 'A book open.',
+   '1. Read for a while with your screen reader alone.\n2. Close AbleRead completely.\n3. Open it and the same book again.',
+   'The book opens at the paragraph you reached.')
+
+# Screen reader mode, Windows
+tc('SR-01', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', False, 'A book open. NVDA, JAWS or Narrator running.',
+   '1. Press Ctrl+Shift+R.\n2. Read with Up and Down Arrow, then with say all.',
+   'AbleRead says screen reader mode is on. The book is plain text that you read line by line, chapter after chapter, without pressing any buttons.')
+tc('SR-02', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', False, 'Screen reader mode on, paused.',
+   'Press H and Shift+H, then 1 to 6 (Shift for previous).',
+   'Moves to the next or previous heading (or heading at that level) and says "Heading level n" and its text.')
+tc('SR-03', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'Medium', False, 'Screen reader mode on, a book with links, tables and lists.',
+   'Try P (page), K (link; Enter follows it), T (table; Enter opens it as a table, Escape closes it), L and I (list, list item), G, F, S (image, figure, separator), ] and [ (section), full stop and Shift+full stop (sentence), = (how far through).',
+   'Each key moves to the next one of its kind and says what is there. Shift goes backwards. Tables open as a real table read cell by cell with the arrow keys.')
+tc('SR-04', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'Medium', False, 'Screen reader mode on.',
+   '1. Follow a link with K, then Enter.\n2. Press Backspace.\n3. Press Shift+Backspace.',
+   'Backspace returns to the link; Shift+Backspace goes to its target again.')
+tc('SR-05', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, paused.',
+   '1. Press H (or Shift+H) once or twice.\n2. Straight away, without any arrow key, press Ctrl+Space.',
+   'The voice starts at the heading you moved to (in 0.12.1 it started at the old place until you pressed an arrow key).')
+tc('SR-06', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, reading aloud.',
+   '1. While the voice reads, press H, then Shift+H.\n2. Pause (Ctrl+Space) and read the current line with your screen reader (NVDA: NVDA+Up Arrow).',
+   'The voice jumps to each heading and reads on from there. After pausing, the screen reader is at the place the voice reached.')
+tc('SR-07', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, reading aloud, a book with a table of contents.',
+   '1. While the voice reads, press Ctrl+Page Down, then Ctrl+Page Up.\n2. Without stopping, read the current line with your screen reader.\n3. Pause and read on with the screen reader.',
+   'The voice moves to the next or previous section. The screen reader\'s cursor is at the same place straight away, without stopping and starting reading aloud.')
+tc('SR-08', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, paused, a book with page numbers.',
+   '1. Press Alt+Page Down a few times, then Alt+Page Up.\n2. After each, read the current line, then press Down Arrow.',
+   'AbleRead says "Page n" and the text from where the page starts. Reading the current line gives that same text; it isn\'t two or three lines further on (as it was in 0.12.1).')
+tc('SR-09', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, reading aloud, a book with page numbers.',
+   '1. While the voice reads, press Alt+Page Down.\n2. Pause and read the current line.',
+   'AbleRead says the page number; the voice goes on from the new page. After pausing, the screen reader is where the voice stopped.')
+tc('SR-10', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, reading aloud.',
+   '1. Press Ctrl+T.\n2. Choose another chapter with the arrow keys and press Enter.\n3. Read the current line with your screen reader.',
+   'The voice moves to that chapter. Focus returns to the book text, and the screen reader is at the chapter the voice is reading.')
+tc('SR-11', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, reading aloud.',
+   '1. Press Ctrl+T.\n2. Press Escape without choosing an entry.\n3. Read the current line.',
+   'Focus returns to the book text, at the place the voice is reading (not an earlier place).')
+tc('SR-12', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on, a bookmark saved elsewhere in the book, reading aloud.',
+   '1. While the voice reads, open Bookmarks (Ctrl+Shift+B) and choose the bookmark.',
+   'AbleRead says the bookmark. The voice moves to the bookmark and reads from there. The screen reader is at the bookmark too.')
+tc('SR-13', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', False, 'Screen reader mode on, reading aloud, a book with page numbers.',
+   '1. While the voice reads, press Ctrl+G, type a page number, Enter.\n2. Pause and read the current line.',
+   'The voice and the screen reader both move to that page (this worked in 0.12.1; check it still does).')
+tc('SR-14', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', False, 'Screen reader mode on, reading aloud.',
+   '1. Press Alt+Right and Alt+Left a few times.\n2. Pause and read on with the screen reader.',
+   'The voice moves phrase by phrase. After pausing, the screen reader goes on from where the voice stopped (this worked in 0.12.1; check it still does).')
+tc('SR-15', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', True, 'Screen reader mode on.',
+   '1. Press Ctrl+Space and listen for a minute without touching the keyboard.\n2. In "What happened", write which one you hear.',
+   'Only the voice reads the book. The screen reader stays quiet, apart from short messages such as a heading\'s name. Please write either "screen reader reads over the voice" or "only the voice is heard".')
+tc('SR-16', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'High', False, 'Screen reader mode on.',
+   'For about 20 minutes, mix reading aloud with reading by screen reader the way you really read: pause, read on, jump by heading and page, play again.',
+   'Every command keeps working, every time. If one stops, write the time.')
+tc('SR-17', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'Medium', True, 'Screen reader mode on.',
+   '1. Settings (Ctrl+Comma), turn off "Use the Windows text box", close Settings.\n2. Repeat SR-05 and SR-06.\n3. Turn the setting back on.',
+   'Both work the same with the setting off as with it on.')
+tc('SR-18', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'Medium', False, 'Narrator running (Windows+Ctrl+Enter), screen reader mode on.',
+   'Read with the arrow keys, H and Shift+H, and the full stop key.',
+   'Narrator reads each line and heading. Known limit: Narrator doesn\'t hear AbleRead\'s other messages in the book text.')
+tc('SR-19', 'Screen reader mode (Windows)', W, 'Screen reader mode', 'Medium', False, 'Screen reader mode on, part way through a book.',
+   'Press Ctrl+Shift+R to turn screen reader mode off, then on again.',
+   'Off: the book is shown formatted, at the same place. On: the cursor returns to the same place.')
+
+# Android, TalkBack
+tc('TB-01', 'TalkBack (Android)', A, 'Screen reader', 'High', False, 'TalkBack on. A book open.',
+   '1. Choose Screen reader at the top of the reader.\n2. Read straight through with swipes or "Read from next item".',
+   'The whole book reads as one page, from chapter to chapter, without pressing buttons.')
+tc('TB-02', 'TalkBack (Android)', A, 'Screen reader', 'Medium', False, 'TB-01 done.',
+   'Use TalkBack reading controls: Headings, Links, Lines, Paragraphs.',
+   'Each control moves through the book as on a web page. Links take you to their target.')
+tc('TB-03', 'TalkBack (Android)', A, 'Any', 'High', False, 'TalkBack on. A book open.',
+   '1. Read some way with TalkBack.\n2. Close the book and open it again.\n3. Press Play.',
+   'TalkBack starts at the paragraph you reached. Play reads aloud from there.')
+tc('TB-04', 'TalkBack (Android)', A, 'Text', 'High', False, 'TalkBack on. A book open in Text mode.',
+   '1. Play.\n2. Pause.\n3. Swipe right to read on with TalkBack.',
+   'TalkBack goes on from where the voice stopped.')
+tc('TB-05', 'TalkBack (Android)', A, 'Text', 'Medium', False, 'TalkBack on.',
+   'Press Next phrase and Next heading several times.',
+   'TalkBack stays on the button and reads the new text, so you can press it again.')
+tc('TB-06', 'TalkBack (Android)', A, 'Any', 'Medium', False, 'TalkBack on.',
+   'Move through every screen: My books, the reader, Contents, More reading options, Settings, Online libraries, Help.',
+   'Every button and control has a clear name. Nothing is unlabelled.')
+
+# Settings and display
+tc('DS-01', 'Settings and display', BOTH, 'Text', 'Medium', False, 'A text book open.',
+   '1. Settings, Display, Highlight while reading aloud: try by phrase, by sentence, by word, off.\n2. Play each time.',
+   'The highlight follows the voice by the unit chosen (word and sentence on Android need Android 8 or later).')
+tc('DS-02', 'Settings and display', BOTH, 'Text', 'Low', False, 'A sighted helper, if available.',
+   'Settings, Display, Highlight colour: try each colour.',
+   'The highlight shows in the chosen colour, or underlined only.')
+tc('DS-03', 'Settings and display', BOTH, 'Text', 'Medium', False, 'More than one voice installed.',
+   'Settings, Voice for reading aloud: choose another voice, then Automatic.',
+   'Reading aloud uses the voice chosen; Automatic matches the book\'s language.')
+tc('DS-04', 'Settings and display', W, 'Text', 'Low', False, 'A book open.',
+   'Ctrl+Plus, Ctrl+Minus, Ctrl+0.',
+   'The text grows, shrinks and returns to normal size.')
+tc('DS-05', 'Settings and display', BOTH, 'Any', 'Medium', False, 'Some settings changed.',
+   'Close AbleRead completely and open it again.',
+   'Your settings are remembered.')
+
+# eBraille and maths
+tc('EB-01', 'eBraille and maths', BOTH, 'Text', 'Medium', False, 'An eBraille book.',
+   '1. Open it.\n2. Windows: Ctrl+Shift+T to switch between print text and braille.',
+   'It opens as print text, translated from braille. The switch shows the braille cells, and switches back.')
+tc('EB-02', 'eBraille and maths', W, 'Any', 'Low', False, 'An EPUB (not eBraille) open.',
+   'Press Ctrl+Shift+T.',
+   'AbleRead says this works only in eBraille books, and nothing changes.')
+tc('EB-03', 'eBraille and maths', W, 'Screen reader mode', 'Low', False, 'A book with maths (equations), screen reader mode on.',
+   'Press M to move to an equation, then Enter. Escape closes it.',
+   'The equation opens on its own, with its words first, then the equation as drawn.')
+
+# Keyboard, help and logs
+tc('KB-01', 'Keyboard, help and log', W, 'Any', 'Medium', False, 'AbleRead open.',
+   'Press Tab and Shift+Tab repeatedly, all the way round the window.',
+   'Focus goes round the window\'s controls; it never lands in the app\'s menu by itself.')
+tc('KB-02', 'Keyboard, help and log', W, 'Any', 'Medium', False, 'AbleRead open.',
+   'Press Alt and explore every menu: File, Reading, Playback, Navigate, View, Help.',
+   'Each command is listed with its shortcut key, and works from the menu.')
+tc('KB-03', 'Keyboard, help and log', W, 'Any', 'Medium', False, 'AbleRead open.',
+   'Press F1.',
+   'The list of reading commands opens and is easy to read with the screen reader.')
+tc('KB-04', 'Keyboard, help and log', BOTH, 'Any', 'High', False, 'AbleRead open.',
+   'Windows: Help, Open log folder. Android: Help, Copy the app log, then paste it into a mail.',
+   'The log folder opens with reader.log (Windows), or the log is copied (Android). Attach or paste it into your reply.')
+tc('KB-05', 'Keyboard, help and log', BOTH, 'Any', 'Low', False, 'A GitHub account (optional).',
+   'Help, Report a problem.',
+   'The tester feedback form opens in your browser.')
+tc('KB-06', 'Keyboard, help and log', BOTH, 'Any', 'Medium', False, 'AbleRead open for a while.',
+   'Use AbleRead for about 30 minutes, switching to other apps and back now and then.',
+   'Nothing becomes slow or stops working. If it does, write the time.')
+
+tw = wb.create_sheet('Test cases')
+headers = ['ID', 'Area', 'Platform', 'Mode', 'Priority', 'New in 0.13.0', 'Preconditions', 'Steps', 'Expected result',
+           'Result', 'What happened', 'Time (for the log)', 'Notes']
+widths = [9, 22, 14, 16, 9, 10, 30, 50, 50, 15, 45, 12, 30]
+for c, (h, wdt) in enumerate(zip(headers, widths), 1):
+    x = tw.cell(1, c, h); x.font = HEAD; x.fill = NAVY; x.alignment = Alignment(wrap_text=True, vertical='center')
+    tw.column_dimensions[x.column_letter].width = wdt
+for i, row in enumerate(cases, 2):
+    for c, v in enumerate(row, 1):
+        x = tw.cell(i, c, v); x.font = N; x.alignment = WRAP; x.border = BOX
+        if row[5] == 'Yes' and c <= 9:
+            x.fill = NEW
+    for c in range(10, 14):
+        x = tw.cell(i, c, None); x.font = N; x.alignment = WRAP; x.fill = FILL; x.border = BOX
+last = len(cases) + 1
+tab = Table(displayName='TestCases', ref=f'A1:M{last}')
+tab.tableStyleInfo = TableStyleInfo(name='TableStyleLight1', showRowStripes=False)
+tw.add_table(tab)
+dv = DataValidation(type='list', formula1='"' + ','.join(RESULTS) + '"', allow_blank=True,
+                    promptTitle='Result', prompt='Choose Pass, Fail, Partly works, Blocked, Not tested or Not applicable. Alt+Down Arrow opens the list.',
+                    errorTitle='Result', error='Please choose one of the results in the list.')
+dv.showInputMessage = True
+dv.showErrorMessage = True
+tw.add_data_validation(dv)
+dv.add(f'J2:J{last}')
+for val, color in [('Pass', 'C6EFCE'), ('Fail', 'FFC7CE'), ('Partly works', 'FFEB9C'), ('Blocked', 'D9D9D9')]:
+    tw.conditional_formatting.add(f'J2:J{last}', FormulaRule(formula=[f'$J2="{val}"'], fill=PatternFill('solid', fgColor=color)))
+tw.freeze_panes = 'C2'
+tw.print_title_rows = '1:1'
+tw.page_setup.orientation = 'landscape'
+tw.page_setup.fitToWidth = 1
+tw.page_setup.fitToHeight = 0
+tw.sheet_properties.pageSetUpPr.fitToPage = True
+
+# ---------------------------------------------------------------- Summary
+sm = wb.create_sheet('Summary')
+areas = []
+for row in cases:
+    if row[1] not in areas:
+        areas.append(row[1])
+cols = ['Area', 'Test cases'] + RESULTS + ['Not filled in', 'Done']
+for c, h in enumerate(cols, 1):
+    x = sm.cell(1, c, h); x.font = HEAD; x.fill = NAVY; x.alignment = Alignment(wrap_text=True, vertical='center')
+sm.column_dimensions['A'].width = 36
+for c in range(2, len(cols) + 1):
+    sm.column_dimensions[sm.cell(1, c).column_letter].width = 13
+area_rng = f"'Test cases'!$B$2:$B${last}"
+res_rng = f"'Test cases'!$J$2:$J${last}"
+for i, area in enumerate(areas + ['All areas'], 2):
+    sm.cell(i, 1, area).font = B if area == 'All areas' else N
+    crit = '"*"' if area == 'All areas' else f'$A{i}'
+    sm.cell(i, 2, f'=COUNTIFS({area_rng},{crit})')
+    for j, res in enumerate(RESULTS):
+        col = sm.cell(1, 3 + j).column_letter
+        sm.cell(i, 3 + j, f'=COUNTIFS({area_rng},{crit},{res_rng},{col}$1)')
+    nf = 3 + len(RESULTS)
+    first_res = sm.cell(i, 3).column_letter
+    last_res = sm.cell(i, 2 + len(RESULTS)).column_letter
+    sm.cell(i, nf, f'=B{i}-SUM({first_res}{i}:{last_res}{i})')
+    d = sm.cell(i, nf + 1, f'=IF(B{i}=0,0,(B{i}-{sm.cell(i, nf).column_letter}{i})/B{i})')
+    d.number_format = '0%'
+    for c in range(1, len(cols) + 1):
+        sm.cell(i, c).border = BOX
+        if c > 1:
+            sm.cell(i, c).font = B if area == 'All areas' else N
+r = len(areas) + 4
+sm.cell(r, 1, 'High priority tests not filled in').font = B
+sm.cell(r, 2, f"=COUNTIFS('Test cases'!$E$2:$E${last},\"High\",{res_rng},\"\")").font = B
+sm.cell(r + 1, 1, 'New in 0.13.0, Fail or Partly works').font = B
+sm.cell(r + 1, 2, f"=COUNTIFS('Test cases'!$F$2:$F${last},\"Yes\",{res_rng},\"Fail\")+COUNTIFS('Test cases'!$F$2:$F${last},\"Yes\",{res_rng},\"Partly works\")").font = B
+sm.cell(r + 3, 1, 'This sheet counts the results you choose on the "Test cases" sheet. Nothing to fill in here.').font = Font(name=F, size=11, italic=True)
+sm.freeze_panes = 'B2'
+
+wb.move_sheet('Summary', offset=0)
+wb.active = 0
+wb._sheets = [wb['Test plan'], wb['Tester details'], wb['Test cases'], wb['Summary']]
+wb.active = 0
+wb.save(OUT)
+print(len(cases), 'test cases,', len(areas), 'areas')
