@@ -24,8 +24,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "org.saksham.accessible_reader"
+        // The Play Store ID: permanent once the app is on Google Play. (The namespace and Kotlin
+        // package above keep the project's old name; users never see them.)
+        applicationId = "org.saksham.ableread"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1024px;height:500px;overflow:hidden}
+body{background:#17306B;display:flex;align-items:center;font-family:'Segoe UI',Arial,sans-serif;color:#fff}
+svg{width:400px;height:400px;margin-left:40px;flex:none}
+.t{margin-left:24px}
+h1{font-size:110px;font-weight:700;margin:0;letter-spacing:-1px}
+p{font-size:34px;margin:10px 0 0;line-height:1.3;color:#DDE6FF}
+.by{color:#FFC233;font-weight:600;font-size:30px;margin-top:22px}
+</style></head><body>
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">  
+  <!-- the book's two pages form the A -->
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round">
+    <path d="M256 150 L74 424 Q128 414 184 430 L256 296 Z"/>
+    <path d="M256 150 L438 424 Q384 414 328 430 L256 296 Z"/>
+  </g>
+  <path d="M256 176 L256 290" stroke="#17306B" stroke-width="6" stroke-linecap="round"/>
+  <!-- braille "r" (dots 1, 2, 3, 5) on the left page -->
+  <g fill="#17306B">
+    <circle cx="176" cy="312" r="11"/><circle cx="176" cy="342" r="11"/><circle cx="176" cy="372" r="11"/>
+    <circle cx="204" cy="342" r="11"/>
+  </g>
+  <!-- print on the right page -->
+  <g stroke="#17306B" stroke-width="13" stroke-linecap="round">
+    <path d="M290 318 L340 318"/><path d="M302 348 L366 348"/><path d="M314 378 L386 378"/>
+  </g>
+  <!-- crossbar: braille "a", one dot -->
+  <circle cx="256" cy="392" r="24" fill="#FFC233"/>
+  <!-- voice -->
+  <g fill="none" stroke="#FFC233" stroke-width="22" stroke-linecap="round">
+    <path d="M222 110 A52 52 0 0 1 290 110"/>
+    <path d="M190 74 A100 100 0 0 1 322 74"/>
+  </g></svg>
+<div class="t"><h1>AbleRead</h1><p>Books in braille, print and voice,<br>made for screen reader users</p><p class="by">by Saksham</p></div>
+</body></html>
