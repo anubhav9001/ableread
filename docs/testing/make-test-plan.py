@@ -1,13 +1,15 @@
 """AbleRead 0.13.0 test plan and test cases workbook."""
 import sys
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.workbook.defined_name import DefinedName
 
 OUT = sys.argv[1]
+# Sheet protection stops the test text being changed by mistake; it isn't a secret.
+PROTECT_PASSWORD = 'ableread'
 F = 'Arial'
 H1 = Font(name=F, size=16, bold=True, color='17306B')
 H2 = Font(name=F, size=12, bold=True, color='17306B')
@@ -52,11 +54,12 @@ rows = [
     ('p', 'Step 2', 'Go to the "Test cases" sheet. Each row is one test. Read the columns Preconditions, Steps and Expected result, then do the steps.'),
     ('p', 'Step 3', 'In column "Result", choose one: Pass, Fail, Partly works, Blocked (couldn\'t try it because something else failed), Not tested, or Not applicable (for example an Android test when you only have Windows). The cell has a list: press Alt+Down Arrow to open it.'),
     ('p', 'Step 4', 'For anything that isn\'t Pass, write what happened in "What happened". If something went wrong, put the time in "Time (for the log)", so we can find that moment in the app log.'),
-    ('p', 'Step 5', 'The "Summary" sheet counts your results by area as you go. You don\'t need to fill it in.'),
-    ('p', 'Step 6', 'Reply to the tester mail with this workbook and the app log attached. Windows: Help, Open log folder, attach reader.log (and reader.old.log if there is one). Android: Help, Copy the app log, then paste it into the mail.'),
-    ('p', 'Yellow cells', 'Only the yellow cells are for you to fill in. Everything else is the test itself.'),
-    ('p', 'Green rows', 'New or changed in 0.13.0. Please test these first.'),
-    ('p', 'Screen reader tip', 'In Excel, each sheet\'s first row holds the column names, and the test cases are an Excel table, so NVDA and JAWS read the column name as you move across a row. Ctrl+Home goes to the top; Ctrl+Down Arrow goes to the last row.'),
+    ('p', 'Step 5', 'Found a problem that no test case covers, or something extra while doing a test? Write it on the "New bugs" sheet: one row per problem, with the steps, what happened and what you expected. If it came up during a test case, put that test\'s ID (for example SR-06) in "Found during test".'),
+    ('p', 'Step 6', 'The "Summary" sheet counts your results and new bugs as you go. You don\'t need to fill it in.'),
+    ('p', 'Step 7', 'Reply to the tester mail with this workbook and the app log attached. Windows: Help, Open log folder, attach reader.log (and reader.old.log if there is one). Android: Help, Copy the app log, then paste it into the mail.'),
+    ('p', 'Yellow cells', 'Only the yellow cells are for you to fill in. Everything else (the test cases themselves, the green rows, this plan and the summary) is locked so it can\'t be changed by mistake. You can still move to and read every cell with your screen reader; if you try to type in a locked cell, Excel says the cell is protected.'),
+    ('p', 'Green rows', 'New or changed in 0.13.0. Please test these first. They are locked like the rest of the test text; only their yellow cells are for you.'),
+    ('p', 'Screen reader tip', 'In Excel, each sheet\'s first row holds the column names, and the test cases and new bugs are Excel tables, so NVDA and JAWS read the column name as you move across a row. Ctrl+Home goes to the top; Ctrl+Down Arrow goes to the last row; Ctrl+Page Down and Ctrl+Page Up move between sheets. Every cell can be read with the arrow keys, locked or not.'),
     ('h2', '5. Example of a filled-in row'),
     ('p', 'Test case', 'SR-08: Next page in screen reader mode, paused'),
     ('p', 'Result', 'Fail'),
@@ -439,9 +442,75 @@ sm.cell(r + 1, 2, f"=COUNTIFS('Test cases'!$F$2:$F${last},\"Yes\",{res_rng},\"Fa
 sm.cell(r + 3, 1, 'This sheet counts the results you choose on the "Test cases" sheet. Nothing to fill in here.').font = Font(name=F, size=11, italic=True)
 sm.freeze_panes = 'B2'
 
+# ---------------------------------------------------------------- New bugs
+# Problems no test case covers, or extra ones found while doing a test.
+nb = wb.create_sheet('New bugs')
+nb_headers = ['Bug ID', 'Date and time', 'Platform', 'Mode', 'Area', 'Found during test', 'Book', 'Steps to make it happen',
+              'What happened', 'What you expected', 'How bad', 'How often', 'Notes']
+nb_widths = [9, 16, 16, 18, 24, 12, 24, 45, 45, 40, 16, 13, 30]
+for c, (h, wdt) in enumerate(zip(nb_headers, nb_widths), 1):
+    x = nb.cell(1, c, h); x.font = HEAD; x.fill = NAVY; x.alignment = Alignment(wrap_text=True, vertical='center')
+    nb.column_dimensions[x.column_letter].width = wdt
+NB_ROWS = 40
+for i in range(2, NB_ROWS + 2):
+    x = nb.cell(i, 1, f'NB-{i - 1:02d}'); x.font = N; x.border = BOX; x.alignment = WRAP
+    for c in range(2, len(nb_headers) + 1):
+        y = nb.cell(i, c, None); y.font = N; y.fill = FILL; y.border = BOX; y.alignment = WRAP
+nb_last = NB_ROWS + 1
+nbt = Table(displayName='NewBugs', ref=f'A1:M{nb_last}')
+nbt.tableStyleInfo = TableStyleInfo(name='TableStyleLight1', showRowStripes=False)
+nb.add_table(nbt)
+
+
+def listval(sheet, values, rng, title, prompt):
+    v = DataValidation(type='list', formula1='"' + ','.join(values) + '"', allow_blank=True, promptTitle=title, prompt=prompt,
+                       errorTitle=title, error='Please choose one of the values in the list (Alt+Down Arrow opens it).')
+    v.showInputMessage = True
+    v.showErrorMessage = True
+    sheet.add_data_validation(v)
+    v.add(rng)
+
+
+listval(nb, ['Windows', 'Windows on ARM', 'Android'], f'C2:C{nb_last}', 'Platform', 'Windows, Windows on ARM or Android. Alt+Down Arrow opens the list.')
+listval(nb, ['Text', 'Audio', 'Text and audio', 'Screen reader mode', 'Any'], f'D2:D{nb_last}', 'Mode', 'The reading mode. Alt+Down Arrow opens the list.')
+listval(nb, areas + ['Other'], f'E2:E{nb_last}', 'Area', 'The part of the app. Alt+Down Arrow opens the list.')
+SEVERITY = ['Blocks reading', 'Serious', 'Minor', 'Suggestion']
+listval(nb, SEVERITY, f'K2:K{nb_last}', 'How bad', "Blocks reading: you can't go on. Serious: hard to work around. Minor: small. Suggestion: an idea. Alt+Down Arrow opens the list.")
+listval(nb, ['Every time', 'Sometimes', 'Once'], f'L2:L{nb_last}', 'How often', 'Every time, Sometimes or Once. Alt+Down Arrow opens the list.')
+for val, color in [('Blocks reading', 'FFC7CE'), ('Serious', 'FFEB9C')]:
+    nb.conditional_formatting.add(f'K2:K{nb_last}', FormulaRule(formula=[f'$K2="{val}"'], fill=PatternFill('solid', fgColor=color)))
+nb.freeze_panes = 'B2'
+nb.print_title_rows = '1:1'
+nb.page_setup.orientation = 'landscape'
+
+# New bugs in the summary
+r0 = sm.max_row + 2
+sm.cell(r0, 1, 'New bugs reported').font = B
+sm.cell(r0, 2, f"=COUNTA('New bugs'!$I$2:$I${nb_last})").font = B
+for k, sev in enumerate(SEVERITY, 1):
+    sm.cell(r0 + k, 1, f'New bugs: {sev}').font = N
+    sm.cell(r0 + k, 2, f"=COUNTIFS('New bugs'!$K$2:$K${nb_last},\"{sev}\")").font = N
+
+# ---------------------------------------------------------------- protection
+# Every cell is locked except the yellow ones, so the test text can't be changed by mistake.
+# Locked cells can still be selected, so screen readers move through and read everything.
+for sheet in (ws, td, tw, nb, sm):
+    for row in sheet.iter_rows():
+        for cell in row:
+            yellow = cell.fill is not None and cell.fill.fill_type == 'solid' and str(cell.fill.fgColor.rgb).endswith('FFF2CC')
+            # The plan's own yellow sample is only an explanation: locked like the rest of it.
+            cell.protection = Protection(locked=sheet is ws or not yellow)
+    sheet.protection.sheet = True
+    sheet.protection.password = PROTECT_PASSWORD
+    sheet.protection.selectLockedCells = False    # False = allowed
+    sheet.protection.selectUnlockedCells = False
+    sheet.protection.autoFilter = False
+    sheet.protection.formatColumns = False
+    sheet.protection.formatRows = False
+
 wb.move_sheet('Summary', offset=0)
 wb.active = 0
-wb._sheets = [wb['Test plan'], wb['Tester details'], wb['Test cases'], wb['Summary']]
+wb._sheets = [wb['Test plan'], wb['Tester details'], wb['Test cases'], wb['New bugs'], wb['Summary']]
 wb.active = 0
 wb.save(OUT)
 print(len(cases), 'test cases,', len(areas), 'areas')
