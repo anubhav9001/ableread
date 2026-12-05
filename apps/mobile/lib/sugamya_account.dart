@@ -71,8 +71,8 @@ bool isSugamyaDownloadUrl(String url) {
   return uri != null && uri.scheme == 'https' && sugamyaHosts.contains(uri.host.toLowerCase()) && uri.userInfo.isEmpty;
 }
 
-const _linkProblem = "This download link isn't on Sugamya Pustakalaya's own website, so Reader won't send your password to it. "
-    'Download the book on the Sugamya Pustakalaya website, then open it in Reader.';
+const _linkProblem = "This download link isn't on Sugamya Pustakalaya's own website, so AbleRead won't send your password to it. "
+    'Download the book on the Sugamya Pustakalaya website, then open it in AbleRead.';
 
 /// A download link as the app will use it ([url]), or why it can't ([problem]); [shape] is the
 /// link without its file name (scheme, host, the first part of the path), safe for the log.
@@ -106,8 +106,8 @@ SugamyaDownloadLink sugamyaDownloadLink(String raw) {
   if (uri.scheme == 'http' && sugamyaHosts.contains(host)) uri = uri.replace(scheme: 'https');
   if (uri.scheme == 'ftp') {
     return SugamyaDownloadLink(
-        problem: "Sugamya Pustakalaya gave an FTP link for this book, which Reader can't download. "
-            'Download it on the Sugamya Pustakalaya website, then open it in Reader.',
+        problem: "Sugamya Pustakalaya gave an FTP link for this book, which AbleRead can't download. "
+            'Download it on the Sugamya Pustakalaya website, then open it in AbleRead.',
         shape: shape);
   }
   if (!isSugamyaDownloadUrl(uri.toString())) return SugamyaDownloadLink(problem: _linkProblem, shape: shape);
@@ -298,7 +298,7 @@ bool isSugamyaRequestAccepted(String message) => RegExp('registered successfully
 
 /// What Reader adds when the library won't take a request for a copy (its own reply comes first).
 const sugamyaRequestRefused =
-    "Reader can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then add it with Add book.";
+    "AbleRead can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then add it with Add book.";
 
 /// What Reader says when the library doesn't accept the user ID or password.
 const sugamyaWrongPassword =
@@ -444,7 +444,7 @@ class SugamyaAccount {
   Future<String> requestBook(String bookId, String format, {String title = ''}) async {
     final formatId = sugamyaFormatId(format);
     if (formatId == null) {
-      throw CatalogException("Reader doesn't know Sugamya Pustakalaya's format \"$format\", so it can't ask for this book.");
+      throw CatalogException("AbleRead doesn't know Sugamya Pustakalaya's format \"$format\", so it can't ask for this book.");
     }
     final body = await _post('raiseBookDownloadRequest', fields: {'bookId': bookId, 'formatId': '$formatId'});
     final message = parseSugamyaMessage(body);
@@ -483,7 +483,7 @@ class SugamyaAccount {
       // A library that ignored the page number would send page 1 again: stop rather than repeat it.
       final first = items.first;
       if (page > 1 && all.any((r) => r.title == first.title && r.format == first.format && r.url == first.url)) {
-        stopped = '; page $page repeated an earlier page, so Reader stopped';
+        stopped = '; page $page repeated an earlier page, so AbleRead stopped';
         break;
       }
       all.addAll(items);
@@ -552,7 +552,7 @@ class SugamyaAccount {
   /// like the Authorization header, without saying where they go; the key works either way, but
   /// asking for a book with them in the form only gave the library's error page.
   Future<String> _post(String call, {String? user, String? password, Map<String, String> fields = const {}}) async {
-    if (sugamyaApiKey.isEmpty) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of Reader.");
+    if (sugamyaApiKey.isEmpty) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
     final auth = _authorization(user, password);
     final HttpClientResponse response;
     try {

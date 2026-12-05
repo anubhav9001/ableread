@@ -117,7 +117,7 @@ export class PlainReader {
     return this.native ? this.native.focused : document.activeElement === this.area;
   }
 
-  /** A key of Reader's own pressed in the native box. */
+  /** A key of AbleRead's own pressed in the native box. */
   nativeKey(k: { key: string; code: string; shift: boolean; caret: number }): void {
     if (!this.native) return;
     this.native.caret = k.caret;

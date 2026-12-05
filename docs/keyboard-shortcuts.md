@@ -1,6 +1,6 @@
 # Keyboard shortcuts (Windows)
 
-Every command is also in the menu bar (press Alt), and F1 shows this list inside Reader.
+Every command is also in the menu bar (press Alt), and F1 shows this list inside AbleRead.
 
 ## Books
 

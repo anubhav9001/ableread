@@ -2,7 +2,7 @@
   "name": "@accessible-reader/desktop",
   "version": "0.12.1",
   "private": true,
-  "description": "Accessible DAISY and EPUB reader (tester build)",
+  "description": "AbleRead: accessible DAISY and EPUB reader by Saksham (tester build)",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "npm run build -w @accessible-reader/engine && node build.mjs",
@@ -11,7 +11,7 @@
     "samples": "node scripts/make-samples.mjs",
     "smoke": "npm run build && electron . --smoke samples/sample-daisy202.zip",
     "dist": "npm run build && electron-builder --win nsis --publish never",
-    "dist:arm64": "node scripts/arm64-deps.mjs && npm run build && electron-builder --win nsis --arm64 --publish never -c.nsis.artifactName=Reader-Setup-${version}-arm64.exe"
+    "dist:arm64": "node scripts/arm64-deps.mjs && npm run build && electron-builder --win nsis --arm64 --publish never -c.nsis.artifactName=AbleRead-Setup-${version}-arm64.exe"
   },
   "devDependencies": {
     "@accessible-reader/engine": "*",
@@ -25,7 +25,7 @@
   "author": "Saksham",
   "build": {
     "appId": "org.saksham.accessible-reader",
-    "productName": "Reader",
+    "productName": "AbleRead",
     "directories": {
       "output": "release"
     },
@@ -35,6 +35,7 @@
       "package.json"
     ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -50,8 +51,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Reader",
-      "artifactName": "Reader-Setup-${version}.exe"
+      "shortcutName": "AbleRead",
+      "artifactName": "AbleRead-Setup-${version}.exe"
     },
     "fileAssociations": [
       {

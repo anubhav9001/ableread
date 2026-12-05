@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AbleRead logo: an open book with sound waves rising from it">
+  <rect width="512" height="512" rx="112" fill="#17306B"/>
+  <path d="M246 236 C206 214 150 208 96 220 L96 404 C150 392 206 398 246 420 Z" fill="#FFFFFF"/>
+  <path d="M266 236 C306 214 362 208 416 220 L416 404 C362 392 306 398 266 420 Z" fill="#FFFFFF"/>
+  <g fill="none" stroke="#FFC233" stroke-width="24" stroke-linecap="round">
+    <path d="M211 168 A64 64 0 0 1 301 168"/>
+    <path d="M168 128 A124 124 0 0 1 344 128"/>
+  </g>
+</svg>

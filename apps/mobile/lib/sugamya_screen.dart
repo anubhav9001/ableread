@@ -446,7 +446,7 @@ class _SugamyaBookScreenState extends State<SugamyaBookScreen> {
                         'Format: $sugamyaNotAvailable'
                       else if (book.format.isNotEmpty)
                         'Format: ${sugamyaFormatLabel(book.format)}. '
-                            '${sugamyaFormatReadable(book.format) ? 'Reader can open this format.' : "Reader can't open this format."}',
+                            '${sugamyaFormatReadable(book.format) ? 'AbleRead can open this format.' : "AbleRead can't open this format."}',
                       if (book.size.isNotEmpty) 'Size: ${book.size}',
                       if (book.isbn.isNotEmpty) 'ISBN: ${book.isbn}',
                       if (book.synopsis.isNotEmpty) book.synopsis,

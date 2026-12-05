@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AbleRead logo: an open book standing as the letter A, braille on one page, print on the other, a braille dot as the crossbar and sound waves rising from the top">
+  <rect width="512" height="512" rx="112" fill="#17306B"/>
+  <!-- the book's two pages form the A -->
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round">
+    <path d="M256 150 L74 424 Q128 414 184 430 L256 296 Z"/>
+    <path d="M256 150 L438 424 Q384 414 328 430 L256 296 Z"/>
+  </g>
+  <path d="M256 176 L256 290" stroke="#17306B" stroke-width="6" stroke-linecap="round"/>
+  <!-- braille "r" (dots 1, 2, 3, 5) on the left page -->
+  <g fill="#17306B">
+    <circle cx="176" cy="312" r="11"/><circle cx="176" cy="342" r="11"/><circle cx="176" cy="372" r="11"/>
+    <circle cx="204" cy="342" r="11"/>
+  </g>
+  <!-- print on the right page -->
+  <g stroke="#17306B" stroke-width="13" stroke-linecap="round">
+    <path d="M290 318 L340 318"/><path d="M302 348 L366 348"/><path d="M314 378 L386 378"/>
+  </g>
+  <!-- crossbar: braille "a", one dot -->
+  <circle cx="256" cy="392" r="24" fill="#FFC233"/>
+  <!-- voice -->
+  <g fill="none" stroke="#FFC233" stroke-width="22" stroke-linecap="round">
+    <path d="M222 110 A52 52 0 0 1 290 110"/>
+    <path d="M190 74 A100 100 0 0 1 322 74"/>
+  </g>
+</svg>

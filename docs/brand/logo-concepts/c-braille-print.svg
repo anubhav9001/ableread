@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AbleRead logo: an open book with the braille letter r on one page and print on the other">
+  <rect width="512" height="512" rx="112" fill="#17306B"/>
+  <path d="M246 150 C200 122 140 114 76 128 L76 384 C140 370 200 378 246 406 Z" fill="#FFFFFF"/>
+  <path d="M266 150 C312 122 372 114 436 128 L436 384 C372 370 312 378 266 406 Z" fill="#FFFFFF"/>
+  <!-- braille "r": dots 1, 2, 3 and 5 -->
+  <g fill="#17306B"><circle cx="132" cy="206" r="18"/><circle cx="132" cy="256" r="18"/><circle cx="132" cy="306" r="18"/></g>
+  <circle cx="182" cy="256" r="18" fill="#F2A900"/>
+  <g stroke="#17306B" stroke-width="20" stroke-linecap="round">
+    <path d="M304 196 L392 184"/><path d="M304 246 L392 238"/><path d="M304 296 L360 292"/>
+  </g>
+</svg>

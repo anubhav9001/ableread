@@ -166,8 +166,8 @@ const sugamyaBrowseFormats = [
   (name: 'DAISY Multimedia', label: 'DAISY text and audio', about: 'Text with recorded audio, about 350 books'),
   (name: 'EPUB Audio', label: 'EPUB audio', about: 'About 20 books'),
   (name: 'EPUB with Media Overlay', label: 'EPUB text and audio', about: 'Text with recorded audio, about 10 books'),
-  (name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. Reader can't open braille files"),
-  (name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. Reader can't open braille files"),
+  (name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. AbleRead can't open braille files"),
+  (name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. AbleRead can't open braille files"),
 ];
 
 String _tail(int page) => 'page/$page/limit/$sugamyaPageSize/format/xml';
@@ -232,7 +232,7 @@ class SugamyaClient {
   bool get available => sugamyaApiKey.isNotEmpty;
 
   Future<String> _get(String path) async {
-    if (!available) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of Reader.");
+    if (!available) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
     final body = await _client.text('$sugamyaApi/$path?API_key=${Uri.encodeQueryComponent(sugamyaApiKey)}',
         'application/xml');
     if (body.contains("Don't have access")) {

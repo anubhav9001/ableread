@@ -1,10 +1,14 @@
-# accessible-reader (placeholder name)
+<img src="docs/brand/logo-512.png" alt="AbleRead logo: an open book standing as the letter A, with braille, print and sound waves" width="96">
+
+# AbleRead
+
+AbleRead by Saksham (repository: accessible-reader).
 
 An accessible book reader in the style of Thorium, connected to Sugamya Pustakalaya.
 
 **Found a problem?** [Report it here](https://github.com/anubhav9001/accessible-reader/issues/new?template=tester-feedback.yml).
 
-**Using or testing Reader?** Start with the [documentation](docs/README.md): guides for Android and Windows, keyboard shortcuts, FAQ, the testing guide and [release notes](docs/releases/README.md).
+**Using or testing AbleRead?** Start with the [documentation](docs/README.md): guides for Android and Windows, keyboard shortcuts, FAQ, the testing guide and [release notes](docs/releases/README.md).
 
 | Part | Platforms | Folder | Status |
 |---|---|---|---|

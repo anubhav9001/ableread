@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AbleRead logo: a book forming the letter A, with one braille dot">
+  <rect width="512" height="512" rx="112" fill="#17306B"/>
+  <path d="M116 404 L256 112 L396 404" fill="none" stroke="#FFFFFF" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M256 176 L190 404 M256 176 L322 404" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" opacity="0.85"/>
+  <circle cx="256" cy="330" r="34" fill="#FFC233"/>
+</svg>

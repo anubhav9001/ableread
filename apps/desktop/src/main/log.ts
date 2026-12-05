@@ -51,7 +51,7 @@ export class AppLog {
   start(appVersion: string, versions: NodeJS.ProcessVersions): void {
     this.info(
       'app',
-      `Reader ${appVersion} started. Electron ${versions.electron}, Chromium ${versions.chrome}, ` +
+      `AbleRead ${appVersion} started. Electron ${versions.electron}, Chromium ${versions.chrome}, ` +
         `${os.type()} ${os.release()} ${os.arch()}, ${Math.round(os.totalmem() / 2 ** 30)} GB memory.`,
     );
   }

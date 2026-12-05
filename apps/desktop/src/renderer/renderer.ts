@@ -568,7 +568,7 @@ async function closeBook(): Promise<void> {
   clearHistory();
   ui.title.textContent = 'No book open';
   ui.meta.textContent = 'Press Control B for My books, or Control O to open an EPUB or DAISY book.';
-  document.title = 'Reader';
+  document.title = 'AbleRead';
   tocItems = [];
   ui.tocTree.replaceChildren();
   ui.nowHeading.textContent = '';
@@ -619,7 +619,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   ]
     .filter(Boolean)
     .join(' ');
-  document.title = `${ui.title.textContent} – Reader`;
+  document.title = `${ui.title.textContent} – AbleRead`;
   renderToc();
 
   const savedOk = saved && modes.find((m) => m.mode === saved.mode)?.available;
@@ -1941,7 +1941,7 @@ window.reader.onCommand(handle);
 showScreenReaderMode();
 // "Version 0.7.1" in My books and in Help, so anyone can tell which build is installed.
 void window.reader.version().then((v) => {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-version]')) el.textContent = `Reader version ${v}`;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-version]')) el.textContent = `AbleRead version ${v}`;
 });
 ui.srToggle.addEventListener('change', () => {
   if (ui.srToggle.checked !== srMode) void toggleScreenReaderMode();

@@ -34,7 +34,7 @@ export class Nvda {
     }
   }
 
-  /** Speaks the message if NVDA is running; false when it isn't (or it failed), so Reader can try another way. */
+  /** Speaks the message if NVDA is running; false when it isn't (or it failed), so AbleRead can try another way. */
   say(message: string): boolean {
     if (!this.api) return false;
     try {

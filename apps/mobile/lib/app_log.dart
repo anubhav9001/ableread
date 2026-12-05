@@ -33,7 +33,7 @@ class AppLog {
       _file = File(p.join(dir.path, 'reader.log'));
       _old = File(p.join(dir.path, 'reader.old.log'));
       info('app',
-          'Reader ${pkg.version} (build ${pkg.buildNumber}) started. ${Platform.operatingSystem} ${Platform.operatingSystemVersion}.');
+          'AbleRead ${pkg.version} (build ${pkg.buildNumber}) started. ${Platform.operatingSystem} ${Platform.operatingSystemVersion}.');
     } catch (_) {
       _file = null;
     }

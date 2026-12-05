@@ -1,6 +1,6 @@
-# Reader documentation
+# AbleRead documentation
 
-Guides for people using and testing Reader, Saksham's accessible reading app for DAISY and EPUB books. "Reader" is a working name.
+Guides for people using and testing AbleRead, Saksham's accessible reading app for DAISY and EPUB books.
 
 ## For readers and testers
 
@@ -18,6 +18,6 @@ Guides for people using and testing Reader, Saksham's accessible reading app for
 ## Report a problem or suggest an idea
 
 - **[Report a problem](https://github.com/anubhav9001/accessible-reader/issues/new?template=tester-feedback.yml)**: something didn't work, was confusing, or could be better.
-- **[Suggest an idea](https://github.com/anubhav9001/accessible-reader/issues/new?template=feature-idea.yml)**: something Reader should do that it doesn't yet.
+- **[Suggest an idea](https://github.com/anubhav9001/accessible-reader/issues/new?template=feature-idea.yml)**: something AbleRead should do that it doesn't yet.
 
 You need a free GitHub account to report. See the [testing guide](testing-guide.md#reporting-what-you-find) for what to include.

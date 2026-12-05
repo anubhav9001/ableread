@@ -174,7 +174,7 @@ export class SugamyaBrowser {
     this.el.results.replaceChildren(intro, list);
   }
 
-  /** The formats Reader can open; choosing one lists the library's books in it. */
+  /** The formats AbleRead can open; choosing one lists the library's books in it. */
   private renderFormats(): void {
     this.el.heading.textContent = 'Books by format';
     const list = document.createElement('ul');
@@ -346,8 +346,8 @@ export class SugamyaBrowser {
       details.append(
         paragraph(
           sugamyaFormatReadable(book.format)
-            ? `Format: ${label}. Reader can open this format.`
-            : `Format: ${label}. Reader can't open this format.`,
+            ? `Format: ${label}. AbleRead can open this format.`
+            : `Format: ${label}. AbleRead can't open this format.`,
         ),
       );
     }
@@ -361,7 +361,7 @@ export class SugamyaBrowser {
   /** "Ask for this book", or what stands in its way. */
   private requestPart(id: string, title: string, format: string): HTMLElement[] {
     if (!format || format === SUGAMYA_NOT_AVAILABLE || !sugamyaFormatReadable(format) || !sugamyaFormatId(format)) {
-      return [paragraph("Reader can't download this copy. Search for the same title in a DAISY or EPUB format.")];
+      return [paragraph("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format.")];
     }
     if (!this.account) {
       return [
@@ -410,7 +410,7 @@ export class SugamyaBrowser {
     if (this.account) {
       this.el.results.replaceChildren(
         paragraph(`Signed in as ${this.account.name || this.account.user} (${this.account.user}).`),
-        paragraph('Reader keeps your password encrypted on this computer, for this Windows user only.'),
+        paragraph('AbleRead keeps your password encrypted on this computer, for this Windows user only.'),
         this.button('My download requests', () => this.show({ kind: 'requests' })),
         this.button('Sign out', async () => {
           await this.api.sugamya.signOut();
@@ -536,7 +536,7 @@ export class SugamyaBrowser {
     );
   }
 
-  /** The book's ID: remembered when Reader asked for it, or found by its exact title. */
+  /** The book's ID: remembered when AbleRead asked for it, or found by its exact title. */
   private async bookIdFor(r: SugamyaRequest): Promise<string | undefined> {
     if (r.bookId) return r.bookId;
     const found = parseSugamyaBooks(browserPlatform, await this.fetch(sugamyaPath({ kind: 'search', terms: r.title }))).items;
@@ -552,7 +552,7 @@ export class SugamyaBrowser {
       const id = await this.bookIdFor(r);
       if (!id) {
         this.downloading = '';
-        return this.setStatus(`${r.title}: the download link expired, and Reader couldn't find the book to ask again. Search for it and choose Ask for this book.`);
+        return this.setStatus(`${r.title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.`);
       }
       const reply = await this.api.sugamya.request(id, r.format, r.title);
       if (!isSugamyaRequestAccepted(reply)) {
@@ -561,7 +561,7 @@ export class SugamyaBrowser {
       }
       this.downloading = '';
       if (await this.downloadWhenReady(r.title, r.format)) return;
-      this.setStatus(`${r.title}: Reader asked for a new link, but it isn't ready yet. Choose Refresh in a minute.`);
+      this.setStatus(`${r.title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.`);
     } catch (err) {
       this.downloading = '';
       this.setStatus(`${r.title}: ${errorMessage(err)}`);
@@ -599,7 +599,7 @@ export class SugamyaBrowser {
       const reply = await this.api.sugamya.request(id, r.format, r.title);
       this.setStatus(
         isSugamyaRequestAccepted(reply)
-          ? `${r.title}: the download link expired, so Reader asked for the book again. Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.`
+          ? `${r.title}: the download link expired, so AbleRead asked for the book again. Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.`
           : `${r.title}: Sugamya Pustakalaya says: ${reply}`,
       );
     } catch (err) {

@@ -44,7 +44,7 @@ export class DownloadProgress {
     this.el.bar.setAttribute('aria-valuetext', 'Starting');
     this.el.box.hidden = false;
     this.saidAt = Date.now();
-    say(`Downloading ${title}. Reader will say how it's going.`);
+    say(`Downloading ${title}. AbleRead will say how it's going.`);
     if (this.narrator) {
       this.before = document.activeElement as HTMLElement | null;
       this.el.bar.tabIndex = -1;

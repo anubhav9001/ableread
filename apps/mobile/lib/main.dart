@@ -54,7 +54,7 @@ class ReaderApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Reader',
+      title: 'AbleRead',
       theme: ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), useMaterial3: true),
       darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), brightness: Brightness.dark, useMaterial3: true),
       home: LibraryScreen(store: store, server: server),

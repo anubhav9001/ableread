@@ -40,7 +40,7 @@ const VK = { TAB: 0x09, RETURN: 0x0d, SHIFT: 0x10, CONTROL: 0x11, MENU: 0x12, SP
 const CFM_SIZE = 0x80000000, CFM_FACE = 0x20000000, CFM_COLOR = 0x40000000, SCF_ALL = 0x4, SCF_DEFAULT = 0x0;
 const DLGC_WANTALLKEYS = 0x4;
 
-/** Reader's own keys in the text box (see plain-reader.ts): key code to the page's key name. */
+/** AbleRead's own keys in the text box (see plain-reader.ts): key code to the page's key name. */
 function readerKey(vk: number, shift: boolean): { key: string; code: string } | undefined {
   if ('HPKTLIGFSM'.includes(String.fromCharCode(vk)) && vk >= 0x41 && vk <= 0x5a) {
     const letter = String.fromCharCode(vk);

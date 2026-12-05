@@ -96,7 +96,7 @@ class _SugamyaRequestPartState extends State<SugamyaRequestPart> {
   Widget build(BuildContext context) {
     final f = widget.format;
     if (f.isEmpty || f == sugamyaNotAvailable || !sugamyaFormatReadable(f) || sugamyaFormatId(f) == null) {
-      return const Text("Reader can't download this copy. Search for the same title in a DAISY or EPUB format.");
+      return const Text("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format.");
     }
     if (!_loaded) return const SizedBox.shrink();
     if (_account == null) {
@@ -221,7 +221,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
               ? ListView(padding: const EdgeInsets.all(16), children: [
                   Text('Signed in as ${account.shownName} (${account.user}).'),
                   const SizedBox(height: 8),
-                  const Text("Reader keeps your password in this phone's secure storage."),
+                  const Text("AbleRead keeps your password in this phone's secure storage."),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => Navigator.of(context)
@@ -427,7 +427,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       if (id == null) {
         setState(() => _downloading = '');
         _announcer.say(context,
-            "${r.title}: the download link expired, and Reader couldn't find the book to ask again. Search for it and choose Ask for this book.");
+            "${r.title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.");
         return;
       }
       final reply = await widget.services.account.requestBook(id, r.format, title: r.title);
@@ -439,7 +439,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       }
       setState(() => _downloading = '');
       if (await _downloadWhenReady(r.title, r.format) || !mounted) return;
-      _announcer.say(context, "${r.title}: Reader asked for a new link, but it isn't ready yet. Choose Refresh in a minute.");
+      _announcer.say(context, "${r.title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.");
     } catch (e) {
       if (!mounted) return;
       setState(() => _downloading = '');
@@ -462,7 +462,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       _announcer.say(
           context,
           isSugamyaRequestAccepted(reply)
-              ? '${r.title}: the download link expired, so Reader asked for the book again. '
+              ? '${r.title}: the download link expired, so AbleRead asked for the book again. '
                   'Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.'
               : '${r.title}: Sugamya Pustakalaya says: $reply');
     } catch (e) {
@@ -478,7 +478,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       _progress = (0, 0);
       _lastStep = 0;
     });
-    _announcer.say(context, "Downloading ${r.title}. Reader will say how it's going.");
+    _announcer.say(context, "Downloading ${r.title}. AbleRead will say how it's going.");
     final temp = await getTemporaryDirectory();
     final file = File(p.join(temp.path, 'sugamya-${DateTime.now().microsecondsSinceEpoch}.zip'));
     var shown = DateTime.now();

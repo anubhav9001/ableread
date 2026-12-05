@@ -1,6 +1,6 @@
 # Testing guide
 
-Thank you for testing Reader. Use it the way you would normally read, and tell us what gets in your way.
+Thank you for testing AbleRead. Use it the way you would normally read, and tell us what gets in your way.
 
 ## What to try
 
@@ -29,7 +29,7 @@ Thank you for testing Reader. Use it the way you would normally read, and tell u
 
 | Field | Example |
 |---|---|
-| Reader version | 0.3.0 |
+| AbleRead version | 0.3.0 |
 | Device | Android phone, or Windows PC |
 | Device model and system version | Samsung Galaxy S25, Android 16 |
 | Screen reader | TalkBack, NVDA, JAWS, Narrator, other, or no screen reader |
@@ -47,6 +47,6 @@ Tester builds (versions below 1.0) keep a log of what the app did: when it start
 
 The log never contains the book's text or full file paths. It does list book titles and what the app said aloud. Each file is kept below 1 MB.
 
-For something Reader doesn't do yet, **[suggest an idea](https://github.com/anubhav9001/accessible-reader/issues/new?template=feature-idea.yml)** instead.
+For something AbleRead doesn't do yet, **[suggest an idea](https://github.com/anubhav9001/accessible-reader/issues/new?template=feature-idea.yml)** instead.
 
 Before reporting, check the [known issues](releases/0.3.0.md#known-issues) in the release notes; it may already be listed.

@@ -5,7 +5,7 @@
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' reader: data:; media-src reader:; connect-src reader:; font-src 'self' reader: data:"    />
-    <title>Reader</title>
+    <title>AbleRead</title>
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="renderer.js"></script>
   </head>
@@ -133,7 +133,7 @@
           <tr><th scope="row">Bookmarks</th><td>Ctrl+Shift+B</td><td>Lists this book's bookmarks in book order. Enter goes to one, F2 renames it, Delete removes it.</td></tr>
           <tr><th scope="row">Heading depth</th><td>Settings, or Navigate menu</td><td>Chooses which heading levels next and previous heading stop at.</td></tr>
           <tr><th scope="row">Display</th><td>Settings (Ctrl+,), Display</td><td>How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour. Changes show at once and are remembered; Reset display settings goes back to the start.</td></tr>
-          <tr><th scope="row">eBraille: braille or print text</th><td>Ctrl+Shift+T, or View menu</td><td>eBraille books open as print text, translated back from braille, so they can be read aloud like any book. This switches to the braille itself (for a braille display) and back; Reader remembers the choice.</td></tr>
+          <tr><th scope="row">eBraille: braille or print text</th><td>Ctrl+Shift+T, or View menu</td><td>eBraille books open as print text, translated back from braille, so they can be read aloud like any book. This switches to the braille itself (for a braille display) and back; AbleRead remembers the choice.</td></tr>
           <tr><th scope="row">Enlarge a picture</th><td>Click the picture</td><td>Opens it as large as fits the window, with its description. Ctrl+= and Ctrl+- make it larger and smaller, Ctrl+0 fits it to the window again; Escape closes it.</td></tr>
         </tbody>
       </table>
@@ -153,7 +153,7 @@
         <caption>Screen reader mode</caption>
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Screen reader mode</th><td>Ctrl+Shift+R</td><td>Turns it on or off (also the checkbox and the View menu). The book is shown as plain text. Read with the arrow keys and say all (say all may stop after a few pages; press it again); Reader remembers exactly where your cursor is, and puts it back there when you open the book again.</td></tr>
+          <tr><th scope="row">Screen reader mode</th><td>Ctrl+Shift+R</td><td>Turns it on or off (also the checkbox and the View menu). The book is shown as plain text. Read with the arrow keys and say all (say all may stop after a few pages; press it again); AbleRead remembers exactly where your cursor is, and puts it back there when you open the book again.</td></tr>
           <tr><th scope="row">Next / previous heading</th><td>H / Shift+H</td><td>Anywhere in the book.</td></tr>
           <tr><th scope="row">Heading at a level</th><td>1 to 6 / Shift+1 to Shift+6</td><td>Next or previous heading at that level.</td></tr>
           <tr><th scope="row">Sentence</th><td>. (full stop) / Shift+.</td><td>Next or previous sentence, and reads it. Works with any screen reader, including Narrator.</td></tr>
@@ -213,7 +213,7 @@
       </fieldset>
       <fieldset>
         <legend>Starting up</legend>
-        <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when Reader starts</label>
+        <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>
       </fieldset>
       <fieldset>
         <legend>Appearance</legend>

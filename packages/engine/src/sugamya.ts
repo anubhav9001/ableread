@@ -63,8 +63,8 @@ export const SUGAMYA_BROWSE_FORMATS: readonly { name: string; label: string; abo
   { name: 'DAISY Multimedia', label: 'DAISY text and audio', about: 'Text with recorded audio, about 350 books' },
   { name: 'EPUB Audio', label: 'EPUB audio', about: 'About 20 books' },
   { name: 'EPUB with Media Overlay', label: 'EPUB text and audio', about: 'Text with recorded audio, about 10 books' },
-  { name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. Reader can't open braille files" },
-  { name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. Reader can't open braille files" },
+  { name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. AbleRead can't open braille files" },
+  { name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. AbleRead can't open braille files" },
 ];
 
 /**
@@ -286,7 +286,7 @@ export function isSugamyaDownloadUrl(url: string): boolean {
   }
 }
 
-/** A download link as Reader will use it, or why it can't; `shape` is safe for the log. */
+/** A download link as AbleRead will use it, or why it can't; `shape` is safe for the log. */
 export type SugamyaDownloadLink = { url: string; shape: string } | { problem: string; shape: string };
 
 /**
@@ -311,7 +311,7 @@ export function sugamyaDownloadLink(raw: string): SugamyaDownloadLink {
   if (u.protocol === 'http:' && SUGAMYA_HOSTS.includes(host)) u.protocol = 'https:';
   if (u.protocol === 'ftp:') {
     return {
-      problem: "Sugamya Pustakalaya gave an FTP link for this book, which Reader can't download. Download it on the Sugamya Pustakalaya website, then open it in Reader.",
+      problem: "Sugamya Pustakalaya gave an FTP link for this book, which AbleRead can't download. Download it on the Sugamya Pustakalaya website, then open it in AbleRead.",
       shape,
     };
   }
@@ -320,7 +320,7 @@ export function sugamyaDownloadLink(raw: string): SugamyaDownloadLink {
 }
 
 const SUGAMYA_LINK_PROBLEM =
-  "This download link isn't on Sugamya Pustakalaya's own website, so Reader won't send your password to it. Download the book on the Sugamya Pustakalaya website, then open it in Reader.";
+  "This download link isn't on Sugamya Pustakalaya's own website, so AbleRead won't send your password to it. Download the book on the Sugamya Pustakalaya website, then open it in AbleRead.";
 
 /** The library's own message in a reply (e.g. "Your download request has been registered…"). */
 export function parseSugamyaMessage(xml: XmlPlatform, body: string): string | undefined {
@@ -351,9 +351,9 @@ export interface SugamyaRequest {
   ready: boolean;
   /** The download link (needs the reader's sign-in, valid for 7 days); empty until ready. */
   url: string;
-  /** What Reader makes of it (sugamyaRequestsWithState); the library's list alone doesn't say. */
+  /** What AbleRead makes of it (sugamyaRequestsWithState); the library's list alone doesn't say. */
   state?: SugamyaRequestState;
-  /** The book's ID, when Reader asked for it (the library's list leaves it out). */
+  /** The book's ID, when AbleRead asked for it (the library's list leaves it out). */
   bookId?: string;
   /** When Reader asked for it (ms since 1970), if it did. */
   askedAt?: number;
@@ -376,7 +376,7 @@ export function isSugamyaInstantFormat(format: string): boolean {
   return id !== undefined && INSTANT_FORMAT_IDS.has(id);
 }
 
-/** A request Reader made, remembered because the library's list has no date or book ID. */
+/** A request AbleRead made, remembered because the library's list has no date or book ID. */
 export interface SugamyaAsked {
   title: string;
   format: string;
@@ -433,7 +433,7 @@ export function sugamyaRequestsWithState(items: SugamyaRequest[], asked: Sugamya
   return [...kept.values()];
 }
 
-/** The requests Reader still needs to remember: a link can't outlive 7 days, so 30 is plenty. */
+/** The requests AbleRead still needs to remember: a link can't outlive 7 days, so 30 is plenty. */
 export function sugamyaAskedToKeep(asked: SugamyaAsked[], now: number): SugamyaAsked[] {
   return asked.filter((a) => now - a.at < 30 * 86_400_000).slice(-200);
 }
@@ -467,11 +467,11 @@ export function isSugamyaRequestAccepted(message: string): boolean {
   return /registered successfully/i.test(message);
 }
 
-/** What Reader adds when the library won't take a request for a copy (its own reply comes first). */
+/** What AbleRead adds when the library won't take a request for a copy (its own reply comes first). */
 export const SUGAMYA_REQUEST_REFUSED =
-  "Reader can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then open it in Reader.";
+  "AbleRead can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then open it in AbleRead.";
 
-/** What Reader says when the library doesn't accept the user ID or password. */
+/** What AbleRead says when the library doesn't accept the user ID or password. */
 export const SUGAMYA_WRONG_PASSWORD =
   "Sugamya Pustakalaya didn't accept this user ID or password. Check them, or reset your password on the Sugamya Pustakalaya website.";
 

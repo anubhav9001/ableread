@@ -28,6 +28,7 @@ const initialPath = smoke ? process.argv[smokeIndex + 1] : process.argv.slice(ap
 // The smoke test starts from a fresh profile, so no remembered reading position skews it.
 if (smoke) app.setPath('userData', mkdtempSync(path.join(tmpdir(), 'reader-smoke-')));
 
+
 const log = new AppLog(path.join(app.getPath('userData'), 'logs'), isPreRelease(app.getVersion(), app.isPackaged) && !smoke);
 process.on('uncaughtException', (err) => log.error('main', `Uncaught: ${err.stack ?? err}`));
 process.on('unhandledRejection', (err) => log.error('main', `Unhandled rejection: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`));
@@ -49,7 +50,7 @@ async function loadBook(file: string): Promise<BookInfo> {
       `${info.readingOrder.length} documents, ${info.toc.length} top contents entries, ` +
       `${info.pageList.length} pages, ${info.narration.length} narration clips.`,
   );
-  window?.setTitle(`${info.metadata.title || path.basename(file)} – Reader`);
+  window?.setTitle(`${info.metadata.title || path.basename(file)} – AbleRead`);
   if (!smoke) await library?.record(file, info);
   return info;
 }
@@ -105,7 +106,7 @@ ipcMain.handle('catalog-fetch', async (_event, url: string) =>
 declare const __SUGAMYA_API_KEY__: string;
 
 ipcMain.handle('sugamya-fetch', async (_event, path: string) => {
-  if (!__SUGAMYA_API_KEY__) throw new Error("Sugamya Pustakalaya isn't set up in this copy of Reader.");
+  if (!__SUGAMYA_API_KEY__) throw new Error("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
   if (!isSugamyaPath(path)) throw new Error('That is not a Sugamya Pustakalaya request.');
   const url = `${SUGAMYA_API}/${path}?API_key=${encodeURIComponent(__SUGAMYA_API_KEY__)}`;
   const body = await (await catalogFetch(url, 'application/xml')).text();
@@ -337,7 +338,7 @@ function buildMenu(): void {
         ...(log.enabled
           ? [{ label: 'Open &log folder', click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
           : []),
-        { label: '&About Reader', click: () => void dialog.showMessageBox({ title: 'About Reader', message: `Reader version ${app.getVersion()}`, detail: 'An accessible reader for DAISY and EPUB books.' }) },
+        { label: '&About AbleRead', click: () => void dialog.showMessageBox({ title: 'About AbleRead', message: `AbleRead version ${app.getVersion()}`, detail: 'An accessible reader for DAISY and EPUB books.' }) },
       ],
     },
   ];
@@ -512,7 +513,7 @@ function createWindow(): void {
     // Shown once the page has painted, in the page's own colour, so there is no blank white flash.
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#121212' : '#ffffff',
-    title: 'Reader',
+    title: 'AbleRead',
     autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -660,6 +661,6 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  log.info('app', 'Reader closed.');
+  log.info('app', 'AbleRead closed.');
   app.quit();
 });

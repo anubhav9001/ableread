@@ -131,7 +131,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       _progress = (0, 0);
       _lastStep = 0;
     });
-    _announce("Downloading ${entry.title}. Reader will say how it's going.");
+    _announce("Downloading ${entry.title}. AbleRead will say how it's going.");
     final temp = await getTemporaryDirectory();
     final file = File(p.join(temp.path, 'download-${DateTime.now().microsecondsSinceEpoch}.epub'));
     var shown = DateTime.now();

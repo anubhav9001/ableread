@@ -41,7 +41,7 @@ interface Saved {
   name: string;
   /** The password, encrypted with Windows' own data protection (safeStorage); base64. */
   password: string;
-  /** Books asked for in Reader: the library's list has no date or book ID. */
+  /** Books asked for in AbleRead: the library's list has no date or book ID. */
   asked?: SugamyaAsked[];
 }
 
@@ -113,7 +113,7 @@ export class SugamyaAccount {
   /** Asks the library for a book; returns the library's reply, to show the reader. */
   async requestBook(bookId: string, format: string, title = ''): Promise<string> {
     const formatId = sugamyaFormatId(format);
-    if (!formatId) throw new Error(`Reader doesn't know Sugamya Pustakalaya's format "${format}", so it can't ask for this book.`);
+    if (!formatId) throw new Error(`AbleRead doesn't know Sugamya Pustakalaya's format "${format}", so it can't ask for this book.`);
     const body = await this.post('raiseBookDownloadRequest', undefined, undefined, sugamyaAccountFields('raiseBookDownloadRequest', { bookId, formatId }));
     const message = parseSugamyaMessage(xmldomPlatform, body);
     this.log.info('sugamya', `Requested book ${bookId} (format ${formatId}): ${message ?? 'no message'}`);
@@ -143,7 +143,7 @@ export class SugamyaAccount {
       // A library that ignored the page number would send page 1 again: stop rather than repeat it.
       const first = result.items[0]!;
       if (page > 1 && all.some((r) => r.title === first.title && r.format === first.format && r.url === first.url)) {
-        stopped = `; page ${page} repeated an earlier page, so Reader stopped`;
+        stopped = `; page ${page} repeated an earlier page, so AbleRead stopped`;
         break;
       }
       all.push(...result.items);
@@ -226,7 +226,7 @@ export class SugamyaAccount {
    * either way, but asking for a book with them in the form only gave the library's error page.
    */
   private async post(call: SugamyaAccountCall, user?: string, password?: string, fields: Record<string, string> = {}): Promise<string> {
-    if (!this.key) throw new Error("Sugamya Pustakalaya isn't set up in this copy of Reader.");
+    if (!this.key) throw new Error("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
     const form = new URLSearchParams({ ...fields, strapikey: this.key });
     let response: globalThis.Response;
     try {

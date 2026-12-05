@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>AbleRead logo concepts</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{font-family:'Atkinson Hyperlegible',Segoe UI,sans-serif;margin:24px;background:#f4f5f8;color:#111}
+.row{display:flex;align-items:flex-end;gap:24px;padding:20px;background:#fff;border-radius:12px;margin-bottom:16px}
+.dark{background:#1e1e1e;color:#fff}
+h2{margin:0 0 8px;font-size:18px}
+.word{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:700;color:#17306B;margin-left:24px}
+.dark .word{color:#fff}
+.word small{display:block;font-size:15px;font-weight:400;color:#555}
+.dark .word small{color:#bbb}
+</style></head><body>
+<script>
+for (const [id,name] of [['a-monogram','A. Book as the letter A, with braille "a" (one dot)'],['b-book-voice','B. Open book that speaks'],['c-braille-print','C. Braille and print side by side'],['d-braille-print-voice','D. Book as A: braille, print and voice']]) {
+  for (const dark of [false,true]) document.write(`<div class="row ${dark?'dark':''}"><div><h2>${dark?"&nbsp;":name}</h2>
+  ${[192,64,32,16].map(s=>`<img src="${id}.svg" width="${s}" height="${s}" alt="">`).join(' ')}</div>
+  <div class="word"><img src="${id}.svg" width="64" height="64" alt=""><div>AbleRead<small>by Saksham</small></div></div></div>`);
+}
+</script></body></html>
