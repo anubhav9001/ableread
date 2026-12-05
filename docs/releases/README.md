@@ -2,6 +2,7 @@
 
 | Version | Date | Platforms | Notes |
 |---|---|---|---|
+| 0.13.0 | 4 December 2026 | Android, Windows | [The name AbleRead and its logo; reading aloud with a screen reader kept together](0.13.0.md) |
 | 0.12.1 | 30 November 2026 | Android, Windows | [Highlight while reading aloud, reading aloud with a screen reader, keyboard fixes](0.12.1.md) |
 | 0.12.0 | 24 November 2026 | Android, Windows | [eBraille books, display settings, headings from the contents](0.12.0.md) |
 | 0.11.0 | 23 November 2026 | Android, Windows | [Book information, Where am I, books by format, and fixes for your reports](0.11.0.md) |
