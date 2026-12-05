@@ -24,6 +24,7 @@ import {
   clearBrailleToPrint,
   DocumentView,
   headingLevelOf as contentsHeadingLevel,
+  pageMarkerLabel,
   prepareBrailleToPrint,
   setBookContents,
   showingBrailleAsPrint,
@@ -241,7 +242,7 @@ keepSaved(window.reader);
 usePictureViewer(ui.text);
 const readingStats = new ReadingStats(() => isPlaying());
 const plain = new PlainReader(ui.plain, {
-  caret: (offset, block) => void onPlainCaret(offset, block),
+  caret: (offset, block, jump) => void onPlainCaret(offset, block, jump),
   announce: (message) => announce(message),
   table: (item) => showTable(item.html ?? '', item.label, item.count ?? 0),
   math: (item) => showMath(item.html ?? '', item.label),
@@ -677,7 +678,7 @@ function renderToc(): void {
       el.addEventListener('click', () => {
         focusTocItem(tocItems.findIndex((t) => t.el === el));
         rememberSpot();
-        void goToNav(item);
+        void goToNav(item, true);
       });
       tocItems.push({ item, el, level });
       tree.append(el);
@@ -778,7 +779,7 @@ function onTocKey(event: KeyboardEvent): void {
     case 'Enter':
     case ' ':
       rememberSpot();
-      void goToNav(here.item);
+      void goToNav(here.item, true);
       break;
     default:
       if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
@@ -875,8 +876,14 @@ async function showText(ref: TextRef, focus: boolean): Promise<HTMLElement | und
   if (!ref.fragment) view.highlightElement(undefined);
   setPlace(blockOf(el) ?? docBlocks()[0]);
   if (focus) {
-    if (showingPlain()) plain.focus();
-    else view.focus(el);
+    if (showingPlain()) {
+      // While reading aloud the cursor isn't kept at the place (see setPlace): put it there first,
+      // so the screen reader arrives where the voice now is.
+      placeCaret();
+      plain.focus();
+    } else {
+      view.focus(el);
+    }
   }
   return el;
 }
@@ -916,15 +923,19 @@ function placeOffset(): number | undefined {
   return plain.blockOffset(view.currentPath, docBlocks().indexOf(place));
 }
 
-/** The reader moved the text cursor: make that paragraph the place. */
-async function onPlainCaret(_offset: number, block: { path: string; index: number } | undefined): Promise<void> {
+/**
+ * The reader moved the text cursor: make that paragraph the place. A jump made by AbleRead's own
+ * keys (H, a link, a bookmark) while reading aloud takes the voice there too; the arrow keys don't.
+ */
+async function onPlainCaret(_offset: number, block: { path: string; index: number } | undefined, jump: boolean): Promise<void> {
   if (!block) return;
   followingCaret = true;
   try {
     if (block.path.toLowerCase() !== view.currentPath?.toLowerCase()) await showText({ path: block.path }, false);
     const el = docBlocks()[block.index];
     if (el && !isPlaying()) view.highlightElement(el);
-    if (el) await followElement(el);
+    if (el && jump && isPlaying()) voiceTo(el);
+    else if (el) await followElement(el);
   } finally {
     followingCaret = false;
   }
@@ -1013,7 +1024,7 @@ function setPlace(el: HTMLElement | undefined): void {
 function placeCaret(): void {
   if (!srMode || followingCaret || !plain.ready) return;
   const offset = placeOffset();
-  if (offset !== undefined) plain.place(offset);
+  if (offset !== undefined) plain.place(plain.lineStartOf(offset));
 }
 
 function focusPlace(): void {
@@ -1029,12 +1040,28 @@ async function followElement(el: Element | undefined): Promise<void> {
   if (!block) return;
   setPlace(block);
   // Recorded narration plays from a clip: start it at this paragraph's first clip.
-  if (usesClips() && book && view.currentPath) {
-    const ids = new Set([block.id, ...Array.from(block.querySelectorAll('[id]'), (e) => e.id)].filter(Boolean));
-    const path = view.currentPath.toLowerCase();
-    const clip = book.narration.find((c) => c.text?.fragment && c.text.path.toLowerCase() === path && ids.has(c.text.fragment));
-    if (clip) clipIndex = clip.index;
+  const clip = usesClips() ? clipFor(block) : undefined;
+  if (clip !== undefined) clipIndex = clip;
+}
+
+/** The first narration clip of a paragraph in the chapter on screen. */
+function clipFor(block: HTMLElement): number | undefined {
+  if (!book || !view.currentPath) return undefined;
+  const ids = new Set([block.id, ...Array.from(block.querySelectorAll('[id]'), (e) => e.id)].filter(Boolean));
+  const path = view.currentPath.toLowerCase();
+  return book.narration.find((c) => c.text?.fragment && c.text.path.toLowerCase() === path && ids.has(c.text.fragment))?.index;
+}
+
+/** While reading aloud: the voice goes on from a paragraph (the reader jumped there). */
+function voiceTo(el: HTMLElement): void {
+  const block = blockOf(el) ?? el;
+  if (usesClips()) {
+    const clip = clipFor(block);
+    if (clip !== undefined) recorded?.seek(clip);
+    return;
   }
+  syncSpeech();
+  speech.jump(blockIndexFor(speech.elements, block));
 }
 
 function isOnScreen(el: HTMLElement): boolean {
@@ -1157,10 +1184,13 @@ async function goToText(ref: TextRef, focus: boolean): Promise<void> {
       (c) => c.text && c.text.path.toLowerCase() === ref.path.toLowerCase() && (!ref.fragment || c.text.fragment === ref.fragment),
     );
     if (match) recorded?.seek(match.index);
+    placeCaret();
     return;
   }
   syncSpeech();
   speech.jump(blockIndexFor(speech.elements, el));
+  // Screen reader mode: the cursor goes where the voice now is, even while reading aloud.
+  placeCaret();
 }
 
 // ---- playback -----------------------------------------------------------------------
@@ -1254,14 +1284,20 @@ async function onSpeechFinished(): Promise<void> {
 
 // ---- navigation ---------------------------------------------------------------------
 
-async function goToNav(item: { label: string; target: TextRef; clipIndex?: number }): Promise<void> {
+/**
+ * Goes to a contents entry, page or section. `focus` moves the keyboard to the text there; by
+ * default only when not reading aloud (the contents always do: the reader chose where to go).
+ */
+async function goToNav(item: { label: string; target: TextRef; clipIndex?: number }, focus = !isPlaying()): Promise<void> {
   if (usesClips() && item.clipIndex !== undefined) {
     recorded?.seek(item.clipIndex);
     if (!isPlaying()) announce(item.label);
+    placeCaret();
+    if (focus && mode !== 'audio') focusPlace();
     return;
   }
   const ref = textForTarget(item.target, item.clipIndex);
-  if (ref) await goToText(ref, !isPlaying());
+  if (ref) await goToText(ref, focus);
 }
 
 function stepPhrase(direction: 1 | -1): void {
@@ -1301,6 +1337,7 @@ async function stepHeading(direction: 1 | -1): Promise<void> {
     const l = headingLevelOf(blocks[i]!);
     if (l !== undefined && (level === undefined || l <= level)) {
       speech.jump(i);
+      placeCaret();
       if (speech.isPlaying) announce(blocks[i]!.textContent?.trim() ?? '');
       return;
     }
@@ -1317,6 +1354,7 @@ async function stepHeading(direction: 1 | -1): Promise<void> {
       const l = headingLevelOf(found[i]!);
       if (l !== undefined && (level === undefined || l <= level)) {
         speech.jump(i);
+        placeCaret();
         if (speech.isPlaying) announce(found[i]!.textContent?.trim() ?? '');
         return;
       }
@@ -1368,7 +1406,8 @@ async function stepPage(direction: 1 | -1): Promise<void> {
   const marker = direction > 0 ? markers.find(isAfter) : [...markers].reverse().find((m) => !isAfter(m) && !here?.contains(m));
   if (!marker) return announce(direction > 0 ? 'No next page in this section' : 'No previous page in this section');
   speech.jump(blockIndexFor(speech.elements, marker));
-  announce(marker.getAttribute('aria-label') ?? `Page ${marker.textContent?.trim()}`);
+  placeCaret();
+  announce(pageMarkerLabel(marker));
 }
 
 function goToPagePrompt(): void {
@@ -1453,9 +1492,10 @@ async function goToSpot(spot: Spot, said?: string): Promise<void> {
     const offset =
       spot.plainOffset ?? (spot.docPath && spot.block !== undefined ? plain.blockOffset(spot.docPath, spot.block) : undefined);
     if (offset !== undefined) {
+      // A jump: while reading aloud the voice goes there too (onPlainCaret).
       plain.jumpTo(offset);
-      if (!isPlaying()) plain.focus();
-      announce([said, plain.lineAt(offset) || 'Blank'].filter(Boolean).join('. '));
+      plain.focus();
+      announce([said, plain.textFrom(offset) || 'Blank'].filter(Boolean).join('. '));
       return;
     }
   }

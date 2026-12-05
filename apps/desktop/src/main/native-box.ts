@@ -80,6 +80,12 @@ export class NativeBox {
   /** Whether the box is showing (it hides while a dialog or menu is over it). */
   shown = false;
   private altAlone = false;
+  /**
+   * Keys whose press AbleRead took (H, Alt+Page Down...). The app moves the cursor for them a
+   * moment later; reporting the cursor when the key is let go would report where it was before,
+   * and the app went back there (after H, play started at the old place until an arrow key).
+   */
+  private taken = new Set<number>();
   private subclass: unknown;
   private text = '';
   private lastStyle: [string, string, string, number] | undefined;
@@ -358,12 +364,14 @@ export class NativeBox {
           if (!ctrl) {
             const key = readerKey(w, shift);
             if (key) {
+              this.taken.add(w);
               this.events.key({ ...key, shift, caret: this.caret });
               return 0;
             }
           }
           const run = (ctrl || (w >= 0x70 && w <= 0x7b)) && this.accelerators(acceleratorOf(w, ctrl, false, shift) ?? '');
           if (run) {
+            this.taken.add(w);
             run();
             return 0;
           }
@@ -389,12 +397,14 @@ export class NativeBox {
           }
           const run = this.accelerators(acceleratorOf(w, ctrl, true, shift) ?? '');
           if (run) {
+            this.taken.add(w);
             run();
             return 0;
           }
           break;
         }
         case WM_SYSKEYUP:
+          this.taken.delete(w);
           if (w === VK.MENU && this.altAlone) {
             this.altAlone = false;
             this.events.menu(undefined);
@@ -408,6 +418,7 @@ export class NativeBox {
           break;
       }
       const result = pass();
+      if (msg === WM_KEYUP && this.taken.delete(w)) return result;
       if (msg === WM_KEYUP || msg === WM_LBUTTONUP) this.events.caret(this.caret);
       return result;
     } catch (err) {

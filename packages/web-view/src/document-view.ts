@@ -6,7 +6,17 @@ import { prepareMath } from './math.js';
 /** Elements read as one unit by the device voice, and stepped through as "phrases" in text mode. */
 export const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,th,td,figcaption,caption,blockquote,pre,aside,div.dtb-line';
 export const PAGE_MARKERS =
-  '[role="doc-pagebreak"],[epub\\:type~="pagebreak"],.page-normal,.page-front,.page-special,.pagenum,.dtb-pagenum';
+  '[role="doc-pagebreak"],[epub\\:type~="pagebreak"],[*|type~="pagebreak"],.page-normal,.page-front,.page-special,.pagenum,.dtb-pagenum';
+/**
+ * What a page marker is called: its aria-label, else "Page" and its title or text. Some books
+ * give only the number as the title ("6"), which was said alone, or nothing at all.
+ */
+export function pageMarkerLabel(el: Element): string {
+  const label = el.getAttribute('aria-label')?.replace(/\s+/g, ' ').trim();
+  if (label) return /^page\b/i.test(label) || !/^[\divxlcdm]+$/i.test(label) ? label : `Page ${label}`;
+  const number = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim();
+  return number ? (/^page\b/i.test(number) ? number : `Page ${number}`) : 'Page';
+}
 export const REMOVED = 'script,iframe,object,embed,style,link,meta,base,form,noscript';
 
 /** Parses one text document of the book (XHTML, HTML or DTBook) into an HTML body. Nothing in it loads. */

@@ -1,5 +1,5 @@
 import { resolveHref, type TextRef } from '@accessible-reader/engine';
-import { innermostBlocks, PAGE_MARKERS, parseBookDocument, REMOVED } from './document-view.js';
+import { innermostBlocks, PAGE_MARKERS, pageMarkerLabel, parseBookDocument, REMOVED } from './document-view.js';
 import { headingLevelOf } from './contents-headings.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath, safeMathMarkup } from './math.js';
 
@@ -203,7 +203,7 @@ function addDocument(path: string, body: Element, w: TextWriter, book: Omit<Plai
     if (id) book.anchors.set(`${path}#${id}`, w.here);
 
     if (pageMarkers.has(el)) {
-      const label = el.getAttribute('aria-label') ?? el.getAttribute('title') ?? `Page ${clean(el.textContent)}`;
+      const label = pageMarkerLabel(el);
       book.items.push({ kind: 'page', start: w.here, end: w.here, label: clean(label) });
       return;
     }
@@ -381,6 +381,11 @@ export function blockAt(book: PlainBook, offset: number): PlainBlock | undefined
       hi = mid - 1;
     }
   }
+  // Between paragraphs on the line where the next one starts: on AbleRead's words before it
+  // ("Heading level 1: ", a list bullet). That line is the next paragraph's. H puts the cursor
+  // there, and play started from the paragraph before the heading.
+  const next = book.blocks[lo];
+  if (next && (!found || found.end <= offset) && !book.text.slice(offset, next.start).includes('\n')) return next;
   return found ?? book.blocks[0];
 }
 

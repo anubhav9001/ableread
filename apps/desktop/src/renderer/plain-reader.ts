@@ -4,8 +4,12 @@ import type { TextRef } from '@accessible-reader/engine';
 import { blockAt, buildPlainBook, findItem, itemAt, type PlainBlock, type PlainBook, type PlainItem, type PlainKind } from '@accessible-reader/web-view';
 
 export interface PlainReaderEvents {
-  /** The reader moved the cursor (arrow keys, navigation keys, a followed link). */
-  caret(offset: number, block: PlainBlock | undefined): void;
+  /**
+   * The reader moved the cursor (arrow keys, navigation keys, a followed link). `jump` is true
+   * for a move AbleRead made for a key or command (H, a link, a bookmark), not the arrow keys:
+   * while reading aloud, the voice goes there too.
+   */
+  caret(offset: number, block: PlainBlock | undefined, jump: boolean): void;
   announce(message: string): void;
   /** Enter on a table: show it as a real table, for the screen reader's table commands. */
   table(item: PlainItem): void;
@@ -282,12 +286,33 @@ export class PlainReader {
     return this.book.anchors.get(`${doc.path}#${target.fragment}`) ?? doc.start;
   }
 
+  /**
+   * A paragraph's start, moved back to the start of its line when only AbleRead's words come
+   * before it there ("Heading level 2: ", a list bullet), so the screen reader reads them too.
+   */
+  lineStartOf(offset: number): number {
+    if (!this.book) return offset;
+    const start = this.book.text.lastIndexOf('\n', offset - 1) + 1;
+    return start < offset && blockAt(this.book, start) === blockAt(this.book, offset) ? start : offset;
+  }
+
   /** The line of text at an offset. */
   lineAt(offset: number): string {
     const text = this.book?.text ?? '';
     const start = text.lastIndexOf('\n', offset - 1) + 1;
     const end = text.indexOf('\n', offset);
     return text.slice(start, end < 0 ? undefined : end).trim();
+  }
+
+  /**
+   * The text from an offset to the end of its line. A page break or a bookmark can be in the
+   * middle of a paragraph (one line here): saying the whole line read text from before the
+   * cursor, and the screen reader then seemed two or three lines further on than what was said.
+   */
+  textFrom(offset: number): string {
+    const text = this.book?.text ?? '';
+    const end = text.indexOf('\n', offset);
+    return text.slice(offset, end < 0 ? undefined : end).trim();
   }
 
   /** Moves to the next or previous item of a kind and says what is there. */
@@ -315,7 +340,7 @@ export class PlainReader {
       case 'heading':
         return `Heading level ${item.level}, ${item.label || line}`;
       case 'page':
-        return [item.label, line].filter(Boolean).join('. ');
+        return [item.label, this.textFrom(item.start)].filter(Boolean).join('. ');
       case 'link':
         return `Link, ${item.label}`;
       case 'table':
@@ -343,7 +368,7 @@ export class PlainReader {
   private moveTo(offset: number): void {
     this.setCaret(offset);
     this.scrollToCaret();
-    this.reportCaret();
+    this.reportCaret(true);
   }
 
   /**
@@ -472,7 +497,7 @@ export class PlainReader {
     if (offset === undefined) return this.events.announce('That part of the book could not be found.');
     this.events.leaving();
     this.moveTo(offset);
-    this.events.announce(this.lineAt(offset));
+    this.events.announce(this.textFrom(offset) || 'Blank');
   }
 
   private watchCaret(): void {
@@ -484,7 +509,7 @@ export class PlainReader {
     this.caretTimer = setTimeout(() => this.reportCaret(), CARET_REST);
   }
 
-  private reportCaret(): void {
+  private reportCaret(jump = false): void {
     clearTimeout(this.caretTimer);
     if (!this.book || this.quiet) return;
     const offset = this.caret;
@@ -493,9 +518,9 @@ export class PlainReader {
     // sentence command) is still reading it makes the screen reader read the wrong place.
     clearTimeout(this.edgeTimer);
     if (this.nearEdge(offset)) this.edgeTimer = setTimeout(() => this.moveBoxOn(), EDGE_WAIT);
-    if (offset === this.lastCaret) return;
+    if (offset === this.lastCaret && !jump) return;
     this.lastCaret = offset;
-    this.events.caret(offset, blockAt(this.book, offset));
+    this.events.caret(offset, blockAt(this.book, offset), jump);
   }
 
   private edgeTimer: ReturnType<typeof setTimeout> | undefined;
