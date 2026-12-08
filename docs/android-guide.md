@@ -49,6 +49,12 @@ The **Contents** button at the top lists chapters and sections. The **More readi
 - **Settings** (see below)
 - **Help: reading commands**, a list of every command
 
+### Listening with the screen off
+
+Reading aloud goes on when the screen turns off or you switch to another app. While a book plays, its controls are on the lock screen and in the notification: **Play or Pause**, and either side of it **Skip back** and **Skip forward** (for recorded narration, by the seconds chosen in Settings) or **Previous phrase** and **Next phrase** (with the phone's voice). For recorded narration the lock screen also shows how far through the book you are, and you can drag to move.
+
+Headphone and Bluetooth buttons work too: play or pause, and next and previous for skipping forward and back. Reading pauses when a call comes in and goes on when it ends, and pauses when you unplug headphones or a Bluetooth device disconnects.
+
 ## Settings
 
 Open **Settings** from the **More reading options** menu, or with the Settings button on the My books screen. Choices take effect when you go back, and the app remembers them for all books:

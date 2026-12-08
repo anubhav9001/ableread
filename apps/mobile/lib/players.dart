@@ -42,7 +42,9 @@ class RecordedPlayer {
   /// Kinds of clip the reader chose not to hear (Settings, Reading aloud): page, note...
   Set<String> skipped = const {};
 
-  final AudioPlayer _player = AudioPlayer();
+  // Calls, headphones unplugged and other apps' sound are handled by the playback service
+  // (playback_service.dart), so the reader's own state stays right.
+  final AudioPlayer _player = AudioPlayer(handleInterruptions: false);
   late final StreamSubscription<Duration> _position;
   late final StreamSubscription<PlayerState> _state;
   int index = 0;

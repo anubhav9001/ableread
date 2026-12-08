@@ -3,11 +3,12 @@ package org.saksham.accessible_reader
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
-import io.flutter.embedding.android.FlutterActivity
+import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// AudioServiceActivity: a FlutterActivity sharing its Flutter engine with the background playback service.
+class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.saksham.accessible_reader/accessibility")

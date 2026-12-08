@@ -19,6 +19,7 @@ import 'go_to.dart';
 import 'help_screen.dart';
 import 'info_screen.dart';
 import 'models.dart';
+import 'playback_service.dart';
 import 'players.dart';
 import 'reader_bridge.dart';
 import 'reading_stats.dart';
@@ -36,7 +37,7 @@ class ReaderScreen extends StatefulWidget {
   State<ReaderScreen> createState() => _ReaderScreenState();
 }
 
-class _ReaderScreenState extends State<ReaderScreen> {
+class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls {
   late final ReaderBridge _bridge = ReaderBridge(
     onLink: _followLink,
     onPlace: _onPlace,
@@ -82,6 +83,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _stats.close();
     _saveTimer?.cancel();
     _sleepTimer?.cancel();
+    playback?.detach(this);
     _save();
     _recorded?.dispose();
     _speech.dispose();
@@ -136,6 +138,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _clipIndex = (saved?['clipIndex'] as int?) ?? 0;
       final savedMode = ReadingMode.values.asNameMap()[saved?['mode']];
       setState(() => _book = book);
+      playback?.attach(this);
       unawaited(_stats.open());
       await _setMode(savedMode != null && book.option(savedMode).available ? savedMode : book.defaultMode,
           restore: true, savedBlockPath: saved?['docPath'] as String?, savedBlock: saved?['block'] as int?);
@@ -331,6 +334,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   void _onPlayState(bool playing) {
     if (mounted) setState(() => _playing = _isPlaying);
+    _showPlayback();
     // While reading aloud the app itself knows the place; following the screen reader is for when it is quiet.
     _bridge.call('setTracking', [!_isPlaying]);
     // The word or sentence highlight goes when reading stops.
@@ -977,6 +981,54 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _page = page;
       _time = time;
     });
+    _showPlayback();
+  }
+
+  // ---- Lock screen, notification, headphones (playback_service.dart) ------------------
+
+  bool get _recordedWithTime => _usesClips && (_recorded?.duration ?? 0) > 0;
+
+  /// Tells the lock screen and the notification what is being read.
+  void _showPlayback() {
+    final book = _book;
+    if (book == null) return;
+    final recorded = _recordedWithTime;
+    playback?.show(NowReading(
+      bookId: widget.book.id,
+      bookTitle: book.title.isEmpty ? widget.book.title : book.title,
+      authors: widget.book.authors.join(', '),
+      heading: _heading,
+      playing: _isPlaying,
+      recorded: recorded,
+      skipSeconds: _skipSeconds,
+      position: recorded ? Duration(milliseconds: (_recorded!.time * 1000).round()) : null,
+      duration: recorded ? Duration(milliseconds: (_recorded!.duration * 1000).round()) : null,
+      speed: _rate,
+    ));
+  }
+
+  @override
+  Future<void> play() async {
+    if (!_isPlaying) await _play();
+  }
+
+  @override
+  Future<void> pause() => _pauseAll();
+
+  @override
+  Future<void> step(int direction) async {
+    if (_recordedWithTime) {
+      _skipBySeconds(direction);
+    } else {
+      await _stepPhrase(direction);
+    }
+    _showPlayback();
+  }
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    _recorded?.seekTime(position.inMilliseconds / 1000);
+    _showPlayback();
   }
 
   // ---- UI -----------------------------------------------------------------------------

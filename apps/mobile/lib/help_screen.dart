@@ -28,6 +28,7 @@ class HelpScreen extends StatelessWidget {
       [
         ('Play or Pause', 'Starts or stops reading from the current phrase.'),
         ('Previous phrase and Next phrase', 'Move back or forward one phrase or paragraph.'),
+        ('With the screen off', "Reading goes on when the screen is off or you are in another app. Play, Pause, and Skip back and forward (or Previous and Next phrase with the phone's voice) are on the lock screen and in the notification, and on headphone and Bluetooth buttons. Reading pauses for phone calls and when headphones are unplugged."),
         ('Previous heading and Next heading', 'Jump to the previous or next chapter or section heading.'),
       ],
     ),

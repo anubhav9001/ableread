@@ -15,6 +15,7 @@ import 'book_store.dart';
 import 'catalog_screen.dart';
 import 'help_screen.dart';
 import 'opds.dart';
+import 'playback_service.dart';
 import 'reader_screen.dart';
 import 'settings.dart';
 import 'sugamya.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
     loadAsset: (asset) async => (await rootBundle.load(asset)).buffer.asUint8List(),
   );
   await server.start();
+  await startPlaybackService();
   runApp(ReaderApp(store: store, server: server));
 }
 
