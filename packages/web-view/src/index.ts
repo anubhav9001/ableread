@@ -7,6 +7,7 @@ export { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayColours, displayCss, normalize
 export { brailleTable, brailleToPrint, clearBrailleToPrint, prepareBrailleToPrint, printLanguage, showingBrailleAsPrint, translateNavLabels } from './braille.js';
 export {
   DEFAULT_READ_ALOUD,
+  blockLanguage,
   isSkippedBlock,
   readAloudOptions,
   setReadAloudOptions,

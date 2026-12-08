@@ -846,10 +846,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   }
 
   Future<void> _readSelection() async {
-    final text = await _bridge.call<String>('selectedText', []) ?? '';
+    final selected = await _bridge.call<Map<String, dynamic>>('selectedText', []);
+    final text = (selected?['text'] as String?) ?? '';
     if (text.isEmpty) return _announce('No text selected. Select text on the page first.');
     await _recorded?.pause();
-    await _speech.speakText(text);
+    await _speech.speakText(text, (selected?['lang'] as String?) ?? '');
   }
 
   Timer? _sleepTimer;

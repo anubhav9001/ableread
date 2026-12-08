@@ -53,7 +53,7 @@ class HelpScreen extends StatelessWidget {
         ('Read selected text', 'In the same menu. Reads only the text you have selected on the page.'),
         ('Sleep timer', 'In the same menu. Stops reading after 5 minutes to 2 hours. Where am I? shows the time left.'),
         ('Close book', 'In the same menu. Goes back to My books; your place is kept.'),
-        ('Settings', 'In the More reading options menu, or on the My books screen. Reading speed, the voice for reading aloud, how far Skip back and forward move, what is read aloud (page numbers, notes, sidebars, picture descriptions), heading depth (which headings Previous and Next heading stop at, such as chapters only), how many levels the contents list shows, and screen reader mode. Remembered for all books.'),
+        ('Settings', 'In the More reading options menu, or on the My books screen. Reading speed, the voice for reading aloud (Automatic reads each passage in its own language), how far Skip back and forward move, what is read aloud (page numbers, notes, sidebars, picture descriptions), heading depth (which headings Previous and Next heading stop at, such as chapters only), how many levels the contents list shows, and screen reader mode. Remembered for all books.'),
       ],
     ),
     (

@@ -1,4 +1,4 @@
-import { isSkipped, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@accessible-reader/engine';
+import { isSkipped, passageLanguage, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@accessible-reader/engine';
 import { mathDescription, mathSymbols } from './math.js';
 
 /**
@@ -188,4 +188,34 @@ export function showReading(range: Range | undefined): void {
   if (!highlights || !HighlightClass) return;
   if (range) highlights.set('reader-reading', new HighlightClass(range));
   else highlights.delete('reader-reading');
+}
+
+const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+
+/** The language an element states for itself: lang, or xml:lang (XHTML and DTBook). */
+function statedLanguage(el: Element): string | null {
+  return el.getAttribute('lang') || el.getAttributeNS(XML_NS, 'lang') || el.getAttribute('xml:lang') || null;
+}
+
+/**
+ * The language a block is read aloud in (Settings, Voice, Automatic): the one the book states
+ * for it, or for a part holding most of its text (a quotation marked as Hindi), else the
+ * document's (`docLang`); corrected by the letters it is written in (engine, language.ts).
+ */
+export function blockLanguage(block: Element, docLang: string): string {
+  const text = spokenText(block).text;
+  let stated: string | null = null;
+  for (let el: Element | null = block; el && !stated; el = el.parentElement) stated = statedLanguage(el);
+  // A part of the block, such as a quotation, that the book marks with its own language.
+  if (text.length > 0) {
+    for (const part of Array.from(block.querySelectorAll('[lang], [*|lang]'))) {
+      const lang = statedLanguage(part);
+      const length = (part.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+      if (lang && length >= text.length * 0.8) {
+        stated = lang;
+        break;
+      }
+    }
+  }
+  return passageLanguage(stated ?? docLang, text, docLang);
 }

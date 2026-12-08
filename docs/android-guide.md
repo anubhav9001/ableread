@@ -60,7 +60,7 @@ Headphone and Bluetooth buttons work too: play or pause, and next and previous f
 Open **Settings** from the **More reading options** menu, or with the Settings button on the My books screen. Choices take effect when you go back, and the app remembers them for all books:
 
 - **Reading speed:** from half speed to three times normal.
-- **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration.
+- **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration. Each passage is read in its own language: a Hindi paragraph in an English book by the Hindi voice, and an English sentence in a Hindi book by the English one. A chosen voice reads everything in its own language. Install voices for other languages under Settings, Accessibility, Text-to-speech output.
 
   Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, install the language's voice data in the phone's Text-to-speech settings.
 - **Skip back and forward by:** 5, 10, 15, 30 or 60 seconds of recorded audio.

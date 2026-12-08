@@ -28,6 +28,7 @@ import {
   blockAt,
   clearBrailleToPrint,
   DEFAULT_READ_ALOUD,
+  blockLanguage,
   itemAt,
   setReadAloudOptions,
   type ReadAloudOptions,
@@ -178,7 +179,16 @@ const view = new DocumentView(ui.text, bookUrl, (target) => {
   rememberSpot();
   void goToText(target, true);
 });
-const speech = new SpeechPlayer({ block: onSpeechBlock, state: onPlayState, finished: () => void onSpeechFinished(), word: onSpeechWord });
+const speech = new SpeechPlayer({
+  block: onSpeechBlock,
+  state: onPlayState,
+  finished: () => void onSpeechFinished(),
+  word: onSpeechWord,
+  missingVoice: (lang) => {
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang.split('-')[0]!) ?? lang;
+    announce(`No Windows voice for ${name}, so ${name} passages may be skipped. To hear them, add ${name} with Speech in Windows Settings, Time and language.`);
+  },
+});
 const library = new LibraryView(
   {
     dialog: $<HTMLDialogElement>('ui-library-dialog'),
@@ -1499,6 +1509,17 @@ async function goToTimeOrPercent(place: GoToPlace): Promise<void> {
   if (!isPlaying()) focusPlace();
 }
 
+/** "Hindi (hi)" for a language tag; the tag itself where the name isn't known. */
+function languageName(lang: string): string | undefined {
+  if (!lang) return undefined;
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang);
+    return name && name !== lang ? `${name} (${lang})` : lang;
+  } catch {
+    return lang;
+  }
+}
+
 /** Tables, lists, notes and other structures Step out leaves, innermost first. */
 const STRUCTURES = 'table, ul, ol, dl, figure, aside, blockquote, [role="doc-footnote"], [role="doc-endnote"], .dtb-note, .dtb-sidebar, .dtb-prodnote';
 
@@ -1858,6 +1879,7 @@ function whereAmISections(): InfoSection[] {
       rows: [
         ['Mode', `${MODE_LABELS[mode]}${srMode ? ', screen reader mode' : ''}`],
         ['Speed', String(rate)],
+        ['Voice reads in', !usesClips() && place ? languageName(blockLanguage(place, view.lang)) : undefined],
         ['Now', isPlaying() ? 'Playing' : 'Paused'],
         ['Bookmarks in this book', String(bookmarks.all().length)],
         ['Sleep timer', sleepTimerLeft() ?? 'Off'],

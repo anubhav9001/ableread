@@ -1,4 +1,24 @@
-import { isSkippedBlock, spokenText, type SpokenText } from '@accessible-reader/web-view';
+import { passageLanguage, primaryLanguage } from '@accessible-reader/engine';
+import { blockLanguage, isSkippedBlock, spokenText, type SpokenText } from '@accessible-reader/web-view';
+
+const sameLanguage = (a: string, b: string) => a.replace('_', '-').toLowerCase() === b.replace('_', '-').toLowerCase();
+
+/**
+ * The Windows voice for a passage in `lang`: the chosen voice (`name`) if it speaks that language
+ * or no other voice does; else a voice for the exact language (en-IN), else for the language
+ * (en), installed ones first. Undefined leaves the choice to Windows.
+ */
+export function voiceFor(lang: string, name: string, voices: readonly SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const chosen = name ? voices.find((v) => v.name === name) : undefined;
+  if (!lang) return chosen;
+  if (chosen && primaryLanguage(chosen.lang) === primaryLanguage(lang)) return chosen;
+  const local = [...voices].sort((a, b) => Number(b.localService) - Number(a.localService));
+  return (
+    local.find((v) => sameLanguage(v.lang, lang)) ??
+    local.find((v) => primaryLanguage(v.lang) === primaryLanguage(lang)) ??
+    chosen
+  );
+}
 export interface SpeechEvents {
   block(index: number, element: HTMLElement): void;
   state(playing: boolean): void;
@@ -6,6 +26,8 @@ export interface SpeechEvents {
   finished(): void;
   /** The voice reached a word: its place in the block's spoken text (for highlighting it or its sentence). */
   word?(element: HTMLElement, spoken: SpokenText, at: number, length: number): void;
+  /** No Windows voice speaks `lang`, the language of the passage being read (told once per language). */
+  missingVoice?(lang: string): void;
 }
 
 /** Reads text blocks aloud with the device's voices (Windows SAPI/OneCore voices in Electron). */
@@ -80,10 +102,29 @@ export class SpeechPlayer {
     this.pause();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = this.rate;
-    if (lang) u.lang = lang;
-    const voice = this.voice ? speechSynthesis.getVoices().find((v) => v.name === this.voice) : undefined;
-    if (voice) u.voice = voice;
+    this.setLanguage(u, passageLanguage(lang, text, this.lang || lang));
     speechSynthesis.speak(u);
+  }
+
+  /** The language of block `index` as it is read aloud (Where am I). */
+  languageOf(index = this.index): string {
+    const el = this.blocks[index];
+    return el ? blockLanguage(el, this.lang) : this.lang;
+  }
+
+  /** Languages already reported as having no voice. */
+  private readonly missing = new Set<string>();
+
+  private setLanguage(u: SpeechSynthesisUtterance, lang: string): void {
+    if (lang) u.lang = lang;
+    const voices = speechSynthesis.getVoices();
+    const voice = voiceFor(lang, this.voice, voices);
+    if (voice) u.voice = voice;
+    const primary = primaryLanguage(lang);
+    if (primary && voices.length && !voices.some((v) => primaryLanguage(v.lang) === primary) && !this.missing.has(primary)) {
+      this.missing.add(primary);
+      this.events.missingVoice?.(lang);
+    }
   }
 
   /** A block left out while reading aloud: a part the reader chose not to hear, or one with nothing to say. */
@@ -108,9 +149,8 @@ export class SpeechPlayer {
       if (this.utterance === u && e.name === 'word') this.events.word?.(el, spoken, e.charIndex, e.charLength || 1);
     };
     u.rate = this.rate;
-    if (this.lang) u.lang = this.lang;
-    const voice = this.voice ? speechSynthesis.getVoices().find((v) => v.name === this.voice) : undefined;
-    if (voice) u.voice = voice;
+    // Each passage in its own language (a Hindi quotation in an English book), with a voice for it.
+    this.setLanguage(u, blockLanguage(el, this.lang));
     // cancel() fires `end` on the old utterance too; only the current one may advance.
     u.onend = () => {
       if (this.utterance !== u || !this.playing) return;

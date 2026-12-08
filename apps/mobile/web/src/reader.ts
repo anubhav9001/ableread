@@ -11,6 +11,7 @@ import {
   openPublication,
   previousHeading,
   previousPage,
+  passageLanguage,
   readingModes,
   type PublicationData,
   type TextRef,
@@ -21,6 +22,7 @@ import {
   clearBrailleToPrint,
   displayCss,
   DocumentView,
+  blockLanguage,
   headingLevelOf,
   isSkippedBlock,
   normalizeDisplay,
@@ -54,7 +56,8 @@ interface TextDoc {
   index: number;
   lang: string;
   /** skip: a part the reader chose not to hear read aloud (a page number, a note...). */
-  blocks: { text: string; heading: number | null; skip: boolean }[];
+  /** lang: the language the block is read in (a Hindi quotation in an English book). */
+  blocks: { text: string; heading: number | null; skip: boolean; lang: string }[];
 }
 
 /** Tables, lists, notes and other structures Step out leaves, innermost first (as on Windows). */
@@ -145,7 +148,12 @@ function describeDoc(index: number): TextDoc {
     // map the word highlight uses (speech-text.ts), so the voice's word positions match the page.
     blocks: blocks.map((b) => {
       const spoken = spokenText(b).text;
-      return { text: spoken || (b.innerText || b.textContent || '').trim(), heading: headingLevel(b), skip: !spoken || isSkippedBlock(b) };
+      return {
+        text: spoken || (b.innerText || b.textContent || '').trim(),
+        heading: headingLevel(b),
+        skip: !spoken || isSkippedBlock(b),
+        lang: blockLanguage(b, view.lang),
+      };
     }),
   };
 }
@@ -544,9 +552,11 @@ const methods = {
     return { name, index: after, clip: after >= 0 ? clipNear(after) : null };
   },
 
-  /** The text selected on the page (Read selected text), or an empty string. */
+  /** The text selected on the page (Read selected text), empty when none, and its language. */
   selectedText() {
-    return (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
+    const text = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
+    const lang = view?.lang ?? '';
+    return { text, lang: passageLanguage(lang, text, lang) };
   },
 
   /** Loads the text a fraction (0 to 1) of the way through the book (Go to percentage). */

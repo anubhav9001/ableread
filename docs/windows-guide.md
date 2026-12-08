@@ -43,6 +43,8 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
 
+  With Automatic, each passage is read in its own language: a Hindi paragraph in an English book by a Hindi voice, if Windows has one. AbleRead tells you when a passage's language has no Windows voice. To add one, go to Windows Settings, Time and language, Language and region, Add a language, with Speech ticked. Where am I? (Ctrl+I) shows the language being read.
+
   Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, add the language with Speech in Windows Settings, Time and language.
 - **Skip back and Skip forward move recorded audio by:** 5, 10, 15, 30 or 60 seconds.
 - **What is read aloud:** page numbers; footnotes and note references; sidebars and producer's notes; picture descriptions. Turn any of them off to leave them out, in the Windows voice and, where the book marks them, in its recorded narration.

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
 
+import 'app_log.dart';
 import 'models.dart';
 
 /// Plays the book's recorded narration clip by clip with the phone's native player.
@@ -281,21 +282,8 @@ class SpeechReader {
       onVoiceFailed();
       return;
     }
-    if (voice != null) {
-      try {
-        await _tts.setVoice(voice!);
-      } catch (_) {
-        // The voice has gone (uninstalled); fall back to the book's language.
-        voice = null;
-      }
-    }
-    if (voice == null && _lang.isNotEmpty) {
-      try {
-        await _tts.setLanguage(_lang);
-      } catch (_) {
-        // Keep the current voice if the book's language has none on this phone.
-      }
-    }
+    // The voice is set afresh for the first block read (_useLanguage).
+    _speakingLang = null;
     if (playing) _speak();
   }
 
@@ -319,7 +307,7 @@ class SpeechReader {
   }
 
   /// Reads aloud only this text (Read selected text), then stops.
-  Future<void> speakText(String text) async {
+  Future<void> speakText(String text, [String lang = '']) async {
     await pause();
     if (!await (_ready ??= _connect())) {
       _ready = null;
@@ -327,6 +315,7 @@ class SpeechReader {
       return;
     }
     _speaking = -1;
+    await _useLanguage(lang);
     await _tts.speak(text);
   }
 
@@ -336,10 +325,59 @@ class SpeechReader {
     if (playing) _speak();
   }
 
+  /// The language the voice is set to now; null until reading starts.
+  String? _speakingLang;
+
+  /// Languages this phone has no voice for, so they aren't asked for again.
+  final Set<String> _missing = {};
+
+  static String _primary(String lang) => lang.toLowerCase().split(RegExp('[-_]')).first;
+
+  /// Sets the voice for a block in `lang` (the book's language when empty): the chosen voice when
+  /// it speaks that language, else the phone's voice for it. A language the phone has no voice for
+  /// is read by the chosen voice, or the book's language.
+  Future<void> _useLanguage(String lang) async {
+    lang = lang.isEmpty ? _lang : lang;
+    if (lang == _speakingLang) return;
+    _speakingLang = lang;
+    final chosen = voice;
+    if (chosen != null && (lang.isEmpty || _primary(chosen['locale'] ?? '') == _primary(lang))) {
+      try {
+        await _tts.setVoice(chosen);
+        return;
+      } catch (_) {
+        // The voice has gone (uninstalled); fall back to the language.
+        voice = null;
+      }
+    }
+    if (lang.isNotEmpty && !_missing.contains(lang)) {
+      try {
+        final ok = await _tts.setLanguage(lang);
+        if (ok == 1 || ok == true) return;
+      } catch (_) {}
+      _missing.add(lang);
+      AppLog.info('speech', 'No voice on this phone for $lang; reading it in the book\'s voice.');
+    }
+    // No voice for the passage's language: the chosen voice, or the book's language.
+    if (chosen != null) {
+      try {
+        await _tts.setVoice(chosen);
+        return;
+      } catch (_) {}
+    }
+    if (_lang.isNotEmpty && lang != _lang) {
+      try {
+        await _tts.setLanguage(_lang);
+      } catch (_) {}
+    }
+  }
+
   Future<void> _speak() async {
     final token = ++_token;
     onBlock(index);
     await _tts.stop();
+    if (token != _token) return;
+    await _useLanguage(blocks[index].lang);
     if (token != _token) return;
     _speaking = token;
     await _tts.speak(blocks[index].text);

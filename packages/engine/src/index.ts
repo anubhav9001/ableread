@@ -19,6 +19,7 @@ export {
   rtlParagraphs,
   type TextDirection,
 } from './direction.js';
+export { dominantScript, passageLanguage, primaryLanguage } from './language.js';
 export {
   BUILT_IN_CATALOGS,
   bestAcquisition,

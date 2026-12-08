@@ -12,6 +12,11 @@
 //   samples/sample-structures.epub  EPUB 3 in English with page numbers inside paragraphs, a note
 //                                   reference and its footnote, a sidebar, a picture with a
 //                                   description and caption, a table and a list
+// A voice for each language (the voice follows each passage's language):
+//   samples/sample-languages.epub   EPUB 3 marked en-IN, as many Sugamya books are: English, a Hindi
+//                                   paragraph with no language given, one marked lang="hi", a
+//                                   Tamil paragraph, a Hindi word inside an English sentence, and
+//                                   an English sentence marked as a quotation in English
 // Run: npm run samples:test
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -240,3 +245,28 @@ structures['OEBPS/package.opf'] = structures['OEBPS/package.opf'].replace(
   '<item id="map" href="map.png" media-type="image/png"/>\n    <item id="nav"',
 );
 write('sample-structures.epub', structures);
+
+write(
+  'sample-languages.epub',
+  epub({
+    id: 'urn:uuid:ableread-sample-languages',
+    title: 'Languages sample',
+    author: 'AbleRead',
+    lang: 'en-IN',
+    chapters: [
+      {
+        id: 'ch1',
+        title: 'Chapter 1. Many languages',
+        blocks: [
+          '<p>This paragraph is in English, read by the Indian English voice.</p>',
+          '<p>यह अनुच्छेद हिंदी में है, पर किताब इसकी भाषा नहीं बताती। इसे हिंदी की आवाज़ पढ़ेगी।</p>',
+          '<p lang="hi" xml:lang="hi">यह अनुच्छेद हिंदी के रूप में चिह्नित है।</p>',
+          '<p>இந்தப் பத்தி தமிழில் உள்ளது.</p>',
+          '<p>The Hindi word पुस्तक means book; this sentence stays in English.</p>',
+          '<blockquote><p><span lang="hi" xml:lang="hi">विद्या ददाति विनयम्, यानी विद्या विनय देती है।</span></p></blockquote>',
+          '<p>The last paragraph is in English again.</p>',
+        ],
+      },
+    ],
+  }),
+);

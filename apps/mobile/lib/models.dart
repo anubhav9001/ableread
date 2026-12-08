@@ -165,7 +165,7 @@ class OpenedBook {
 }
 
 class TextBlock {
-  const TextBlock(this.text, this.heading, [this.skip = false]);
+  const TextBlock(this.text, this.heading, [this.skip = false, this.lang = '']);
 
   final String text;
 
@@ -174,6 +174,9 @@ class TextBlock {
 
   /// Left out when reading aloud: a part the reader chose not to hear (a page number, a note), or nothing to say.
   final bool skip;
+
+  /// The language the block is read in, such as hi for a Hindi quotation in an English book; empty for the document's.
+  final String lang;
 }
 
 /// A text document loaded for reading block by block.
@@ -184,7 +187,8 @@ class TextDoc {
         lang = (json['lang'] as String?) ?? '',
         blocks = [
           for (final b in json['blocks'] as List)
-            TextBlock((b as Map<String, dynamic>)['text'] as String, b['heading'] as int?, (b['skip'] as bool?) ?? false)
+            TextBlock((b as Map<String, dynamic>)['text'] as String, b['heading'] as int?, (b['skip'] as bool?) ?? false,
+                (b['lang'] as String?) ?? '')
         ];
 
   final String path;
