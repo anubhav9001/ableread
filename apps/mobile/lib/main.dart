@@ -45,6 +45,10 @@ Future<void> main() async {
   runApp(ReaderApp(store: store, server: server));
 }
 
+/// The app's colours, light or dark (the accessibility tests check both).
+ThemeData appTheme(Brightness brightness) =>
+    ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), brightness: brightness, useMaterial3: true);
+
 class ReaderApp extends StatelessWidget {
   const ReaderApp({super.key, required this.store, required this.server});
 
@@ -55,8 +59,8 @@ class ReaderApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'AbleRead',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), useMaterial3: true),
-      darkTheme: ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), brightness: Brightness.dark, useMaterial3: true),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       home: LibraryScreen(store: store, server: server),
     );
   }
