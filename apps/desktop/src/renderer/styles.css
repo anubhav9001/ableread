@@ -454,6 +454,24 @@ dialog input {
   display: contents;
 }
 
+#ui-highlight-dialog select,
+#ui-highlights-filter,
+#ui-highlight-note {
+  display: block;
+  margin: 6px 0 12px;
+  font: inherit;
+}
+
+#ui-highlight-note {
+  width: min(32em, 80vw);
+}
+
+.ui-hint {
+  margin-top: -6px;
+  font-size: 0.9em;
+}
+
+#ui-highlights-list,
 #ui-bookmarks-list {
   display: block;
   width: 100%;

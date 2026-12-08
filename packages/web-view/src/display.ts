@@ -167,6 +167,15 @@ export function displayColours(s: DisplaySettings): { fg: string; bg: string } |
   return { fg, bg };
 }
 
+/** The background of each highlight colour (highlights.ts). */
+export const HIGHLIGHT_BACKGROUNDS: Record<string, string> = {
+  yellow: '#fff176',
+  green: '#a5e8b0',
+  blue: '#a8dcfa',
+  pink: '#f8bbd0',
+  orange: '#ffcc80',
+};
+
 /**
  * The CSS for the book's text under `scope` (a selector such as "#ui-text"). Rules use !important,
  * as a reader's own settings must win over the book's styles. `base` is the app's normal text size
@@ -196,6 +205,12 @@ export function displayCss(scope: string, s: DisplaySettings, base: number, pad 
     // The reading highlight keeps its own colours (each app's .current-phrase).
     rules.push(`${scope} .current-phrase, ${scope} .current-phrase * { color: var(--highlight-fg) !important; background-color: var(--highlight-bg) !important; }`);
   }
+  // The reader's own highlights (highlights.ts): light colours with black text, readable on any
+  // background, and a line under them so they are told apart without colour too.
+  for (const [colour, bg] of Object.entries(HIGHLIGHT_BACKGROUNDS)) {
+    rules.push(`${scope} mark.highlight-${colour}, ${scope} mark.highlight-${colour} * { background-color: ${bg} !important; color: #000 !important; }`);
+  }
+  rules.push(`${scope} mark.user-highlight { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.55); border-radius: 2px; }`);
   if (s.hidePages) rules.push(`${scope} :is(${PAGE_MARKERS}), ${scope} .pagebreak { display: none !important; }`);
   // The highlight while reading aloud: the phrase (.current-phrase, each app's class), or the
   // sentence or word (the reader-reading highlight, speech-text.ts), in the chosen colour.

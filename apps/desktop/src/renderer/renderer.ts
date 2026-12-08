@@ -43,8 +43,16 @@ import {
   spokenSpan,
   translateNavLabels,
   type SpokenText,
+  anchorFromRange,
+  clearMarks,
+  colourName,
+  plainAnchor,
+  plainRangeOf,
+  showHighlights,
+  type Highlight,
 } from '@ableread/web-view';
 import { Bookmarks, type Spot } from './bookmarks';
+import { Highlights, type HighlightTarget } from './highlights';
 import { CatalogBrowser } from './catalog-browser';
 import { DownloadProgress } from './download-progress';
 import { SugamyaBrowser } from './sugamya-browser';
@@ -913,6 +921,7 @@ async function showText(ref: TextRef, focus: boolean): Promise<HTMLElement | und
   const resource = textResource(ref.path);
   if (!resource) return undefined;
   await view.show(resource.path, resource.mediaType);
+  paintHighlights();
   docBlocks();
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
@@ -1320,6 +1329,7 @@ async function onSpeechFinished(): Promise<void> {
     return;
   }
   await view.show(next.path, next.mediaType);
+  paintHighlights();
   speech.load(next.path, [...docBlocks()], 0, view.lang);
   speech.play();
 }
@@ -1760,6 +1770,167 @@ const bookmarks = new Bookmarks({
   },
 });
 
+// ---- highlights and notes ------------------------------------------------------------
+
+let highlightsShown = localStorage.getItem('showHighlights') !== 'false';
+window.reader.highlightsShownChanged(highlightsShown);
+
+/** Colours the highlights in the chapter on screen (or takes the colours away when hidden). */
+function paintHighlights(): void {
+  if (!highlightsShown || !book) return clearMarks(ui.text);
+  const lost = showHighlights(ui.text, view.currentPath, highlights.all());
+  if (lost.length) log(`Highlights not found in ${view.currentPath}: ${lost.length}`);
+}
+
+function setHighlightsShown(on: boolean): void {
+  highlightsShown = on;
+  localStorage.setItem('showHighlights', String(on));
+  window.reader.highlightsShownChanged(on);
+  paintHighlights();
+  announce(on ? 'Highlights shown' : 'Highlights hidden. They are still kept, and listed with Control Shift H.');
+}
+
+/** Where the reader is, for a highlight's place in the list. */
+function whereNow(): string {
+  const { heading, page, time } = location();
+  const percent = showingPlain() && plain.ready ? plain.whereAmI().split(',')[0] : '';
+  return [heading, page, usesClips() ? time?.split(' of ')[0] : percent].filter(Boolean).join(', ');
+}
+
+const docOrder = (path: string | undefined) =>
+  path ? textDocuments().findIndex((r) => r.path.toLowerCase() === path.toLowerCase()) : -1;
+
+/** The selected words, or with nothing selected the phrase being read or the paragraph the reader is at. */
+async function highlightTarget(): Promise<HighlightTarget | undefined> {
+  if (!book) return undefined;
+  if (showingPlain() && plain.ready && plain.book) {
+    plain.flush();
+    const { start, end } = await plain.selection();
+    let anchor = start !== end ? plainAnchor(plain.book, Math.min(start, end), Math.max(start, end)) : undefined;
+    const wholePlace = !anchor;
+    if (!anchor) {
+      const b = blockAt(plain.book, plain.caret);
+      if (b) anchor = plainAnchor(plain.book, b.start, b.end);
+    }
+    if (anchor) return { anchor, clipIndex, where: whereNow(), order: [docOrder(anchor.docPath), anchor.block, anchor.offset], wholePlace };
+  }
+  if (!textDocuments().length || !view.currentPath) {
+    // Narration only: the passage being read.
+    const from = timeline.duration > 0 ? timeline.startOf(clipIndex) : undefined;
+    const to = timeline.duration > 0 ? timeline.startOf(clipIndex) + timeline.durationOf(clipIndex) : undefined;
+    const times = from !== undefined ? `${formatTime(from)}${to !== undefined && to > from ? ` to ${formatTime(to)}` : ''}` : undefined;
+    return { clipIndex, times, where: whereNow(), order: [-1, clipIndex], wholePlace: true };
+  }
+  const selection = window.getSelection();
+  const range = selection && selection.rangeCount && !selection.isCollapsed ? selection.getRangeAt(0) : undefined;
+  let anchor = range && ui.text.contains(range.commonAncestorContainer) ? anchorFromRange(range, ui.text, view.currentPath) : undefined;
+  const wholePlace = !anchor;
+  const el = (anchor && range ? range.startContainer.parentElement : undefined) ?? (isPlaying() ? view.current : undefined) ?? place;
+  if (!anchor && el) {
+    const all = document.createRange();
+    all.selectNodeContents(el);
+    anchor = anchorFromRange(all, ui.text, view.currentPath);
+  }
+  if (!anchor) return undefined;
+  const block = el ? blockOf(el) : undefined;
+  const clip = usesClips() && block ? clipFor(block) : undefined;
+  return { anchor, clipIndex: clip ?? clipIndex, where: whereNow(), order: [docOrder(anchor.docPath), anchor.block, anchor.offset], wholePlace };
+}
+
+/** "Yellow highlight. Note: …", said on arriving at a highlight. */
+function highlightSaid(h: Highlight): string {
+  return `${colourName(h.colour)} highlight${h.note ? `. Note: ${h.note}` : ''}`;
+}
+
+/** The highlight last gone to, so F8 again moves on from there. */
+let lastHighlight: Highlight | undefined;
+
+async function goToHighlight(h: Highlight): Promise<void> {
+  lastHighlight = h;
+  log(`Highlight: ${JSON.stringify(h.anchor ?? { clipIndex: h.clipIndex })}`);
+  if (!h.anchor) return goToSpot({ clipIndex: h.clipIndex }, highlightSaid(h));
+  if (showingPlain() && plain.ready && plain.book) {
+    const r = plainRangeOf(plain.book, h.anchor);
+    // The cursor goes to the highlight's first word, which is read after the colour and note.
+    if (r) return goToSpot({ clipIndex: h.clipIndex, plainOffset: r.start }, highlightSaid(h));
+  }
+  await goToSpot({ docPath: h.anchor.docPath, block: h.anchor.block, clipIndex: h.clipIndex });
+  const mark = ui.text.querySelector<HTMLElement>(`mark[data-highlight="${CSS.escape(h.id)}"]`);
+  if (mark && !usesClips() && !isPlaying()) {
+    // The screen reader reads the highlighted words from where they start.
+    mark.scrollIntoView({ block: 'center' });
+    view.focus(mark);
+  }
+  announce(mark || !highlightsShown ? highlightSaid(h) : `${highlightSaid(h)}. Its words were not found; this is the paragraph it was in.`);
+}
+
+const highlights = new Highlights({
+  storageKey: () => (book ? `highlights:${book.metadata.identifier || book.metadata.title}` : undefined),
+  announce,
+  target: highlightTarget,
+  book: () => (book ? { title: book.metadata.title, authors: [...(book.metadata.authors ?? [])], lang: book.metadata.language } : undefined),
+  changed: () => paintHighlights(),
+  save: async (name, html, text) => (await window.reader.saveExport(name, html, text)) ?? undefined,
+  go: (h) => {
+    rememberSpot();
+    void goToHighlight(h);
+  },
+});
+
+/** The reader's place in book order, as highlights are ordered. */
+function orderNow(): number[] {
+  if (!book) return [];
+  if (showingPlain() && plain.ready && plain.book) {
+    const b = blockAt(plain.book, plain.caret);
+    return b ? [docOrder(b.path), b.index, Math.max(0, plain.caret - b.start)] : [-1, clipIndex];
+  }
+  if (!textDocuments().length || !view.currentPath) return [-1, clipIndex];
+  // With narration, the phrase being read is the place.
+  const el = usesClips() ? (view.current ?? place) : place;
+  const block = el ? blockOf(el) : undefined;
+  return [docOrder(view.currentPath), block ? docBlocks().indexOf(block) : 0, 0];
+}
+
+const compareOrder = (a: number[], b: number[]) => {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+};
+
+/** F8 and Shift F8: the next or previous highlight in the book. */
+async function stepHighlight(direction: 1 | -1): Promise<void> {
+  const list = highlights.all();
+  if (!list.length) return announce('No highlights in this book. Select some text and press Control H to add one.');
+  let here = orderNow();
+  // Still in the paragraph of the highlight last gone to: move on from that highlight, not the paragraph's start.
+  if (lastHighlight && here[0] === lastHighlight.order[0] && here[1] === lastHighlight.order[1]) here = lastHighlight.order;
+  const found =
+    direction > 0 ? list.find((h) => compareOrder(h.order, here) > 0) : [...list].reverse().find((h) => compareOrder(h.order, here) < 0);
+  if (!found) return announce(direction > 0 ? 'No more highlights after this' : 'No highlights before this');
+  rememberSpot();
+  await goToHighlight(found);
+}
+
+/** Where am I: the highlight at the reader's place, if any. */
+function highlightHere(): string | undefined {
+  if (!book) return undefined;
+  const list = highlights.all();
+  let h: Highlight | undefined;
+  if (showingPlain() && plain.ready && plain.book) {
+    const caret = plain.caret;
+    h = list.find((x) => {
+      const r = x.anchor && plainRangeOf(plain.book!, x.anchor);
+      return r && r.start <= caret && caret <= r.end;
+    });
+  } else if (place) {
+    const id = place.querySelector<HTMLElement>('mark[data-highlight]')?.dataset.highlight;
+    h = id ? highlights.get(id) : undefined;
+  }
+  return h && `${colourName(h.colour)}${h.note ? `, note: ${h.note}` : ''}`;
+}
+
 // Backspace and Shift+Backspace: Go back and Go forward, in the book text and the contents
 // (screen reader mode's text box handles them itself, see PlainReader). Not in text fields.
 document.addEventListener('keydown', (event) => {
@@ -1881,7 +2052,9 @@ function whereAmISections(): InfoSection[] {
         ['Speed', String(rate)],
         ['Voice reads in', !usesClips() && place ? languageName(blockLanguage(place, view.lang)) : undefined],
         ['Now', isPlaying() ? 'Playing' : 'Paused'],
+        ['Highlight here', highlightHere()],
         ['Bookmarks in this book', String(bookmarks.all().length)],
+        ['Highlights in this book', String(highlights.all().length)],
         ['Sleep timer', sleepTimerLeft() ?? 'Off'],
       ],
     },
@@ -2018,6 +2191,7 @@ function handle(command: Command): void {
   if (command === 'sr-mode') return void toggleScreenReaderMode();
   if (command === 'braille-print') return void toggleBraillePrint();
   if (command === 'sleep-timer') return sleepTimerPrompt();
+  if (command === 'show-highlights') return setHighlightsShown(!highlightsShown);
   if (!book) return announce('No book open. Press Control B for My books, or Control O to open a book.');
   // In screen reader mode, headings and pages move the text cursor through the whole book.
   if (showingPlain() && plain.ready && !isPlaying()) {
@@ -2063,6 +2237,13 @@ function handle(command: Command): void {
       return bookmarks.add();
     case 'bookmarks':
       return bookmarks.open();
+    case 'add-highlight':
+      return void highlights.add();
+    case 'highlights':
+      return highlights.open();
+    case 'next-highlight':
+    case 'prev-highlight':
+      return void stepHighlight(command === 'next-highlight' ? 1 : -1);
     case 'faster':
       return stepRate(1);
     case 'slower':

@@ -18,6 +18,7 @@ import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
 import 'package:ableread/display_settings.dart';
 import 'package:ableread/help_screen.dart';
+import 'package:ableread/highlights.dart';
 import 'package:ableread/main.dart';
 import 'package:ableread/opds.dart';
 import 'package:ableread/settings.dart';
@@ -113,6 +114,22 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
   ),
   'Display settings': (() => DisplaySettingsScreen(settings: _settings), null),
   'Help': (() => const HelpScreen(), null),
+  'Highlights, none yet': (() => _highlightsScreen('empty'), null),
+  'Highlights and notes': (() => _highlightsScreen('1'), null),
+  'Highlight options menu': (
+    () => _highlightsScreen('1'),
+    (tester) async {
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+    }
+  ),
+  'Add highlight dialog': (
+    () => const _AskHighlightHost(),
+    (tester) async {
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+    }
+  ),
   'Sugamya, signed out': (() => SugamyaStartScreen(services: _sugamya()), null),
   'Sugamya, signed in': (() => SugamyaStartScreen(services: _sugamya(signedIn: true)), null),
   'Sugamya, books by format': (() => SugamyaFormatsScreen(services: _sugamya()), null),
@@ -121,6 +138,48 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
 };
 
 late BookStore _emptyStore;
+
+final _sampleHighlights = [
+  {
+    'id': 'a1',
+    'colour': 'green',
+    'note': 'Define this for the essay',
+    'where': 'Chapter 1, Page 3',
+    'order': [0, 1, 26],
+    'created': 1,
+    'clipIndex': 0,
+    'anchor': {'docPath': 'ch1.xhtml', 'block': 1, 'offset': 26, 'text': 'an online library for people with print disabilities'},
+  },
+  {
+    'id': 'a2',
+    'colour': 'yellow',
+    'note': '',
+    'where': 'Chapter 2',
+    'order': [1, 0, 0],
+    'created': 2,
+    'clipIndex': 4,
+    'anchor': {'docPath': 'ch2.xhtml', 'block': 0, 'offset': 0, 'text': 'गीतांजलि की कविताएँ'},
+  },
+];
+
+Widget _highlightsScreen(String bookId) =>
+    HighlightsScreen(store: HighlightStore(bookId), bookTitle: 'Gitanjali', export: (_, _) async => '');
+
+/// A button that opens the Add highlight dialog, so the dialog itself can be checked.
+class _AskHighlightHost extends StatelessWidget {
+  const _AskHighlightHost();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: ElevatedButton(
+            onPressed: () => askHighlight(context,
+                title: 'Add highlight', action: 'Add', words: 'Words: an online library for people with print disabilities', colour: 'yellow'),
+            child: const Text('Ask'),
+          ),
+        ),
+      );
+}
 late AppSettings _settings;
 
 void main() {
@@ -131,7 +190,10 @@ void main() {
 
   setUp(() async {
     // Display set to "Your own colours", so its two extra choices are checked too.
-    SharedPreferences.setMockInitialValues({'display': jsonEncode({'colours': 'custom'})});
+    SharedPreferences.setMockInitialValues({
+      'display': jsonEncode({'colours': 'custom'}),
+      'highlights:1': jsonEncode(_sampleHighlights),
+    });
     _settings = await AppSettings.load();
     _temp = Directory.systemTemp.createTempSync('ableread_a11y');
     _store = await _storeWithBooks(Directory(p.join(_temp.path, 'books')));
@@ -209,6 +271,22 @@ void main() {
       expect(tester.getSemantics(fields.at(0)), isSemantics(label: 'User ID or email', isTextField: true));
       expect(tester.getSemantics(fields.at(1)), isSemantics(label: 'Password', isTextField: true, isObscured: true));
       expect(tester.getSemantics(find.widgetWithText(FilledButton, 'Sign in')), isSemantics(isButton: true));
+      semantics.dispose();
+    });
+
+    testWidgets('Highlights: each is read with its colour, words and note; the colour choices are named', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, _highlightsScreen('1'));
+      expect(find.bySemanticsLabel(RegExp(r'^Green: an online library for people with print disabilities\. Note: Define this for the essay')), findsOneWidget);
+      expect(tester.getSemantics(find.widgetWithText(SwitchListTile, 'Show highlights in the text')), isSemantics(hasToggledState: true, isToggled: true));
+      expect(find.byTooltip('Export highlights and notes'), findsOneWidget);
+      await _show(tester, const _AskHighlightHost());
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+      for (final name in ['Yellow', 'Green', 'Blue', 'Pink', 'Orange']) {
+        expect(tester.getSemantics(find.widgetWithText(RadioListTile<String>, name)), isSemantics(label: name, hasCheckedState: true), reason: name);
+      }
+      expect(tester.getSemantics(find.bySemanticsLabel('Note (optional)')), isSemantics(isTextField: true));
       semantics.dispose();
     });
 

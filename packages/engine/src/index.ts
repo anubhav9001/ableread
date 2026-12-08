@@ -101,3 +101,4 @@ export {
   previousPage,
 } from './navigation.js';
 export { downloadProgressText, downloadStep, sizeText } from './progress.js';
+export { findText } from './find-text.js';

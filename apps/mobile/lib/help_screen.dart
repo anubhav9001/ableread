@@ -44,6 +44,8 @@ class HelpScreen extends StatelessWidget {
         ('Book information', 'In the More reading options menu. Everything the book says about itself: title, author, narrator, publisher, subject, description, format, accessibility, and every other metadata entry.'),
         ('Add bookmark', 'In the More reading options menu. Bookmarks your place; keep the suggested name (the start of the paragraph) or type your own.'),
         ('Bookmarks', 'In the same menu. Lists this book\'s bookmarks in book order. Tap one to go there; its options menu has Rename and Delete.'),
+        ('Add highlight or note', 'In the More reading options menu. Highlights the text you selected on the page in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or the phrase being read).'),
+        ('Highlights and notes', 'In the same menu. Lists this book\'s highlights in book order, with their notes. Tap one to go there; its options menu changes its colour or note, or deletes it. Show highlights in the text hides or shows their colours, and Export saves them all as a web page or text file, for revision notes or an essay plan.'),
         ('Go to page', 'In the More reading options menu. Type a printed page number to go to that page.'),
         ('Next page and Previous page', 'In the same menu. Move by printed page.'),
         ('Next section and Previous section', 'In the same menu. Move to the next or previous section of the contents at the same level, skipping its sub-sections (for example, chapter to chapter).'),

@@ -14,6 +14,7 @@ import 'announcer.dart';
 import 'book_server.dart';
 import 'book_store.dart';
 import 'bookmarks.dart';
+import 'highlights.dart';
 import 'display_settings.dart';
 import 'go_to.dart';
 import 'help_screen.dart';
@@ -115,6 +116,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       final book = OpenedBook.fromJson(opened!);
       AppLog.info('book',
           'Opened "${book.title}": ${book.narration.length} narration clips, ${book.toc.length} top contents entries, screen reader mode ${_textOnly ? 'on' : 'off'}.');
+      await _sendHighlights();
 
       _recorded = RecordedPlayer(
         clips: book.narration,
@@ -733,6 +735,105 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     _announce('Bookmark added: ${bookmark.name}');
   }
 
+  // ---- highlights and notes ----------------------------------------------------------
+
+  late final HighlightStore _highlights = HighlightStore(widget.book.id);
+
+  /// Sends the book's highlights to the page to be coloured (or not, when hidden).
+  Future<void> _sendHighlights() async {
+    final list = await _highlights.load();
+    final shown = await HighlightStore.shown();
+    await _bridge.call('setHighlights', [
+      [for (final h in list) h.toJson()],
+      shown
+    ]);
+  }
+
+  /// Highlights the selected words, or with nothing selected the paragraph (or phrase) being read,
+  /// asking for a colour and a note.
+  Future<void> _addHighlight() async {
+    final target = await _bridge.call<Map<String, dynamic>>('highlightTarget', [_usesClips]);
+    await _updateLocation();
+    final where = [_heading, _page, if (_usesClips) _time.split(' of ').first].where((s) => s.isNotEmpty).join(', ');
+    final anchor = (target?['anchor'] as Map?)?.cast<String, dynamic>();
+    final times = anchor == null && _usesClips && _time.isNotEmpty ? _time.split(' of ').first : null;
+    if (anchor == null && !_usesClips) return _announce('There is no text here to highlight.');
+    final list = await _highlights.load();
+    if (anchor != null) {
+      for (final h in list) {
+        if (jsonEncode(h.anchor) == jsonEncode(anchor)) {
+          if (!mounted) return;
+          final result = await askHighlight(context,
+              title: 'Change highlight', action: 'Save', words: 'This is already highlighted. ${h.snippet(160)}', colour: h.colour, note: h.note);
+          if (result == null) return;
+          h
+            ..colour = result.colour
+            ..note = result.note;
+          await _highlights.save(list);
+          await _sendHighlights();
+          return _announce('Saved: ${colourName(h.colour)}');
+        }
+      }
+    }
+    final draft = Highlight(
+      id: '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 20).toRadixString(36)}',
+      colour: await HighlightStore.lastColour(),
+      note: '',
+      where: where,
+      order: const [],
+      created: DateTime.now().millisecondsSinceEpoch,
+      clipIndex: (target?['clip'] as int?) ?? _clipIndex,
+      anchor: anchor,
+      times: times,
+    );
+    if (!mounted) return;
+    final whole = (target?['wholePlace'] as bool?) ?? true;
+    final result = await askHighlight(context,
+        title: 'Add highlight',
+        action: 'Add',
+        words: '${whole ? 'Nothing was selected, so this is highlighted' : 'Words'}: ${draft.snippet(160)}',
+        colour: draft.colour);
+    if (result == null) return;
+    final docPath = draft.docPath;
+    final docOrder = docPath == null ? -1 : (_book?.readingOrder.indexWhere((r) => r.toLowerCase() == docPath.toLowerCase()) ?? -1);
+    final highlight = Highlight(
+      id: draft.id,
+      colour: result.colour,
+      note: result.note,
+      where: where,
+      order: docOrder < 0 ? [-1, draft.clipIndex] : [docOrder, draft.block ?? 0, (anchor?['offset'] as num?)?.toInt() ?? 0],
+      created: draft.created,
+      clipIndex: draft.clipIndex,
+      anchor: anchor,
+      times: times,
+    );
+    await HighlightStore.setLastColour(result.colour);
+    await _highlights.save([...list, highlight]);
+    await _sendHighlights();
+    AppLog.info('reader', 'Highlight added at ${jsonEncode(anchor ?? {'clipIndex': draft.clipIndex})}');
+    _announce('${colourName(result.colour)} highlight added${result.note.isEmpty ? '' : ', with a note'}.');
+  }
+
+  Future<void> _showHighlights() async {
+    final chosen = await Navigator.of(context).push<Highlight>(MaterialPageRoute(
+        builder: (_) => HighlightsScreen(
+              store: _highlights,
+              bookTitle: _book?.title ?? widget.book.title,
+              export: (list, format) async =>
+                  (await _bridge.call<String>('exportHighlights', [
+                    [for (final h in list) h.toJson()],
+                    format
+                  ])) ??
+                  '',
+              onChanged: _sendHighlights,
+            )));
+    if (chosen == null || !mounted) return;
+    _rememberSpot();
+    AppLog.info('reader', 'Highlight: ${jsonEncode(chosen.anchor ?? {'clipIndex': chosen.clipIndex})}');
+    final said = sentences(['${colourName(chosen.colour)} highlight', if (chosen.note.isNotEmpty) 'Note: ${chosen.note}']);
+    await _goToSpot(Spot(clipIndex: chosen.clipIndex, docPath: _usesClips ? null : chosen.docPath, block: chosen.block), said: said);
+  }
+
   Future<void> _showBookmarks() async {
     final chosen = await Navigator.of(context)
         .push<Bookmark>(MaterialPageRoute(builder: (_) => BookmarksScreen(store: _bookmarks)));
@@ -903,6 +1004,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     if (book == null) return;
     await _updateLocation();
     final bookmarks = (await _bookmarks.load()).length;
+    final highlights = await _highlights.load();
+    final hereId = await _bridge.call<String>('highlightHere', []);
+    final here = highlights.where((h) => h.id == hereId).firstOrNull;
     if (!mounted) return;
     final order = book.readingOrder.map((r) => r.toLowerCase()).toList();
     final path = _usesClips
@@ -939,7 +1043,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ('Speed', speed),
         ('Now', _isPlaying ? 'Playing' : 'Paused'),
         ('Sleep timer', _sleepTimerLeft),
+        ('Highlight here', here == null ? null : '${colourName(here.colour)}${here.note.isEmpty ? '' : ', note: ${here.note}'}'),
         ('Bookmarks in this book', '$bookmarks'),
+        ('Highlights in this book', '${highlights.length}'),
       ]),
       InfoSection('Reading time', [
         ('This time', spokenDuration(_stats.session)),
@@ -1057,6 +1163,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
               'forward' => _stepHistory(1),
               'add-bookmark' => _addBookmark(),
               'bookmarks' => _showBookmarks(),
+              'add-highlight' => _addHighlight(),
+              'highlights' => _showHighlights(),
               'next-page' => _stepPage(1),
               'prev-page' => _stepPage(-1),
               'next-section' => _stepSection(1),
@@ -1079,6 +1187,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                 PopupMenuItem(value: 'braille', child: Text(book!.brailleAsPrint ? 'Show braille' : 'Show print text')),
               const PopupMenuItem(value: 'add-bookmark', child: Text('Add bookmark')),
               const PopupMenuItem(value: 'bookmarks', child: Text('Bookmarks')),
+              const PopupMenuItem(value: 'add-highlight', child: Text('Add highlight or note')),
+              const PopupMenuItem(value: 'highlights', child: Text('Highlights and notes')),
               if (_backStack.isNotEmpty) const PopupMenuItem(value: 'back', child: Text('Go back')),
               if (_forwardStack.isNotEmpty) const PopupMenuItem(value: 'forward', child: Text('Go forward')),
               const PopupMenuItem(value: 'page', child: Text('Go to page')),

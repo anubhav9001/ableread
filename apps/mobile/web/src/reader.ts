@@ -35,6 +35,10 @@ import {
   spokenSpan,
   spokenText,
   translateNavLabels,
+  anchorFromRange,
+  exportHighlights,
+  showHighlights,
+  type Highlight,
 } from '@ableread/web-view';
 
 /**
@@ -167,6 +171,7 @@ async function show(ref: TextRef, focus: boolean): Promise<HTMLElement | undefin
   // The device voice is given the blocks' text next (describeDoc), equations included.
   if (changed && view instanceof DocumentView) await view.mathReady;
   if (changed) blocks = focusable(view.blocks());
+  if (changed && view instanceof DocumentView) paintHighlights();
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
   if (changed || el) place = blockIndexFor(el);
@@ -286,6 +291,30 @@ function markPlace(el: HTMLElement | undefined) {
  * block has left the screen, the first block still on screen becomes the place, so the
  * reader may hear a few lines again but never misses any.
  */
+// The text selected on the page. Tapping one of the app's own buttons (the menu, to choose Add
+// highlight or Read selected text) takes the selection away before the app can ask for it, so
+// the last one is kept: until the reader selects something else, taps in the text, or 5 minutes pass.
+let keptSelection: { range: Range; at: number } | undefined;
+document.addEventListener('selectionchange', () => {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && !selection.isCollapsed && textEl.contains(selection.getRangeAt(0).commonAncestorContainer)) {
+    keptSelection = { range: selection.getRangeAt(0).cloneRange(), at: Date.now() };
+  }
+});
+// A tap in the text itself (not one that starts a selection) lets go of the kept one.
+textEl.addEventListener('click', () => {
+  if (window.getSelection()?.isCollapsed) keptSelection = undefined;
+});
+
+/** The selection, or the one kept from just before the app's menu was opened. */
+function selectedRange(): Range | undefined {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount && !selection.isCollapsed) return selection.getRangeAt(0);
+  const kept = keptSelection;
+  if (!kept || Date.now() - kept.at > 5 * 60_000 || kept.range.collapsed || !textEl.contains(kept.range.commonAncestorContainer)) return undefined;
+  return kept.range;
+}
+
 function trackPlace() {
   textEl.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement;
@@ -554,7 +583,7 @@ const methods = {
 
   /** The text selected on the page (Read selected text), empty when none, and its language. */
   selectedText() {
-    const text = (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
+    const text = (selectedRange()?.toString() ?? '').replace(/\s+/g, ' ').trim();
     const lang = view?.lang ?? '';
     return { text, lang: passageLanguage(lang, text, lang) };
   },
@@ -592,10 +621,84 @@ async function useView(textOnly: boolean) {
     const page = new BookPageView(textEl, bookUrl, onLink);
     view = page;
     await page.load(book.readingOrder.filter((r) => /html|xml|dtbook/i.test(r.mediaType)));
+    paintHighlights();
   } else {
     view = new DocumentView(textEl, bookUrl, onLink);
   }
 }
+
+// ---- highlights ------------------------------------------------------------------------
+// The app keeps the book's highlights (lib/highlights.dart) and sends them here to be coloured.
+
+let highlightList: Highlight[] = [];
+let highlightsShown = true;
+
+/** Colours the highlights: in the chapter shown, or in screen reader mode every chapter of the book. */
+function paintHighlights(): void {
+  if (!view) return;
+  const list = highlightsShown ? highlightList : [];
+  if (view instanceof BookPageView) {
+    for (const section of Array.from(textEl.querySelectorAll<HTMLElement>('.book-doc'))) showHighlights(section, section.dataset.doc, list);
+  } else {
+    showHighlights(textEl, view.currentPath, list);
+  }
+}
+
+/** The root a point of the page belongs to, and its document: the chapter, or in screen reader mode its section. */
+function rootOf(node: Node): { root: HTMLElement; path: string } | undefined {
+  if (view instanceof BookPageView) {
+    const section = (node instanceof Element ? node : node.parentElement)?.closest<HTMLElement>('.book-doc');
+    return section?.dataset.doc ? { root: section, path: section.dataset.doc } : undefined;
+  }
+  return view?.currentPath && textEl.contains(node) ? { root: textEl, path: view.currentPath } : undefined;
+}
+
+Object.assign(methods, {
+  setHighlights(list: Highlight[], shown: boolean) {
+    highlightList = Array.isArray(list) ? list : [];
+    highlightsShown = shown;
+    paintHighlights();
+  },
+
+  /**
+   * What Add highlight highlights: the selected words, or with nothing selected the block the
+   * reader is at (or the phrase being read, `byClip`). Null when there is no text.
+   */
+  highlightTarget(byClip: boolean) {
+    const range = selectedRange();
+    const from = range && rootOf(range.commonAncestorContainer);
+    let anchor = range && from ? anchorFromRange(range, from.root, from.path) : undefined;
+    const wholePlace = !anchor;
+    let el: Element | undefined = anchor && range ? (range.startContainer.parentElement ?? undefined) : undefined;
+    if (!anchor) {
+      el = (byClip ? view?.current : undefined) ?? blocks[place] ?? view?.current;
+      const at = el && rootOf(el);
+      if (el && at) {
+        const all = document.createRange();
+        all.selectNodeContents(el);
+        anchor = anchorFromRange(all, at.root, at.path);
+      }
+    }
+    if (!anchor) return null;
+    // Highlighted: the selection is done with.
+    keptSelection = undefined;
+    window.getSelection()?.removeAllRanges();
+    const block = el ? blockIndexFor(el) : -1;
+    return { anchor, wholePlace, clip: block >= 0 ? clipNear(block) : null };
+  },
+
+  /** The highlights as a document to save: format 'html' (a web page) or 'text'. */
+  exportHighlights(list: Highlight[], format: 'html' | 'text') {
+    const { book } = requireBook();
+    return exportHighlights({ title: book.metadata.title, authors: book.metadata.authors ?? [], lang: book.metadata.language }, list, format);
+  },
+
+  /** The highlight in the block the reader is at, if any (Where am I). */
+  highlightHere() {
+    const el = blocks[place] ?? view?.current;
+    return el?.querySelector<HTMLElement>('mark[data-highlight]')?.dataset.highlight ?? el?.closest<HTMLElement>('mark[data-highlight]')?.dataset.highlight ?? null;
+  },
+});
 
 type Methods = typeof methods;
 

@@ -315,6 +315,11 @@ function buildMenu(): void {
         item('&Add bookmark…', 'add-bookmark', 'CmdOrCtrl+D'),
         item('Book&marks…', 'bookmarks', 'CmdOrCtrl+Shift+B'),
         { type: 'separator' },
+        item('Add highlight or &note…', 'add-highlight', 'CmdOrCtrl+H'),
+        item('Highlights and n&otes…', 'highlights', 'CmdOrCtrl+Shift+H'),
+        item('Ne&xt highlight', 'next-highlight', 'F8'),
+        item('Previo&us highlight', 'prev-highlight', 'Shift+F8'),
+        { type: 'separator' },
         {
           label: 'Heading &depth',
           submenu: [
@@ -330,6 +335,7 @@ function buildMenu(): void {
       submenu: [
         { id: 'sr-mode', type: 'checkbox', label: '&Screen reader mode', accelerator: 'CmdOrCtrl+Shift+R', click: send('sr-mode') },
         item('eBraille: switch &braille or print text', 'braille-print', 'CmdOrCtrl+Shift+T'),
+        { id: 'show-highlights', type: 'checkbox', label: 'Show &highlights', checked: true, click: send('show-highlights') },
         { type: 'separator' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },
@@ -611,6 +617,29 @@ ipcMain.on('heading-depth-changed', (_event, level: number) => {
 ipcMain.on('sr-mode-changed', (_event, on: boolean) => {
   const entry = Menu.getApplicationMenu()?.getMenuItemById('sr-mode');
   if (entry) entry.checked = on;
+});
+
+ipcMain.on('highlights-shown-changed', (_event, on: boolean) => {
+  const entry = Menu.getApplicationMenu()?.getMenuItemById('show-highlights');
+  if (entry) entry.checked = on;
+});
+
+ipcMain.handle('save-export', async (_event, name: string, html: string, text: string) => {
+  const result = await dialog.showSaveDialog(window!, {
+    title: 'Export highlights and notes',
+    defaultPath: path.join(app.getPath('documents'), `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Highlights'}.html`),
+    filters: [
+      { name: 'Web page (opens in a browser or Word)', extensions: ['html'] },
+      { name: 'Text file', extensions: ['txt'] },
+    ],
+  });
+  if (result.canceled || !result.filePath) return null;
+  const file = result.filePath;
+  const asText = /\.txt$/i.test(file);
+  // A byte order mark, so Notepad and Word read Hindi and other scripts correctly.
+  await writeFile(file, `\ufeff${asText ? String(text) : String(html)}`, 'utf8');
+  log.info('highlights', `Exported to ${path.basename(file)}`);
+  return file;
 });
 
 ipcMain.on('book-ready', () => {

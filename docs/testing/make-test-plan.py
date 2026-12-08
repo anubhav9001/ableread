@@ -230,6 +230,12 @@ tc('NV-10', 'Navigation (Text mode)', BOTH, 'Any', 'Medium', False, 'A book open
 tc('NV-11', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'Reading aloud in Text mode.',
    'While the voice reads, use next phrase, next heading, next page, next section and Go to page.',
    'Each command moves the voice to the new place, every time, without stopping.')
+tc('NV-12', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book open.',
+   '1. Select a few words, then Add highlight or note (Windows: Ctrl+H; Android: More reading options). Choose a colour and type a note.\n2. With nothing selected, Add highlight or note again, in another colour.\n3. Close the book and open it again.\n4. Highlights and notes (Windows: Ctrl+Shift+H), choose the first highlight.',
+   'Both highlights show in their colours, with a line under them; the second covers the whole paragraph. They are still there after reopening. The list gives each colour, its words and note, in book order; choosing one goes there and says its colour and note.')
+tc('NV-13', 'Navigation (Text mode)', BOTH, 'Text', 'Medium', False, 'A book with two or more highlights.',
+   '1. Windows: F8 and Shift+F8. Both: Where am I at a highlight.\n2. In Highlights and notes, change a colour or note, delete one, and show one colour only.\n3. Turn Show highlights off (Windows: View menu; Android: the switch on the Highlights screen), then on.\n4. Export, as a web page and as a text file, and open the file.',
+   'F8 goes to each highlight in turn and reads it with its note. Where am I says the highlight here. Changes show at once in the text. Hidden highlights lose their colours but stay in the list. The exported file has a heading for each highlight, its words and its note.')
 
 # Book sync, Text mode
 tc('SY-01', 'Sync with screen reader (Text mode)', BOTH, 'Text', 'High', False, 'Screen reader running. A book open in Text mode.',

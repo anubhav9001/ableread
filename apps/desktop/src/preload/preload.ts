@@ -26,6 +26,8 @@ const api: ReaderApi = {
   },
   modeChanged: (state) => ipcRenderer.send('mode-changed', state),
   screenReaderModeChanged: (on) => ipcRenderer.send('sr-mode-changed', on),
+  highlightsShownChanged: (on) => ipcRenderer.send('highlights-shown-changed', on),
+  saveExport: (name, html, text) => ipcRenderer.invoke('save-export', name, html, text),
   headingDepthChanged: (level) => ipcRenderer.send('heading-depth-changed', level),
   bookReady: () => ipcRenderer.send('book-ready'),
   menuEntries: () => ipcRenderer.invoke('menu-entries'),

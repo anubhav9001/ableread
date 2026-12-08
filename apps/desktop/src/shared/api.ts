@@ -29,6 +29,11 @@ export const COMMANDS = [
   'go-forward',
   'add-bookmark',
   'bookmarks',
+  'add-highlight',
+  'highlights',
+  'next-highlight',
+  'prev-highlight',
+  'show-highlights',
   'faster',
   'slower',
   'mode-text',
@@ -120,6 +125,13 @@ export interface ReaderApi {
   modeChanged(state: ModeState): void;
   /** Keeps the View menu's Screen reader mode tick in step. */
   screenReaderModeChanged(on: boolean): void;
+  /** Keeps the View menu's Show highlights tick in step. */
+  highlightsShownChanged(on: boolean): void;
+  /**
+   * Asks where to save exported highlights (a web page or a text file, as the reader chooses) and
+   * saves them; the file's path, or null when cancelled.
+   */
+  saveExport(name: string, html: string, text: string): Promise<string | null>;
   /** Heading depth for navigation changed (0 = all levels), so the menu shows it. */
   headingDepthChanged(level: number): void;
   bookReady(): void;

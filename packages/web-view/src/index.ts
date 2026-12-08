@@ -19,3 +19,21 @@ export {
   type ReadAloudOptions,
   type SpokenText,
 } from './speech-text.js';
+export {
+  HIGHLIGHT_COLOURS,
+  anchorFromRange,
+  clearMarks,
+  colourName,
+  exportHighlights,
+  highlightMarks,
+  highlightSnippet,
+  markRange,
+  plainAnchor,
+  plainRangeOf,
+  rangeOfAnchor,
+  showHighlights,
+  sortHighlights,
+  type Highlight,
+  type HighlightColour,
+  type TextAnchor,
+} from './highlights.js';

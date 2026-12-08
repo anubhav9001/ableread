@@ -137,6 +137,9 @@
           <tr><th scope="row">Go back / Go forward</th><td>Backspace / Shift+Backspace</td><td>After following a link or footnote, or jumping by the contents, a page number or a bookmark, goes back to where you were (and forward again). Works in the book text and the contents.</td></tr>
           <tr><th scope="row">Add bookmark</th><td>Ctrl+D</td><td>Bookmarks your place. Type a name or keep the suggested one (the start of the paragraph), then press Enter.</td></tr>
           <tr><th scope="row">Bookmarks</th><td>Ctrl+Shift+B</td><td>Lists this book's bookmarks in book order. Enter goes to one, F2 renames it, Delete removes it.</td></tr>
+          <tr><th scope="row">Add highlight or note</th><td>Ctrl+H</td><td>Highlights the selected text in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or, in a book with narration only, the passage being read).</td></tr>
+          <tr><th scope="row">Highlights and notes</th><td>Ctrl+Shift+H</td><td>Lists this book's highlights in book order, with their notes. Enter goes to one, F2 changes its colour or note, Delete removes it. Export saves them all as a web page or text file, for revision notes or an essay plan.</td></tr>
+          <tr><th scope="row">Next / previous highlight</th><td>F8 / Shift+F8</td><td>Goes to the next or previous highlight and reads it, with its note. Show highlights in the View menu hides or shows their colours.</td></tr>
           <tr><th scope="row">Heading depth</th><td>Settings, or Navigate menu</td><td>Chooses which heading levels next and previous heading stop at.</td></tr>
           <tr><th scope="row">Display</th><td>Settings (Ctrl+,), Display</td><td>How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour. Changes show at once and are remembered; Reset display settings goes back to the start.</td></tr>
           <tr><th scope="row">eBraille: braille or print text</th><td>Ctrl+Shift+T, or View menu</td><td>eBraille books open as print text, translated back from braille, so they can be read aloud like any book. This switches to the braille itself (for a braille display) and back; AbleRead remembers the choice.</td></tr>
@@ -283,6 +286,36 @@
         <input id="ui-bookmark-name" autocomplete="off" aria-describedby="ui-bookmark-where" />
         <div class="ui-dialog-buttons">
           <button id="ui-bookmark-name-ok" value="ok">Add</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="ui-highlights-dialog" class="ui-help ui-bookmarks" aria-labelledby="ui-highlights-title">
+      <h2 id="ui-highlights-title" tabindex="-1">Highlights and notes</h2>
+      <p id="ui-highlights-status" role="status"></p>
+      <label for="ui-highlights-filter">Show</label>
+      <select id="ui-highlights-filter"></select>
+      <label for="ui-highlights-list" class="visually-hidden">Highlights</label>
+      <select id="ui-highlights-list" size="10"></select>
+      <div class="ui-dialog-buttons">
+        <button id="ui-highlights-go" type="button">Go to highlight</button>
+        <button id="ui-highlights-edit" type="button">Colour and note…</button>
+        <button id="ui-highlights-delete" type="button">Delete</button>
+        <button id="ui-highlights-export" type="button">Export…</button>
+        <form method="dialog"><button id="ui-highlights-close" value="close">Close</button></form>
+      </div>
+    </dialog>
+    <dialog id="ui-highlight-dialog" aria-labelledby="ui-highlight-title">
+      <form method="dialog">
+        <h2 id="ui-highlight-title">Add highlight</h2>
+        <p id="ui-highlight-words"></p>
+        <label for="ui-highlight-colour">Colour</label>
+        <select id="ui-highlight-colour" aria-describedby="ui-highlight-words"></select>
+        <label for="ui-highlight-note">Note (optional)</label>
+        <textarea id="ui-highlight-note" rows="4" aria-describedby="ui-highlight-note-help"></textarea>
+        <p id="ui-highlight-note-help" class="ui-hint">Enter saves; Shift+Enter starts a new line.</p>
+        <div class="ui-dialog-buttons">
+          <button id="ui-highlight-ok" value="ok">Add</button>
           <button value="cancel" formnovalidate>Cancel</button>
         </div>
       </form>
