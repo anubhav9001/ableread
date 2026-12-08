@@ -1,4 +1,4 @@
-import { mainDirection, rtlParagraphs } from '@accessible-reader/engine';
+import { mainDirection, rtlParagraphs } from '@ableread/engine';
 import type { BrowserWindow } from 'electron';
 import type { AppLog } from './log';
 

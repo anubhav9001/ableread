@@ -1,4 +1,4 @@
-import 'package:accessible_reader/go_to.dart';
+import 'package:ableread/go_to.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

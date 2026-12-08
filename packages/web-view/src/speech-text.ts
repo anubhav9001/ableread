@@ -1,4 +1,4 @@
-import { isSkipped, passageLanguage, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@accessible-reader/engine';
+import { isSkipped, passageLanguage, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@ableread/engine';
 import { mathDescription, mathSymbols } from './math.js';
 
 /**

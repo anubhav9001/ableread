@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:accessible_reader/sugamya.dart';
+import 'package:ableread/sugamya.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The same Sugamya responses the engine's TypeScript tests use.

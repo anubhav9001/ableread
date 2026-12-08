@@ -1,4 +1,4 @@
-# accessible_reader
+# AbleRead for Android (Flutter app)
 
 Accessible DAISY and EPUB reader
 

@@ -27,8 +27,8 @@ import {
   type SugamyaBook,
   type SugamyaQuery,
   type SugamyaRequest,
-} from '@accessible-reader/engine';
-import { browserPlatform } from '@accessible-reader/engine/browser';
+} from '@ableread/engine';
+import { browserPlatform } from '@ableread/engine/browser';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';

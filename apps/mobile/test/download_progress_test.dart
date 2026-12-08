@@ -1,4 +1,4 @@
-import 'package:accessible_reader/download_progress.dart';
+import 'package:ableread/download_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

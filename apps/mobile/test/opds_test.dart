@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:accessible_reader/opds.dart';
+import 'package:ableread/opds.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // The same trimmed Project Gutenberg feeds the engine's TypeScript tests use.

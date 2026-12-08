@@ -1,4 +1,4 @@
-import type { Metadata, NavItem } from '@accessible-reader/engine';
+import type { Metadata, NavItem } from '@ableread/engine';
 import { assetsBase } from './math.js';
 
 /**

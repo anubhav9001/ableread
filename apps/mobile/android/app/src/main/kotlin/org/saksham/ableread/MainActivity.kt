@@ -1,4 +1,4 @@
-package org.saksham.accessible_reader
+package org.saksham.ableread
 
 import android.view.View
 import android.view.ViewGroup
@@ -11,7 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.saksham.accessible_reader/accessibility")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "org.saksham.ableread/accessibility")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     // Focus moves inside the book page reach TalkBack only while the WebView itself has focus.

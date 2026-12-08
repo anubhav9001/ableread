@@ -1,7 +1,7 @@
 import type { NativeHost } from './native-host';
 import { log } from './log';
-import type { TextRef } from '@accessible-reader/engine';
-import { blockAt, buildPlainBook, findItem, itemAt, type PlainBlock, type PlainBook, type PlainItem, type PlainKind } from '@accessible-reader/web-view';
+import type { TextRef } from '@ableread/engine';
+import { blockAt, buildPlainBook, findItem, itemAt, type PlainBlock, type PlainBook, type PlainItem, type PlainKind } from '@ableread/web-view';
 
 export interface PlainReaderEvents {
   /**

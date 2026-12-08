@@ -1,4 +1,4 @@
-import { downloadProgressText, downloadStep } from '@accessible-reader/engine';
+import { downloadProgressText, downloadStep } from '@ableread/engine';
 import type { ReaderApi } from '../shared/api';
 
 /** The least time between spoken progress messages, long enough for one to be heard in full. */

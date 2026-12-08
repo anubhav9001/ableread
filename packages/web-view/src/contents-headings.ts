@@ -1,4 +1,4 @@
-import type { NavItem } from '@accessible-reader/engine';
+import type { NavItem } from '@ableread/engine';
 
 /**
  * Headings from the table of contents, for books that don't mark their headings as headings.

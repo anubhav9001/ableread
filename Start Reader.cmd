@@ -7,7 +7,7 @@ if not exist node_modules (
   call npm install || goto :error
 )
 if not exist apps\desktop\samples (
-  call npm run samples -w @accessible-reader/desktop
+  call npm run samples -w @ableread/desktop
 )
 node apps\desktop\scripts\launch.mjs --detach || goto :error
 exit /b 0

@@ -164,7 +164,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   /// TalkBack or VoiceOver is on.
   bool get _screenReaderOn => mounted && MediaQuery.of(context).accessibleNavigation;
 
-  static const _accessibility = MethodChannel('org.saksham.accessible_reader/accessibility');
+  static const _accessibility = MethodChannel('org.saksham.ableread/accessibility');
 
   /// Puts TalkBack's or VoiceOver's cursor on the current place in the text.
   Future<void> _moveScreenReaderToPlace() async {

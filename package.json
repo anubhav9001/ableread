@@ -1,5 +1,5 @@
 {
-  "name": "accessible-reader",
+  "name": "ableread",
   "private": true,
   "workspaces": [
     "packages/*",

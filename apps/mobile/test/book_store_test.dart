@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:accessible_reader/book_server.dart';
-import 'package:accessible_reader/book_store.dart';
+import 'package:ableread/book_server.dart';
+import 'package:ableread/book_store.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;

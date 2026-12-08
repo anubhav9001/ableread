@@ -1,4 +1,4 @@
-import type { PublicationData, SugamyaRequest } from '@accessible-reader/engine';
+import type { PublicationData, SugamyaRequest } from '@ableread/engine';
 
 /** A publication as sent to the reader window. Its files are served at reader://book/<path>. */
 export type BookInfo = PublicationData;

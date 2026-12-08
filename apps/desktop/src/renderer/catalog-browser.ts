@@ -6,8 +6,8 @@ import {
   type Catalog,
   type OpdsEntry,
   type OpdsFeed,
-} from '@accessible-reader/engine';
-import { browserPlatform } from '@accessible-reader/engine/browser';
+} from '@ableread/engine';
+import { browserPlatform } from '@ableread/engine/browser';
 import { sayAfterFocus, sayStatus } from './status-speech';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';

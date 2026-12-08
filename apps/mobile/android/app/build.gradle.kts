@@ -14,7 +14,7 @@ val keyProperties = Properties().apply {
 }
 
 android {
-    namespace = "org.saksham.accessible_reader"
+    namespace = "org.saksham.ableread"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

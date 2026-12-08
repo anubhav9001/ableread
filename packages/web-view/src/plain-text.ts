@@ -1,4 +1,4 @@
-import { resolveHref, type TextDirection, type TextRef } from '@accessible-reader/engine';
+import { resolveHref, type TextDirection, type TextRef } from '@ableread/engine';
 import { innermostBlocks, PAGE_MARKERS, pageMarkerLabel, parseBookDocument, REMOVED } from './document-view.js';
 import { headingLevelOf } from './contents-headings.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath, safeMathMarkup } from './math.js';

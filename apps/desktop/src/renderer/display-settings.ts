@@ -1,4 +1,4 @@
-import { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayCss, normalizeDisplay, type DisplaySettings } from '@accessible-reader/web-view';
+import { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayCss, normalizeDisplay, type DisplaySettings } from '@ableread/web-view';
 
 /** The book text's normal size in px (1.15rem), side margin and line length, as in styles.css. */
 const BASE_PX = 18.4;

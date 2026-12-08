@@ -1,5 +1,5 @@
-import { passageLanguage, primaryLanguage } from '@accessible-reader/engine';
-import { blockLanguage, isSkippedBlock, spokenText, type SpokenText } from '@accessible-reader/web-view';
+import { passageLanguage, primaryLanguage } from '@ableread/engine';
+import { blockLanguage, isSkippedBlock, spokenText, type SpokenText } from '@ableread/web-view';
 
 const sameLanguage = (a: string, b: string) => a.replace('_', '-').toLowerCase() === b.replace('_', '-').toLowerCase();
 

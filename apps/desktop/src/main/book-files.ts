@@ -1,4 +1,4 @@
-import { BaseContainer, ZipContainer, type Container } from '@accessible-reader/engine';
+import { BaseContainer, ZipContainer, type Container } from '@ableread/engine';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 

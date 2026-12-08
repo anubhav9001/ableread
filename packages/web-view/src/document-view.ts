@@ -11,7 +11,7 @@ import {
   resolvePath,
   type TextDirection,
   type TextRef,
-} from '@accessible-reader/engine';
+} from '@ableread/engine';
 import { printLanguage, showingBrailleAsPrint, translateBrailleDocument } from './braille.js';
 import { markContentsHeadings } from './contents-headings.js';
 import { prepareMath } from './math.js';

@@ -1,5 +1,5 @@
 {
-  "name": "@accessible-reader/web-view",
+  "name": "@ableread/web-view",
   "version": "0.1.0",
   "private": true,
   "description": "Book text display shared by the desktop renderer and the mobile WebView",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@accessible-reader/engine": "*",
+    "@ableread/engine": "*",
     "speech-rule-engine": "4.1.5"
   }
 }

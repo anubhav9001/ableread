@@ -1,4 +1,4 @@
-import { isSkipped, READ_EVERYTHING, type NarrationClip, type NarrationTimeline, type SkipOptions } from '@accessible-reader/engine';
+import { isSkipped, READ_EVERYTHING, type NarrationClip, type NarrationTimeline, type SkipOptions } from '@ableread/engine';
 
 export interface PlayerEvents {
   clip(index: number): void;

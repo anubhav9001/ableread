@@ -15,8 +15,8 @@ import {
   readingModes,
   type PublicationData,
   type TextRef,
-} from '@accessible-reader/engine';
-import { browserPlatform } from '@accessible-reader/engine/browser';
+} from '@ableread/engine';
+import { browserPlatform } from '@ableread/engine/browser';
 import {
   BookPageView,
   clearBrailleToPrint,
@@ -35,7 +35,7 @@ import {
   spokenSpan,
   spokenText,
   translateNavLabels,
-} from '@accessible-reader/web-view';
+} from '@ableread/web-view';
 
 /**
  * The reader page inside the mobile app's WebView. The Flutter side owns playback and

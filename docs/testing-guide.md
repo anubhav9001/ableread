@@ -25,7 +25,7 @@ Thank you for testing AbleRead. Use it the way you would normally read, and tell
 
 ## Reporting what you find
 
-**[Report a problem](https://github.com/anubhav9001/accessible-reader/issues/new?template=tester-feedback.yml)** opens the Tester feedback form. You can also get there from the repository's **Issues** tab: choose **New issue**, then **Tester feedback**. You need a free GitHub account. The form asks for:
+**[Report a problem](https://github.com/anubhav9001/ableread/issues/new?template=tester-feedback.yml)** opens the Tester feedback form. You can also get there from the repository's **Issues** tab: choose **New issue**, then **Tester feedback**. You need a free GitHub account. The form asks for:
 
 | Field | Example |
 |---|---|
@@ -47,6 +47,6 @@ Tester builds (versions below 1.0) keep a log of what the app did: when it start
 
 The log never contains the book's text or full file paths. It does list book titles and what the app said aloud. Each file is kept below 1 MB.
 
-For something AbleRead doesn't do yet, **[suggest an idea](https://github.com/anubhav9001/accessible-reader/issues/new?template=feature-idea.yml)** instead.
+For something AbleRead doesn't do yet, **[suggest an idea](https://github.com/anubhav9001/ableread/issues/new?template=feature-idea.yml)** instead.
 
 Before reporting, check the [known issues](releases/0.3.0.md#known-issues) in the release notes; it may already be listed.

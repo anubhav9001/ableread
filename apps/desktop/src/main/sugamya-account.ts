@@ -16,8 +16,8 @@ import {
   type SugamyaAccountCall,
   type SugamyaAsked,
   type SugamyaRequest,
-} from '@accessible-reader/engine';
-import { xmldomPlatform } from '@accessible-reader/engine/xmldom';
+} from '@ableread/engine';
+import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { net, safeStorage } from 'electron';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';

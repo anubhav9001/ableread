@@ -1,5 +1,5 @@
-import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@accessible-reader/engine';
-import { xmldomPlatform } from '@accessible-reader/engine/xmldom';
+import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ableread/engine';
+import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -342,8 +342,8 @@ function buildMenu(): void {
       submenu: [
         item('&Reading commands', 'help', 'F1'),
         { type: 'separator' },
-        { label: 'Report a &problem…', click: () => void shell.openExternal('https://github.com/anubhav9001/accessible-reader/issues/new/choose') },
-        { label: 'Pri&vacy policy', click: () => void shell.openExternal('https://github.com/anubhav9001/accessible-reader/blob/main/docs/privacy-policy.md') },
+        { label: 'Report a &problem…', click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/issues/new/choose') },
+        { label: 'Pri&vacy policy', click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md') },
         ...(log.enabled
           ? [{ label: 'Open &log folder', click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
           : []),

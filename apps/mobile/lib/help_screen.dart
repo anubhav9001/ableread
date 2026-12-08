@@ -10,7 +10,7 @@ class HelpScreen extends StatelessWidget {
   const HelpScreen({super.key});
 
   static const privacyPolicyUrl =
-      'https://github.com/anubhav9001/accessible-reader/blob/main/docs/privacy-policy.md';
+      'https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md';
 
   static const _sections = <(String, List<(String, String)>)>[
     (

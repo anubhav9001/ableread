@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:accessible_reader/opds.dart';
-import 'package:accessible_reader/sugamya.dart';
-import 'package:accessible_reader/sugamya_account.dart';
+import 'package:ableread/opds.dart';
+import 'package:ableread/sugamya.dart';
+import 'package:ableread/sugamya_account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Run with a key, as the app is built: flutter test --dart-define=SUGAMYA_API_KEY=test-key

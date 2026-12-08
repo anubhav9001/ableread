@@ -22,7 +22,7 @@ import {
   type ReadingMode,
   type Resource,
   type TextRef,
-} from '@accessible-reader/engine';
+} from '@ableread/engine';
 import type { BookInfo, Command, ReaderApi } from '../shared/api';
 import {
   blockAt,
@@ -43,7 +43,7 @@ import {
   spokenSpan,
   translateNavLabels,
   type SpokenText,
-} from '@accessible-reader/web-view';
+} from '@ableread/web-view';
 import { Bookmarks, type Spot } from './bookmarks';
 import { CatalogBrowser } from './catalog-browser';
 import { DownloadProgress } from './download-progress';
