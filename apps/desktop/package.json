@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "start": "node scripts/launch.mjs",
     "samples": "node scripts/make-samples.mjs",
-    "samples:rtl": "node scripts/make-rtl-samples.mjs",
+    "samples:test": "node scripts/make-test-samples.mjs",
     "smoke": "npm run build && electron . --smoke samples/sample-daisy202.zip",
     "dist": "npm run build && electron-builder --win nsis --publish never",
     "dist:arm64": "node scripts/arm64-deps.mjs && npm run build && electron-builder --win nsis --arm64 --publish never -c.nsis.artifactName=AbleRead-Setup-${version}-arm64.exe"

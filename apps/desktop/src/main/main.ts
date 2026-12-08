@@ -292,6 +292,14 @@ function buildMenu(): void {
         item('Next se&ction', 'next-section', 'CmdOrCtrl+PageDown'),
         item('Previous sec&tion', 'prev-section', 'CmdOrCtrl+PageUp'),
         item('&Go to page…', 'goto-page', 'CmdOrCtrl+G'),
+        { type: 'separator' },
+        item('Skip &back', 'skip-back', 'Alt+Shift+Left'),
+        item('Skip &forward', 'skip-forward', 'Alt+Shift+Right'),
+        item('Go to t&ime or percentage…', 'goto-time', 'CmdOrCtrl+Shift+G'),
+        item('Step &out of table, list or note', 'step-out', 'CmdOrCtrl+Shift+E'),
+        item('Read &selected text', 'read-selection', 'CmdOrCtrl+Shift+Space'),
+        { type: 'separator' },
+        item('Sleep ti&mer…', 'sleep-timer', 'CmdOrCtrl+Shift+S'),
       ],
     },
     {
@@ -475,6 +483,7 @@ ipcMain.handle('native-text', (_e, text: string) => {
   log.info('native', `Text set: ${text.length} characters in ${Date.now() - t0} ms`);
 });
 ipcMain.on('native-set-caret', (_e, offset: number) => nativeBox?.setCaret(offset));
+ipcMain.handle('native-selection', () => nativeBox?.selection ?? { start: 0, end: 0 });
 ipcMain.on('native-layout', (_e, visible: boolean, x: number, y: number, w: number, h: number) => nativeBox?.layout(visible, x, y, w, h));
 ipcMain.on('native-style', (_e, fg: string, bg: string, face: string, px: number) =>
   nativeBox?.style(fg, bg, face, px * 0.75 * (window?.webContents.getZoomFactor() ?? 1)),

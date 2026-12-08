@@ -261,6 +261,13 @@ export class NativeBox {
     this.log.info('native', `${ranges.length} right-to-left stretches of text`);
   }
 
+  /** The selection, as offsets into the text (start and end the same when nothing is selected). */
+  get selection(): { start: number; end: number } {
+    const range = { cpMin: 0, cpMax: 0 };
+    this.api.SendRange(this.hwnd, EM_EXGETSEL, 0, range);
+    return { start: Math.min(range.cpMin, range.cpMax), end: Math.max(range.cpMin, range.cpMax) };
+  }
+
   get caret(): number {
     const range = { cpMin: 0, cpMax: 0 };
     this.api.SendRange(this.hwnd, EM_EXGETSEL, 0, range);

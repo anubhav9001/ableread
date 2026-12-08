@@ -136,6 +136,17 @@ export class PlainReader {
   }
 
   /** The cursor, as an offset into the whole book. */
+  /** The selected text, if any (Read selected text). */
+  async selectedText(): Promise<string> {
+    if (!this.book) return '';
+    if (this.native) {
+      const { start, end } = await this.native.selection();
+      return this.book.text.slice(start, end);
+    }
+    const base = this.win?.start ?? 0;
+    return this.book.text.slice(base + this.area.selectionStart, base + this.area.selectionEnd);
+  }
+
   get caret(): number {
     if (this.native) return this.native.caret;
     return (this.win?.start ?? 0) + this.area.selectionStart;

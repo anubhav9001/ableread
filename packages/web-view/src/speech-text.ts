@@ -1,4 +1,75 @@
+import { isSkipped, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@accessible-reader/engine';
 import { mathDescription, mathSymbols } from './math.js';
+
+/**
+ * What the device voice reads (Settings, Reading aloud): page numbers, notes, sidebars and
+ * producer's notes can be left out, and pictures read by their descriptions or not. The book's
+ * recorded narration follows the same choices (the engine's SkipOptions).
+ */
+export interface ReadAloudOptions extends SkipOptions {
+  /** Read a picture's description (its alt text) where the picture is. */
+  pictures: boolean;
+}
+
+export const DEFAULT_READ_ALOUD: ReadAloudOptions = { ...READ_EVERYTHING, pictures: true };
+
+let options: ReadAloudOptions = DEFAULT_READ_ALOUD;
+
+export function setReadAloudOptions(next: Partial<ReadAloudOptions>): void {
+  options = { ...DEFAULT_READ_ALOUD, ...next };
+}
+
+export function readAloudOptions(): ReadAloudOptions {
+  return options;
+}
+
+// How books mark the parts a reader may skip: EPUB's epub:type and ARIA roles, and the classes
+// the DTBook conversion gives (dtb-pagenum...). The simplified page (book-page-view.ts) keeps the
+// kind as data-skip.
+const types = (...names: string[]) => names.flatMap((n) => [`[epub\\:type~="${n}"]`, `[*|type~="${n}"]`]);
+const SKIPPABLE: [SkippableKind, string][] = [
+  ['page', ['[role="doc-pagebreak"]', '.page-normal', '.page-front', '.page-special', '.pagenum', '.dtb-pagenum', ...types('pagebreak')].join(',')],
+  ['noteref', ['[role="doc-noteref"]', '.dtb-noteref', '.dtb-annoref', ...types('noteref')].join(',')],
+  ['note', ['[role="doc-footnote"]', '[role="doc-endnote"]', '[role="doc-endnotes"]', '.dtb-note', '.dtb-annotation', ...types('footnote', 'endnote', 'rearnote', 'note', 'endnotes', 'footnotes', 'rearnotes')].join(',')],
+  ['prodnote', ['.dtb-prodnote', ...types('prodnote')].join(',')],
+  ['sidebar', ['.dtb-sidebar', ...types('sidebar')].join(',')],
+  ['linenum', ['.dtb-linenum', ...types('linenum')].join(',')],
+];
+
+/** The kind of skippable part an element is (a page number, a note...), if any. */
+export function skippableKind(el: Element): SkippableKind | undefined {
+  const marked = el.getAttribute('data-skip');
+  if (marked) return marked as SkippableKind;
+  for (const [kind, selector] of SKIPPABLE) {
+    try {
+      if (el.matches(selector)) return kind;
+    } catch {
+      // A browser without namespace selectors: the other selectors in the list still work.
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether the device voice leaves this block out: it is a part the reader chose to skip, or is
+ * inside a note, sidebar or producer's note they chose to skip. Page numbers, line numbers and note
+ * references only ever leave out themselves: in a badly formed book an empty page-number element
+ * can end up holding the text after it.
+ */
+export function isSkippedBlock(block: Element): boolean {
+  if (isSkipped(skippableKind(block), options)) return true;
+  for (let el = block.parentElement; el; el = el.parentElement) {
+    const kind = skippableKind(el);
+    if (kind !== 'page' && kind !== 'linenum' && kind !== 'noteref' && isSkipped(kind, options)) return true;
+  }
+  return false;
+}
+
+/** "Picture: a map of India." for a picture with a description; empty without one. */
+function pictureWords(img: Element): string {
+  const alt = (img.getAttribute('alt') ?? img.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim();
+  return alt ? `Picture: ${alt.replace(/[.!?]$/, '')}.` : '';
+}
 
 /**
  * The text a block is read aloud as, with where each character came from on the page, so the word
@@ -21,6 +92,20 @@ export function spokenText(block: Element): SpokenText {
       from.push(null);
     }
   };
+  const say = (words: string, el: Element) => {
+    space();
+    for (const ch of words) {
+      text += ch;
+      from.push({ element: el });
+    }
+    space();
+  };
+  // A caption reads its figure's pictures first, when they are in no paragraph of their own.
+  if (options.pictures && block.localName.toLowerCase() === 'figcaption') {
+    for (const img of Array.from(block.closest('figure')?.querySelectorAll('img, image') ?? [])) {
+      if (!block.contains(img) && !img.closest('p, li, td, th, dd, dt, blockquote')) say(pictureWords(img), img);
+    }
+  }
   const walk = (node: Node): void => {
     if (node.nodeType === 3 || node.nodeType === 4) {
       const data = (node as CharacterData).data;
@@ -36,6 +121,15 @@ export function spokenText(block: Element): SpokenText {
     if (node.nodeType !== 1) return;
     const el = node as Element;
     if (el.isConnected && el instanceof HTMLElement && getComputedStyle(el).display === 'none') return;
+    // Page numbers and note references inside the text, when the reader chose not to hear them.
+    if (el !== block && isSkipped(skippableKind(el), options)) return;
+    const tag = el.localName.toLowerCase();
+    if (tag === 'img' || tag === 'image') {
+      if (options.pictures) say(pictureWords(el), el);
+      return;
+    }
+    // The simplified page's "[description]" in place of a picture (book-page-view.ts).
+    if (el.classList.contains('img-alt') && !options.pictures) return;
     if (el.localName.toLowerCase() === 'math') {
       const words = el.getAttribute('data-speech') || mathDescription(el) || mathSymbols(el);
       space();

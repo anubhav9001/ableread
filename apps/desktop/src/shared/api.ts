@@ -19,6 +19,12 @@ export const COMMANDS = [
   'next-section',
   'prev-section',
   'goto-page',
+  'skip-back',
+  'skip-forward',
+  'goto-time',
+  'step-out',
+  'read-selection',
+  'sleep-timer',
   'go-back',
   'go-forward',
   'add-bookmark',
@@ -133,6 +139,8 @@ export interface ReaderApi {
     available(): Promise<boolean>;
     setText(text: string): Promise<void>;
     setCaret(offset: number): void;
+    /** The text box's selection, as offsets into the whole book. */
+    selection(): Promise<{ start: number; end: number }>;
     layout(visible: boolean, x: number, y: number, w: number, h: number): void;
     style(fg: string, bg: string, face: string, px: number): void;
     focus(): void;

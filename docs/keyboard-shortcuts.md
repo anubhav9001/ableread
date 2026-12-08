@@ -30,6 +30,12 @@ Every command is also in the menu bar (press Alt), and F1 shows this list inside
 | Previous phrase | Alt+Left |
 | Next heading | Alt+Down |
 | Previous heading | Alt+Up |
+| Skip back (recorded audio) | Alt+Shift+Left |
+| Skip forward (recorded audio) | Alt+Shift+Right |
+| Go to time or percentage | Ctrl+Shift+G |
+| Step out of table, list or note | Ctrl+Shift+E |
+| Read selected text | Ctrl+Shift+Space |
+| Sleep timer | Ctrl+Shift+S |
 
 In the book's text box in screen reader mode, Alt+Down and Alt+Up are left to your screen reader (for example the next and previous sentence commands of NVDA's sentenceNav add-on). Use H and Shift+H there to move by heading.
 

@@ -1,4 +1,4 @@
-import type { NarrationClip, NarrationTimeline } from '@accessible-reader/engine';
+import { isSkipped, READ_EVERYTHING, type NarrationClip, type NarrationTimeline, type SkipOptions } from '@accessible-reader/engine';
 
 export interface PlayerEvents {
   clip(index: number): void;
@@ -19,6 +19,8 @@ export class RecordedPlayer {
   private timer: ReturnType<typeof setInterval> | undefined;
   private token = 0;
   private rate = 1;
+  /** Page numbers, notes... the reader chose not to hear (Settings, Reading aloud). */
+  skip: SkipOptions = READ_EVERYTHING;
 
   constructor(
     private readonly clips: readonly NarrationClip[],
@@ -37,8 +39,9 @@ export class RecordedPlayer {
     return this.playing;
   }
 
-  async play(from = this.index): Promise<void> {
-    const start = this.clips[from]?.audio ? from : this.timeline.nextAudible(from);
+  async play(from = this.index, offset = 0): Promise<void> {
+    const clip = this.clips[from];
+    const start = clip?.audio && (offset > 0 || !isSkipped(clip.kind, this.skip)) ? from : this.timeline.nextAudible(from, 1, this.skip);
     if (start === undefined) {
       this.events.ended();
       return;
@@ -46,8 +49,33 @@ export class RecordedPlayer {
     this.playing = true;
     this.events.state(true);
     this.timer ??= setInterval(this.tick, 40);
-    await this.startClip(start);
+    await this.startClip(start, start === from ? offset : 0);
   }
+
+  /** Seconds into the book: the clip's start on the book's clock, and how far into the clip. */
+  get time(): number {
+    // Paused after a seekTime(): where Play will start.
+    if (!this.playing && this.pendingOffset) return this.timeline.startOf(this.index) + this.pendingOffset;
+    const audio = this.clips[this.index]?.audio;
+    const into = audio && this.src && !this.loading ? Math.max(0, this.audio.currentTime - audio.begin) : 0;
+    return this.timeline.startOf(this.index) + Math.min(into, this.timeline.durationOf(this.index) || into);
+  }
+
+  /** Moves to a time in the book (seconds); keeps playing if playing. Returns the clip there. */
+  seekTime(seconds: number): number | undefined {
+    const at = this.timeline.positionAt(seconds);
+    if (!at) return undefined;
+    this.index = at.index;
+    if (this.playing) void this.startClip(at.index, at.offset);
+    else {
+      this.pendingOffset = at.offset;
+      this.events.clip(at.index);
+    }
+    return at.index;
+  }
+
+  /** Where in its clip a paused seekTime() left off, so Play starts there. */
+  private pendingOffset = 0;
 
   pause(): void {
     if (!this.playing) return;
@@ -69,6 +97,7 @@ export class RecordedPlayer {
   /** Moves to a clip; keeps playing if playing. */
   seek(index: number): void {
     this.index = index;
+    this.pendingOffset = 0;
     if (this.playing) void this.startClip(index);
     else this.events.clip(index);
   }
@@ -78,9 +107,11 @@ export class RecordedPlayer {
     this.audio.playbackRate = rate;
   }
 
-  private async startClip(index: number): Promise<void> {
+  private async startClip(index: number, offset = 0): Promise<void> {
     const audio = this.clips[index]?.audio;
     if (!audio) return;
+    if (index === this.index && this.pendingOffset && !offset) offset = this.pendingOffset;
+    this.pendingOffset = 0;
     const token = ++this.token;
     this.index = index;
     this.loading = true;
@@ -96,7 +127,7 @@ export class RecordedPlayer {
         });
       }
       if (token !== this.token) return;
-      this.audio.currentTime = audio.begin;
+      this.audio.currentTime = audio.begin + offset;
       this.audio.playbackRate = this.rate;
       await this.audio.play();
     } catch (err) {
@@ -117,7 +148,7 @@ export class RecordedPlayer {
 
   private advance(): void {
     const current = this.clips[this.index]?.audio;
-    const next = this.timeline.nextAudible(this.index);
+    const next = this.timeline.nextAudible(this.index, 1, this.skip);
     if (next === undefined) {
       this.pause();
       this.events.ended();

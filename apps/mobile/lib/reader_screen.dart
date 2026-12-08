@@ -15,6 +15,7 @@ import 'book_server.dart';
 import 'book_store.dart';
 import 'bookmarks.dart';
 import 'display_settings.dart';
+import 'go_to.dart';
 import 'help_screen.dart';
 import 'info_screen.dart';
 import 'models.dart';
@@ -62,6 +63,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   int _headingLevel = 0;
   int _contentsDepth = 0;
   double _rate = 1;
+  int _skipSeconds = 10;
+  Map<String, bool> _readAloud = const {};
   bool _playing = false;
   String _heading = '';
   String _page = '';
@@ -78,6 +81,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void dispose() {
     _stats.close();
     _saveTimer?.cancel();
+    _sleepTimer?.cancel();
     _save();
     _recorded?.dispose();
     _speech.dispose();
@@ -98,9 +102,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _headingLevel = settings.headingDepth;
       _contentsDepth = settings.contentsDepth;
       _rate = settings.rate;
+      _skipSeconds = settings.skipSeconds;
+      _readAloud = settings.readAloud;
       _speech.voice = settings.voice;
       await _speech.setRate(_rate);
       await _bridge.call('display', [settings.display]);
+      await _bridge.call('readAloud', [_readAloud]);
       final opened =
           await _bridge.call<Map<String, dynamic>>('open', [widget.server.bookUrl(widget.book.id), files, _textOnly, settings.brailleAsPrint]);
       final book = OpenedBook.fromJson(opened!);
@@ -113,7 +120,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         onClip: _onClip,
         onState: _onPlayState,
         onEnded: () => _announce('End of book'),
-      );
+        clipStarts: book.clipStarts,
+      )..skipped = settings.skippedKinds;
 
       // Keep the library entry's title and authors in step with the book itself.
       if (book.title.isNotEmpty && book.title != widget.book.title) {
@@ -587,7 +595,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
       await _speech.setRate(_rate);
     }
     _speech.voice = settings.voice;
+    _skipSeconds = settings.skipSeconds;
+    _recorded?.skipped = settings.skippedKinds;
     await _bridge.call('display', [settings.display]);
+    final readAloud = settings.readAloud;
+    if (readAloud.entries.any((e) => _readAloud[e.key] != e.value)) {
+      _readAloud = readAloud;
+      await _bridge.call('readAloud', [readAloud]);
+      // The text again, with the new choices of what is read.
+      final doc = _doc;
+      if (doc != null) {
+        final keep = doc.index;
+        await _loadDoc(await _bridge.call<Map<String, dynamic>>('textAt', [TextRef(doc.path).toJson(), null]), highlight: false);
+        if (_doc != null && keep < _doc!.blocks.length) {
+          _doc!.index = keep;
+          _speech.index = keep;
+        }
+      }
+    }
     setState(() {
       _headingLevel = settings.headingDepth;
       _contentsDepth = settings.contentsDepth;
@@ -733,6 +758,141 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   /// Your place in the book, how reading is set up, and how long this book has been read.
   /// As on Windows (renderer.ts, whereAmISections).
+  // ---- Skip by seconds, go to a time, step out, read selection, sleep timer ----------------
+
+  void _skipBySeconds(int direction) {
+    final recorded = _recorded;
+    if (!_usesClips || recorded == null || recorded.duration <= 0) {
+      return _announce('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.');
+    }
+    final now = recorded.time;
+    if (direction > 0 && now + _skipSeconds >= recorded.duration) return _announce('End of book');
+    final to = math.max(0.0, now + direction * _skipSeconds);
+    recorded.seekTime(to);
+    if (!_isPlaying) _announce('${direction > 0 ? 'Forward' : 'Back'} $_skipSeconds seconds, at ${spokenTime(to)}');
+  }
+
+  Future<void> _goToTimePrompt() async {
+    final recorded = _recorded;
+    final byTime = _usesClips && recorded != null && recorded.duration > 0;
+    final controller = TextEditingController();
+    final input = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Go to time or percentage'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(byTime
+              ? 'Now at ${spokenTime(recorded.time)}. Type a percentage, such as 50 for halfway, or a time, such as 1:30:00.'
+              : 'Type a percentage of the book, such as 50 for halfway.'),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Time or percentage'),
+            onSubmitted: (v) => Navigator.pop(context, v),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Go')),
+        ],
+      ),
+    );
+    if (input == null || input.trim().isEmpty) return;
+    final place = parseGoTo(input);
+    if (place == null) {
+      return _announce('$input is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.');
+    }
+    _rememberSpot();
+    if (byTime) {
+      final seconds = place.seconds ?? place.percent! / 100 * recorded.duration;
+      if (seconds >= recorded.duration) return _announce('The book is ${spokenDuration(recorded.duration)} long.');
+      recorded.seekTime(seconds);
+      await _updateLocation();
+      if (!_isPlaying) _announce(['At ${spokenTime(seconds)}', _heading].where((s) => s.isNotEmpty).join(', '));
+      return;
+    }
+    if (place.percent == null) return _announce('This book or mode has no recorded audio. Type a percentage, such as 50.');
+    final wasPlaying = _speech.playing;
+    final json = await _bridge.call<Map<String, dynamic>>('textAtFraction', [place.percent! / 100]);
+    if (json == null) return;
+    await _loadDoc(json);
+    if (wasPlaying) {
+      _speech.play();
+    } else {
+      _onBlock(_doc!.index);
+      _announce('${place.percent!.toStringAsFixed(place.percent! % 1 == 0 ? 0 : 1)} percent');
+    }
+  }
+
+  /// Step out: goes to what follows the table, list or note being read (DAISY's "escape").
+  Future<void> _stepOut() async {
+    final r = await _bridge.call<Map<String, dynamic>>('stepOut', [_usesClips, _doc?.index ?? 0]);
+    if (r == null) return _announce('Not in a table, list or note.');
+    final name = r['name'] as String;
+    final index = r['index'] as int;
+    if (index < 0) return _announce('The $name goes on to the end of this section.');
+    if (_usesClips) {
+      final clip = r['clip'] as int?;
+      if (clip == null) return _announce('The $name goes on to the end of this section.');
+      _recorded?.seek(clip);
+    } else {
+      _speech.jump(index);
+    }
+    if (!_isPlaying) _announce('Out of $name');
+  }
+
+  Future<void> _readSelection() async {
+    final text = await _bridge.call<String>('selectedText', []) ?? '';
+    if (text.isEmpty) return _announce('No text selected. Select text on the page first.');
+    await _recorded?.pause();
+    await _speech.speakText(text);
+  }
+
+  Timer? _sleepTimer;
+  DateTime _sleepEnds = DateTime.now();
+
+  /// "12 minutes left" on the sleep timer, or null when it is off.
+  String? get _sleepTimerLeft {
+    if (_sleepTimer == null) return null;
+    final minutes = math.max(1, (_sleepEnds.difference(DateTime.now()).inSeconds / 60).round());
+    return '$minutes minute${minutes == 1 ? '' : 's'} left';
+  }
+
+  static const _sleepMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+
+  Future<void> _sleepTimerPrompt() async {
+    final left = _sleepTimerLeft;
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(left == null ? 'Sleep timer: stop reading after' : 'Sleep timer: $left'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 0), child: Text(left == null ? 'Off (current)' : 'Off')),
+          for (final m in _sleepMinutes)
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, m), child: Text(m < 60 ? '$m minutes' : spokenTime(m * 60.0))),
+        ],
+      ),
+    );
+    if (minutes == null) return;
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    if (minutes == 0) {
+      setState(() {});
+      return _announce('Sleep timer off');
+    }
+    _sleepEnds = DateTime.now().add(Duration(minutes: minutes));
+    _sleepTimer = Timer(Duration(minutes: minutes), () async {
+      _sleepTimer = null;
+      if (_isPlaying) {
+        await _pauseAll();
+        _announce('Sleep timer: reading stopped');
+      }
+      if (mounted) setState(() {});
+    });
+    setState(() {});
+    _announce('Sleep timer: reading stops in ${spokenTime(minutes * 60.0)}');
+  }
+
   Future<void> _showWhereAmI() async {
     final book = _book;
     if (book == null) return;
@@ -773,6 +933,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ('Mode', '${_mode.label}${_textOnly && _mode != ReadingMode.audio ? ', screen reader mode' : ''}'),
         ('Speed', speed),
         ('Now', _isPlaying ? 'Playing' : 'Paused'),
+        ('Sleep timer', _sleepTimerLeft),
         ('Bookmarks in this book', '$bookmarks'),
       ]),
       InfoSection('Reading time', [
@@ -847,6 +1008,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
               'prev-page' => _stepPage(-1),
               'next-section' => _stepSection(1),
               'prev-section' => _stepSection(-1),
+              'skip-back' => _skipBySeconds(-1),
+              'skip-forward' => _skipBySeconds(1),
+              'goto-time' => _goToTimePrompt(),
+              'step-out' => _stepOut(),
+              'read-selection' => _readSelection(),
+              'sleep' => _sleepTimerPrompt(),
               'settings' => _openSettings(),
               'close' => Navigator.of(context).maybePop(),
               'help' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
@@ -866,6 +1033,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
               const PopupMenuItem(value: 'prev-page', child: Text('Previous page')),
               const PopupMenuItem(value: 'next-section', child: Text('Next section')),
               const PopupMenuItem(value: 'prev-section', child: Text('Previous section')),
+              if (_usesClips && (book?.duration ?? 0) > 0) ...[
+                PopupMenuItem(value: 'skip-back', child: Text('Skip back $_skipSeconds seconds')),
+                PopupMenuItem(value: 'skip-forward', child: Text('Skip forward $_skipSeconds seconds')),
+              ],
+              const PopupMenuItem(value: 'goto-time', child: Text('Go to time or percentage')),
+              const PopupMenuItem(value: 'step-out', child: Text('Step out of table, list or note')),
+              if (_mode != ReadingMode.audio) const PopupMenuItem(value: 'read-selection', child: Text('Read selected text')),
+              PopupMenuItem(value: 'sleep', child: Text(_sleepTimer == null ? 'Sleep timer' : 'Sleep timer: $_sleepTimerLeft')),
               const PopupMenuItem(value: 'settings', child: Text('Settings')),
               const PopupMenuItem(value: 'help', child: Text('Help: reading commands')),
               const PopupMenuItem(value: 'close', child: Text('Close book')),

@@ -40,6 +40,11 @@ The **Contents** button at the top lists chapters and sections. The **More readi
 
 - **Go to page** and **Next page** / **Previous page**, for books with printed page numbers
 - **Next section** / **Previous section**: the next or previous section of the contents at the same level, skipping its sub-sections (for example, chapter to chapter)
+- **Skip back** and **Skip forward**, for books with recorded narration: move back or forward by the seconds chosen in Settings
+- **Go to time or percentage**: type 50 for halfway, or a time such as 1:30:00 in a book with recorded narration
+- **Step out of table, list or note**: goes to what follows it
+- **Read selected text**: reads only the text you have selected on the page
+- **Sleep timer**: stops reading after 5 minutes to 2 hours; Where am I? shows the time left
 - **Close book**: back to My books, keeping your place
 - **Settings** (see below)
 - **Help: reading commands**, a list of every command
@@ -52,6 +57,8 @@ Open **Settings** from the **More reading options** menu, or with the Settings b
 - **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration.
 
   Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, install the language's voice data in the phone's Text-to-speech settings.
+- **Skip back and forward by:** 5, 10, 15, 30 or 60 seconds of recorded audio.
+- **What is read aloud:** page numbers; footnotes and note references; sidebars and producer's notes; picture descriptions. Turn any of them off to leave them out, in the phone's voice and, where the book marks them, in its recorded narration.
 - **Heading depth:** which headings Next and Previous heading stop at: all levels, level 1 only (chapters), or levels 1 to 2 up to 1 to 6.
 - **Contents: levels listed:** how many levels the Contents list shows.
 - **Screen reader mode.**

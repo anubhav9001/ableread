@@ -44,6 +44,8 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
 
   Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, add the language with Speech in Windows Settings, Time and language.
+- **Skip back and Skip forward move recorded audio by:** 5, 10, 15, 30 or 60 seconds.
+- **What is read aloud:** page numbers; footnotes and note references; sidebars and producer's notes; picture descriptions. Turn any of them off to leave them out, in the Windows voice and, where the book marks them, in its recorded narration.
 - **Heading depth:** which headings next and previous heading stop at: all levels, level 1 only, or levels 1 to 2 up to 1 to 6. Also in the **Navigate** menu.
 - **Table of contents:** how many levels of the contents are shown open. You can still open any part with the Right arrow.
 - **Open the last book read when AbleRead starts:** instead of My books, AbleRead opens the book you read last, at your place.
@@ -62,6 +64,14 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 | Text and audio | Ctrl+3 | Plays the narration and highlights each phrase as it is read. |
 
 Ctrl+Space plays or pauses. Alt with the arrow keys moves by phrase (Left and Right) or by heading (Up and Down). Ctrl+Page Down and Ctrl+Page Up move to the next or previous section of the table of contents at the same level, skipping its sub-sections (chapter to chapter, say), while Alt+Down and Alt+Up stop at every heading.
+
+The **Playback** menu also has:
+
+- **Skip back** and **Skip forward** (Alt+Shift+Left and Alt+Shift+Right): move recorded narration back or forward by the seconds chosen in Settings.
+- **Go to time or percentage** (Ctrl+Shift+G): type 50 for halfway, or a time such as 1:30:00 in a book with recorded narration.
+- **Step out of table, list or note** (Ctrl+Shift+E): goes to what follows it.
+- **Read selected text** (Ctrl+Shift+Space): reads only the text you have selected.
+- **Sleep timer** (Ctrl+Shift+S): stops reading after the time you choose. Where am I? (Ctrl+I) shows the time left.
 
 ## Reading with NVDA or JAWS
 

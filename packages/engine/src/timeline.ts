@@ -1,4 +1,4 @@
-import type { NarrationClip } from './model.js';
+import { isSkipped, READ_EVERYTHING, type NarrationClip, type SkipOptions } from './model.js';
 
 /**
  * Lays the narration clips end to end on one book-wide clock, so the player can show
@@ -52,11 +52,23 @@ export class NarrationTimeline {
     return found;
   }
 
-  /** The next (direction 1) or previous (-1) clip with recorded audio. */
-  nextAudible(from: number, direction: 1 | -1 = 1): number | undefined {
+  /**
+   * The next (direction 1) or previous (-1) clip with recorded audio, leaving out the parts
+   * `skip` names (page numbers, notes... that the reader chose not to hear).
+   */
+  nextAudible(from: number, direction: 1 | -1 = 1, skip: SkipOptions = READ_EVERYTHING): number | undefined {
     for (let i = from + direction; i >= 0 && i < this.clips.length; i += direction) {
-      if (this.clips[i]!.audio) return i;
+      const clip = this.clips[i]!;
+      if (clip.audio && !isSkipped(clip.kind, skip)) return i;
     }
     return undefined;
+  }
+
+  /** The clip playing at `time` seconds into the book, and how far into it (seconds of its audio). */
+  positionAt(time: number): { index: number; offset: number } | undefined {
+    const t = Math.max(0, Math.min(time, this.duration));
+    const index = this.indexAt(t) ?? this.nextAudible(-1);
+    if (index === undefined) return undefined;
+    return { index, offset: Math.max(0, Math.min(t - this.startOf(index), this.durationOf(index))) };
   }
 }

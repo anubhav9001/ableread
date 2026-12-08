@@ -1,11 +1,16 @@
 import {
   BRAILLE_NOT_SPOKEN,
   NarrationTimeline,
+  SKIP_SECONDS,
+  SLEEP_TIMER_MINUTES,
+  spokenTime,
   currentHeading,
   currentPage,
   defaultReadingMode,
   findPage,
   flattenToc,
+  parseGoTo,
+  type GoToPlace,
   nextHeading,
   nextPage,
   previousHeading,
@@ -22,6 +27,10 @@ import type { BookInfo, Command, ReaderApi } from '../shared/api';
 import {
   blockAt,
   clearBrailleToPrint,
+  DEFAULT_READ_ALOUD,
+  itemAt,
+  setReadAloudOptions,
+  type ReadAloudOptions,
   DocumentView,
   headingLevelOf as contentsHeadingLevel,
   pageMarkerLabel,
@@ -91,6 +100,12 @@ const ui = {
   audioOnly: $('ui-audio-only'),
   status: $('ui-status'),
   gotoDialog: $<HTMLDialogElement>('ui-goto-dialog'),
+  gotoTimeDialog: $<HTMLDialogElement>('ui-goto-time-dialog'),
+  gotoTimeInput: $<HTMLInputElement>('ui-goto-time-input'),
+  gotoTimeWhere: $('ui-goto-time-where'),
+  sleepDialog: $<HTMLDialogElement>('ui-sleep-dialog'),
+  sleepMinutes: $<HTMLSelectElement>('ui-sleep-minutes'),
+  sleepStatus: $('ui-sleep-status'),
   gotoInput: $<HTMLInputElement>('ui-goto-input'),
 };
 
@@ -120,9 +135,23 @@ interface Settings {
   display?: unknown;
   /** eBraille books show as print text (translated back from braille); false shows the braille. */
   brailleAsPrint?: boolean;
+  /** Seconds Skip back and Skip forward move recorded audio by. */
+  skipSeconds: number;
+  /** What is read aloud: page numbers, notes, sidebars, picture descriptions (speech-text.ts). */
+  readAloud: ReadAloudOptions;
 }
 const settings: Settings = (() => {
-  const defaults: Settings = { rate: 1, headingLevel: 0, voice: '', tocDepth: 0, toolbarText: false, openLast: false, nativeBox: true };
+  const defaults: Settings = {
+    rate: 1,
+    headingLevel: 0,
+    voice: '',
+    tocDepth: 0,
+    toolbarText: false,
+    openLast: false,
+    nativeBox: true,
+    skipSeconds: 10,
+    readAloud: DEFAULT_READ_ALOUD,
+  };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
   } catch {
@@ -606,6 +635,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
     ended: () => announce('End of book'),
   });
   recorded.setRate(rate);
+  recorded.skip = settings.readAloud;
 
   const saved = loadPosition();
   clipIndex = saved?.clipIndex ?? 0;
@@ -1305,7 +1335,7 @@ async function goToNav(item: { label: string; target: TextRef; clipIndex?: numbe
 function stepPhrase(direction: 1 | -1): void {
   if (!book) return;
   if (usesClips()) {
-    const next = timeline.nextAudible(clipIndex, direction);
+    const next = timeline.nextAudible(clipIndex, direction, settings.readAloud);
     if (next === undefined) return announce(direction > 0 ? 'End of book' : 'Start of book');
     recorded?.seek(next);
     return;
@@ -1411,6 +1441,140 @@ async function stepPage(direction: 1 | -1): Promise<void> {
   placeCaret();
   announce(pageMarkerLabel(marker));
 }
+
+// ---- read-aloud controls: skip by seconds, go to a time, step out, selected text, sleep timer ----
+
+/** Skip back (-1) or forward (1) by the seconds chosen in Settings, in recorded audio. */
+function skipBySeconds(direction: 1 | -1): void {
+  if (!book) return;
+  if (!usesClips() || !recorded) {
+    return announce('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.');
+  }
+  const amount = settings.skipSeconds;
+  const now = recorded.time;
+  if (direction > 0 && now + amount >= timeline.duration) return announce('End of book');
+  const to = Math.max(0, now + direction * amount);
+  recorded.seekTime(to);
+  if (!isPlaying()) announce(`${direction > 0 ? 'Forward' : 'Back'} ${amount} seconds, at ${spokenTime(to)}`);
+}
+
+function goToTimePrompt(): void {
+  if (!book) return;
+  ui.gotoTimeInput.value = '';
+  const { time } = location();
+  ui.gotoTimeWhere.textContent = usesClips() && time ? `Now at ${time}.` : 'This mode moves by percentage of the book.';
+  openDialog(ui.gotoTimeDialog, () => ui.gotoTimeInput);
+}
+
+ui.gotoTimeDialog.addEventListener('close', () => {
+  if (ui.gotoTimeDialog.returnValue !== 'go' || !book) return;
+  const place = parseGoTo(ui.gotoTimeInput.value);
+  if (!place) return announce(`${ui.gotoTimeInput.value} is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.`);
+  rememberSpot();
+  void goToTimeOrPercent(place);
+});
+
+async function goToTimeOrPercent(place: GoToPlace): Promise<void> {
+  if (!book) return;
+  if (usesClips() && recorded && timeline.duration > 0) {
+    const seconds = 'seconds' in place ? place.seconds : (place.percent / 100) * timeline.duration;
+    if (seconds >= timeline.duration) return announce(`The book is ${spokenDuration(timeline.duration)} long.`);
+    recorded.seekTime(seconds);
+    if (!isPlaying()) announce([`At ${spokenTime(seconds)}`, location().heading].filter(Boolean).join(', '));
+    return;
+  }
+  if ('seconds' in place) return announce('This book or mode has no recorded audio. Type a percentage, such as 50.');
+  const fraction = Math.min(place.percent / 100, 0.9999);
+  const said = `${place.percent} percent`;
+  if (showingPlain() && plain.book) {
+    return goToSpot({ clipIndex, plainOffset: Math.floor(fraction * plain.book.text.length) }, said);
+  }
+  const docs = textDocuments();
+  if (!docs.length) return;
+  const at = fraction * docs.length;
+  const doc = docs[Math.floor(at)]!;
+  await showText({ path: doc.path }, false);
+  const blocks = docBlocks();
+  await goToSpot({ docPath: doc.path, block: Math.floor((at % 1) * blocks.length), clipIndex }, said);
+  if (!isPlaying()) focusPlace();
+}
+
+/** Tables, lists, notes and other structures Step out leaves, innermost first. */
+const STRUCTURES = 'table, ul, ol, dl, figure, aside, blockquote, [role="doc-footnote"], [role="doc-endnote"], .dtb-note, .dtb-sidebar, .dtb-prodnote';
+
+/** Step out: goes to what follows the table, list or note being read (DAISY's "escape"). */
+async function stepOut(): Promise<void> {
+  if (!book) return;
+  if (showingPlain() && plain.book && !isPlaying()) {
+    const offset = plain.caret;
+    const item = (['table', 'list', 'figure'] as const).map((k) => itemAt(plain.book!, offset, k)).find((i) => i && i.end > offset);
+    if (!item) return announce('Not in a table, list or figure.');
+    return goToSpot({ clipIndex, plainOffset: Math.min(item.end + 1, plain.book.text.length) }, `Out of ${item.kind}`);
+  }
+  const blocks = docBlocks();
+  const here = usesClips() ? (view.current ?? place) : place;
+  const structure = here?.closest(STRUCTURES);
+  if (!here || !structure || !ui.text.contains(structure)) return announce('Not in a table, list or note.');
+  const after = blocks.find((b) => !structure.contains(b) && !!(structure.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const name = structure.localName === 'table' ? 'table' : /^(ul|ol|dl)$/.test(structure.localName) ? 'list' : 'note';
+  if (!after) return announce(`The ${name} goes on to the end of this section.`);
+  if (usesClips()) {
+    const clip = clipFor(after);
+    if (clip !== undefined) recorded?.seek(clip);
+  } else {
+    syncSpeech();
+    speech.jump(blockIndexFor(speech.elements, after));
+  }
+  if (!isPlaying()) {
+    announce(`Out of ${name}`);
+    focusPlace();
+  }
+}
+
+/** Reads aloud the text selected in the book (with the mouse or Shift and the arrow keys). */
+async function readSelection(): Promise<void> {
+  if (!book) return;
+  const text = (showingPlain() ? await plain.selectedText() : (window.getSelection()?.toString() ?? '')).replace(/\s+/g, ' ').trim();
+  if (!text) return announce('No text selected. Select text with Shift and the arrow keys, or the mouse, first.');
+  recorded?.pause();
+  speech.speakText(text, view.lang);
+}
+
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+let sleepEnds = 0;
+
+/** "12 minutes left" on the sleep timer, or undefined when it is off. */
+function sleepTimerLeft(): string | undefined {
+  if (!sleepTimer) return undefined;
+  const minutes = Math.max(1, Math.round((sleepEnds - Date.now()) / 60000));
+  return `${minutes} minute${minutes === 1 ? '' : 's'} left`;
+}
+
+function setSleepTimer(minutes: number): void {
+  clearTimeout(sleepTimer);
+  sleepTimer = undefined;
+  if (!minutes) return announce('Sleep timer off');
+  sleepEnds = Date.now() + minutes * 60000;
+  sleepTimer = setTimeout(() => {
+    sleepTimer = undefined;
+    if (isPlaying()) {
+      togglePlay();
+      announce('Sleep timer: reading stopped');
+    }
+  }, minutes * 60000);
+  announce(`Sleep timer: reading stops in ${minutes} minutes${isPlaying() ? '' : ', once you press Play'}`);
+}
+
+function sleepTimerPrompt(): void {
+  ui.sleepStatus.textContent = sleepTimerLeft() ? `Now: ${sleepTimerLeft()}.` : 'The sleep timer is off.';
+  // Running: Off first, to turn it off; otherwise half an hour.
+  ui.sleepMinutes.value = sleepTimer ? '0' : '30';
+  openDialog(ui.sleepDialog, () => ui.sleepMinutes);
+}
+
+ui.sleepDialog.addEventListener('close', () => {
+  if (ui.sleepDialog.returnValue === 'set') setSleepTimer(Number(ui.sleepMinutes.value));
+});
 
 function goToPagePrompt(): void {
   if (!book) return;
@@ -1696,6 +1860,7 @@ function whereAmISections(): InfoSection[] {
         ['Speed', String(rate)],
         ['Now', isPlaying() ? 'Playing' : 'Paused'],
         ['Bookmarks in this book', String(bookmarks.all().length)],
+        ['Sleep timer', sleepTimerLeft() ?? 'Off'],
       ],
     },
     {
@@ -1786,6 +1951,11 @@ function showSettings(): void {
   $<HTMLInputElement>('ui-set-toolbar-text').checked = settings.toolbarText;
   $<HTMLInputElement>('ui-set-open-last').checked = settings.openLast;
   $<HTMLInputElement>('ui-set-native').checked = settings.nativeBox;
+  $<HTMLSelectElement>('ui-set-skip').value = String(settings.skipSeconds);
+  $<HTMLInputElement>('ui-set-read-pages').checked = settings.readAloud.pageNumbers;
+  $<HTMLInputElement>('ui-set-read-notes').checked = settings.readAloud.notes;
+  $<HTMLInputElement>('ui-set-read-sidebars').checked = settings.readAloud.sidebars;
+  $<HTMLInputElement>('ui-set-read-pictures').checked = settings.readAloud.pictures;
   display.refresh();
   openDialog(dialog, () => $('ui-settings-title'));
 }
@@ -1825,6 +1995,7 @@ function handle(command: Command): void {
   if (command === 'help') return showHelp();
   if (command === 'sr-mode') return void toggleScreenReaderMode();
   if (command === 'braille-print') return void toggleBraillePrint();
+  if (command === 'sleep-timer') return sleepTimerPrompt();
   if (!book) return announce('No book open. Press Control B for My books, or Control O to open a book.');
   // In screen reader mode, headings and pages move the text cursor through the whole book.
   if (showingPlain() && plain.ready && !isPlaying()) {
@@ -1852,6 +2023,16 @@ function handle(command: Command): void {
       return void stepPage(-1);
     case 'goto-page':
       return goToPagePrompt();
+    case 'skip-back':
+      return skipBySeconds(-1);
+    case 'skip-forward':
+      return skipBySeconds(1);
+    case 'goto-time':
+      return goToTimePrompt();
+    case 'step-out':
+      return void stepOut();
+    case 'read-selection':
+      return void readSelection();
     case 'go-back':
       return void stepHistory(-1);
     case 'go-forward':
@@ -1947,6 +2128,29 @@ $('ui-set-toolbar-text').addEventListener('change', (e) => {
   applyToolbarText();
 });
 speech.voice = settings.voice;
+settings.readAloud = { ...DEFAULT_READ_ALOUD, ...settings.readAloud };
+setReadAloudOptions(settings.readAloud);
+for (const [id, key] of [
+  ['ui-set-read-pages', 'pageNumbers'],
+  ['ui-set-read-notes', 'notes'],
+  ['ui-set-read-sidebars', 'sidebars'],
+  ['ui-set-read-pictures', 'pictures'],
+] as const) {
+  $(id).addEventListener('change', (e) => {
+    settings.readAloud = { ...settings.readAloud, [key]: (e.target as HTMLInputElement).checked };
+    setReadAloudOptions(settings.readAloud);
+    if (recorded) recorded.skip = settings.readAloud;
+    saveSettings();
+  });
+}
+for (const s of SKIP_SECONDS) $<HTMLSelectElement>('ui-set-skip').add(new Option(`${s} seconds`, String(s)));
+if (!(SKIP_SECONDS as readonly number[]).includes(settings.skipSeconds)) settings.skipSeconds = 10;
+$('ui-set-skip').addEventListener('change', (e) => {
+  settings.skipSeconds = Number((e.target as HTMLSelectElement).value);
+  saveSettings();
+});
+ui.sleepMinutes.add(new Option('Off', '0'));
+for (const m of SLEEP_TIMER_MINUTES) ui.sleepMinutes.add(new Option(m < 60 || m % 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`, String(m)));
 $<HTMLButtonElement>('ui-settings').addEventListener('click', () => handle('settings'));
 $('ui-set-depth').addEventListener('change', (e) => setHeadingDepth(Number((e.target as HTMLSelectElement).value)));
 $('ui-set-voice').addEventListener('change', (e) => {
@@ -1997,6 +2201,7 @@ window.readerDebug = {
     mode,
     source: audioSource(),
     clipIndex,
+    time: recorded?.time,
     playing: isPlaying(),
     heading: location().heading,
     page: location().page,

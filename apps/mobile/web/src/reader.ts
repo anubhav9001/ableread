@@ -22,9 +22,11 @@ import {
   displayCss,
   DocumentView,
   headingLevelOf,
+  isSkippedBlock,
   normalizeDisplay,
   prepareBrailleToPrint,
   setBookContents,
+  setReadAloudOptions,
   showReading,
   speakableText,
   spokenRange,
@@ -51,8 +53,13 @@ interface TextDoc {
   path: string;
   index: number;
   lang: string;
-  blocks: { text: string; heading: number | null }[];
+  /** skip: a part the reader chose not to hear read aloud (a page number, a note...). */
+  blocks: { text: string; heading: number | null; skip: boolean }[];
 }
+
+/** Tables, lists, notes and other structures Step out leaves, innermost first (as on Windows). */
+const STRUCTURES =
+  'table, ul, ol, dl, figure, aside, blockquote, [role="doc-footnote"], [role="doc-endnote"], .dtb-note, .dtb-sidebar, .dtb-prodnote';
 
 const post = (message: object) => window.ReaderChannel?.postMessage(JSON.stringify(message));
 // Errors in the reading page go to the app's tester log.
@@ -136,7 +143,10 @@ function describeDoc(index: number): TextDoc {
     lang: view.lang,
     // The text as on screen, equations as their words (data-speech; see math.ts), from the same
     // map the word highlight uses (speech-text.ts), so the voice's word positions match the page.
-    blocks: blocks.map((b) => ({ text: spokenText(b).text || (b.innerText || b.textContent || '').trim(), heading: headingLevel(b) })),
+    blocks: blocks.map((b) => {
+      const spoken = spokenText(b).text;
+      return { text: spoken || (b.innerText || b.textContent || '').trim(), heading: headingLevel(b), skip: !spoken || isSkippedBlock(b) };
+    }),
   };
 }
 
@@ -509,6 +519,45 @@ const methods = {
     const spoken = spokenText(el);
     const span = unit === 'word' ? ([start, end] as [number, number]) : spokenSpan(spoken.text, start, 'sentence', book?.metadata.language ?? '');
     showReading(span ? spokenRange(spoken, span[0], span[1]) : undefined);
+  },
+
+  /**
+   * What the device voice reads (Settings, Reading aloud): page numbers, notes, sidebars,
+   * picture descriptions. The app loads the text afresh (textAt) after a change.
+   */
+  readAloud(options: { pageNumbers: boolean; notes: boolean; sidebars: boolean; pictures: boolean }) {
+    setReadAloudOptions(options);
+  },
+
+  /**
+   * Step out: what follows the table, list or note being read, from block `index` of the text
+   * (or the clip shown, for books read by clip). Null when not in one; `index` -1 when it runs to
+   * the end of the document.
+   */
+  stepOut(byClip: boolean, index: number) {
+    const { view } = requireBook();
+    const here = byClip ? (view.current ?? blocks[place]) : blocks[index];
+    const structure = here?.closest(STRUCTURES);
+    if (!here || !structure) return null;
+    const name = structure.localName === 'table' ? 'table' : /^(ul|ol|dl)$/.test(structure.localName) ? 'list' : 'note';
+    const after = blocks.findIndex((b) => !structure.contains(b) && !!(structure.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return { name, index: after, clip: after >= 0 ? clipNear(after) : null };
+  },
+
+  /** The text selected on the page (Read selected text), or an empty string. */
+  selectedText() {
+    return (window.getSelection()?.toString() ?? '').replace(/\s+/g, ' ').trim();
+  },
+
+  /** Loads the text a fraction (0 to 1) of the way through the book (Go to percentage). */
+  async textAtFraction(fraction: number): Promise<TextDoc | null> {
+    const { book } = requireBook();
+    const docs = book.readingOrder.filter((r) => /html|xml|dtbook/i.test(r.mediaType));
+    if (!docs.length) return null;
+    const at = Math.min(Math.max(fraction, 0), 0.9999) * docs.length;
+    await show({ path: docs[Math.floor(at)]!.path }, false);
+    if (!blocks.length && !(await showDocumentWithText(1))) return null;
+    return describeDoc(Math.min(Math.floor((at % 1) * blocks.length), blocks.length - 1));
   },
 
   /** How the book's text looks (Settings, Display; shared rules in web-view, display.ts). */

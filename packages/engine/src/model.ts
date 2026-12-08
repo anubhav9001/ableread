@@ -50,8 +50,45 @@ export interface AudioRef {
  * One synchronised unit of the book: a phrase of text, a slice of recorded audio, or both.
  * The narration list is the book's spine for audio playback and for text/audio sync.
  */
+/**
+ * Parts of a book a reader may choose to skip while it is read aloud (DAISY's skippable
+ * structures): page numbers, notes and references to them, sidebars, producer's notes and line numbers.
+ */
+export type SkippableKind = 'page' | 'note' | 'noteref' | 'sidebar' | 'prodnote' | 'linenum';
+
+/** Which skippable parts are read aloud (Settings, Reading aloud). All are read by default. */
+export interface SkipOptions {
+  /** Page numbers, and line numbers. */
+  pageNumbers: boolean;
+  /** Footnotes, endnotes and annotations, and the references to them. */
+  notes: boolean;
+  /** Sidebars and producer's notes. */
+  sidebars: boolean;
+}
+
+export const READ_EVERYTHING: SkipOptions = { pageNumbers: true, notes: true, sidebars: true };
+
+/** Whether a part of this kind is skipped with these options. */
+export function isSkipped(kind: SkippableKind | undefined, options: SkipOptions): boolean {
+  switch (kind) {
+    case 'page':
+    case 'linenum':
+      return !options.pageNumbers;
+    case 'note':
+    case 'noteref':
+      return !options.notes;
+    case 'sidebar':
+    case 'prodnote':
+      return !options.sidebars;
+    default:
+      return false;
+  }
+}
+
 export interface NarrationClip {
   index: number;
+  /** What the clip is, when the book marks it as a skippable part (a page number, a note...). */
+  kind?: SkippableKind;
   text?: TextRef;
   audio?: AudioRef;
   /** Where this clip came from, used to resolve DAISY navigation targets (which point into SMIL). */

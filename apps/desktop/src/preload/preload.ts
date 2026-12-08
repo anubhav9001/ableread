@@ -37,6 +37,7 @@ const api: ReaderApi = {
     available: () => ipcRenderer.invoke('native-available'),
     setText: (text) => ipcRenderer.invoke('native-text', text),
     setCaret: (offset) => ipcRenderer.send('native-set-caret', offset),
+    selection: () => ipcRenderer.invoke('native-selection'),
     layout: (visible, x, y, w, h) => ipcRenderer.send('native-layout', visible, x, y, w, h),
     style: (fg, bg, face, px) => ipcRenderer.send('native-style', fg, bg, face, px),
     focus: () => ipcRenderer.send('native-focus'),

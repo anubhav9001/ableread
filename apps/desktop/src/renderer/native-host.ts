@@ -62,6 +62,10 @@ export class NativeHost {
     return this.api.setText(text);
   }
 
+  selection(): Promise<{ start: number; end: number }> {
+    return this.api.selection();
+  }
+
   setCaret(offset: number): void {
     this.caret = offset;
     this.api.setCaret(offset);

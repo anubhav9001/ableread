@@ -6,6 +6,7 @@ export { parseEpub } from './epub.js';
 export { parseDaisy3 } from './daisy3.js';
 export { parseDaisy202 } from './daisy202.js';
 export { parseClock } from './clock.js';
+export { parseGoTo, SKIP_SECONDS, SLEEP_TIMER_MINUTES, spokenTime, type GoToPlace } from './goto.js';
 export { dtbookToHtml } from './dtbook.js';
 export {
   documentDirection,

@@ -77,6 +77,37 @@ class AppSettings {
 
   set display(Map<String, Object?> value) => _prefs.setString('display', jsonEncode(value));
 
+  /// Seconds Skip back and Skip forward move recorded audio by.
+  static const skipChoices = [5, 10, 15, 30, 60];
+  int get skipSeconds {
+    final s = _prefs.getInt('skipSeconds') ?? 10;
+    return skipChoices.contains(s) ? s : 10;
+  }
+
+  set skipSeconds(int value) => _prefs.setInt('skipSeconds', value);
+
+  /// What is read aloud (by the device voice and in recorded narration): page numbers, notes and
+  /// note references, sidebars and producer's notes; and picture descriptions (device voice).
+  bool get readPageNumbers => _prefs.getBool('readPageNumbers') ?? true;
+  set readPageNumbers(bool value) => _prefs.setBool('readPageNumbers', value);
+  bool get readNotes => _prefs.getBool('readNotes') ?? true;
+  set readNotes(bool value) => _prefs.setBool('readNotes', value);
+  bool get readSidebars => _prefs.getBool('readSidebars') ?? true;
+  set readSidebars(bool value) => _prefs.setBool('readSidebars', value);
+  bool get readPictures => _prefs.getBool('readPictures') ?? true;
+  set readPictures(bool value) => _prefs.setBool('readPictures', value);
+
+  /// The choices as the reading page takes them (web-view's ReadAloudOptions).
+  Map<String, bool> get readAloud =>
+      {'pageNumbers': readPageNumbers, 'notes': readNotes, 'sidebars': readSidebars, 'pictures': readPictures};
+
+  /// Kinds of narration clip left out (the engine's isSkipped).
+  Set<String> get skippedKinds => {
+        if (!readPageNumbers) ...['page', 'linenum'],
+        if (!readNotes) ...['note', 'noteref'],
+        if (!readSidebars) ...['sidebar', 'prodnote'],
+      };
+
   static String speedLabel(double r) => r == 1.0 ? 'Normal (1×)' : '$r×';
 
   static String depthLabel(int level) => switch (level) {
@@ -118,6 +149,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _chooseSpeed() async {
     final r = await _choose('Reading speed', [for (final r in AppSettings.rates) (r, AppSettings.speedLabel(r))], _s.rate);
     if (r != null) setState(() => _s.rate = r);
+  }
+
+  Future<void> _chooseSkip() async {
+    final s = await _choose('Skip back and forward by', [for (final s in AppSettings.skipChoices) (s, '$s seconds')], _s.skipSeconds);
+    if (s != null) setState(() => _s.skipSeconds = s);
   }
 
   Future<void> _chooseDepth() async {
@@ -192,6 +228,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: const Text('Voice for reading aloud'),
             subtitle: Text(voice == null ? "Automatic (matches the book's language)" : '${voice['locale']}: ${voice['name']}'),
             onTap: _chooseVoice,
+          ),
+          ListTile(
+            title: const Text('Skip back and forward by'),
+            subtitle: Text('${_s.skipSeconds} seconds of recorded audio'),
+            onTap: _chooseSkip,
+          ),
+          section('What is read aloud'),
+          SwitchListTile(
+            title: const Text('Page numbers'),
+            value: _s.readPageNumbers,
+            onChanged: (on) => setState(() => _s.readPageNumbers = on),
+          ),
+          SwitchListTile(
+            title: const Text('Footnotes and note references'),
+            value: _s.readNotes,
+            onChanged: (on) => setState(() => _s.readNotes = on),
+          ),
+          SwitchListTile(
+            title: const Text("Sidebars and producer's notes"),
+            value: _s.readSidebars,
+            onChanged: (on) => setState(() => _s.readSidebars = on),
+          ),
+          SwitchListTile(
+            title: const Text('Picture descriptions'),
+            subtitle: const Text('Read by the device voice where a picture is'),
+            value: _s.readPictures,
+            onChanged: (on) => setState(() => _s.readPictures = on),
           ),
           section('Display'),
           ListTile(

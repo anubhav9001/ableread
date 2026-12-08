@@ -1,4 +1,4 @@
-import { spokenText, type SpokenText } from '@accessible-reader/web-view';
+import { isSkippedBlock, spokenText, type SpokenText } from '@accessible-reader/web-view';
 export interface SpeechEvents {
   block(index: number, element: HTMLElement): void;
   state(playing: boolean): void;
@@ -47,6 +47,13 @@ export class SpeechPlayer {
       this.events.finished();
       return;
     }
+    // Starting on a part the reader chose not to hear (a page number, a note): go on to the next.
+    while (this.index < this.blocks.length && this.skipped(this.blocks[this.index]!)) this.index++;
+    if (this.index >= this.blocks.length) {
+      this.index = this.blocks.length - 1;
+      this.events.finished();
+      return;
+    }
     this.playing = true;
     this.events.state(true);
     this.speak();
@@ -66,6 +73,22 @@ export class SpeechPlayer {
     this.index = index;
     if (this.playing) this.speak();
     else this.events.block(index, this.blocks[index]!);
+  }
+
+  /** Read aloud only this text (Read selected text); then stops. */
+  speakText(text: string, lang = this.lang): void {
+    this.pause();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = this.rate;
+    if (lang) u.lang = lang;
+    const voice = this.voice ? speechSynthesis.getVoices().find((v) => v.name === this.voice) : undefined;
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  }
+
+  /** A block left out while reading aloud: a part the reader chose not to hear, or one with nothing to say. */
+  private skipped(el: HTMLElement): boolean {
+    return isSkippedBlock(el) || spokenText(el).text === '';
   }
 
   setRate(rate: number): void {
@@ -91,8 +114,10 @@ export class SpeechPlayer {
     // cancel() fires `end` on the old utterance too; only the current one may advance.
     u.onend = () => {
       if (this.utterance !== u || !this.playing) return;
-      if (this.index + 1 < this.blocks.length) {
-        this.index++;
+      let next = this.index + 1;
+      while (next < this.blocks.length && this.skipped(this.blocks[next]!)) next++;
+      if (next < this.blocks.length) {
+        this.index = next;
         this.speak();
       } else {
         this.utterance = undefined;

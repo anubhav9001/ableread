@@ -174,9 +174,14 @@ void main() {
     testWidgets('Settings: section titles are headings, and the switches say whether they are on', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, SettingsScreen(settings: _settings));
-      for (final heading in ['Reading', 'Navigation', 'Screen reader']) {
+      for (final heading in ['Reading', 'What is read aloud', 'Navigation', 'Screen reader']) {
+        await tester.scrollUntilVisible(find.text(heading), 200);
         expect(tester.getSemantics(find.text(heading)), isSemantics(label: heading, isHeader: true), reason: heading);
       }
+      await tester.scrollUntilVisible(find.text('Page numbers'), -200);
+      final pages = find.widgetWithText(SwitchListTile, 'Page numbers');
+      expect(tester.getSemantics(pages), isSemantics(hasToggledState: true, isToggled: true));
+      await tester.scrollUntilVisible(find.text('Screen reader mode'), 200);
       final mode = find.widgetWithText(SwitchListTile, 'Screen reader mode');
       expect(tester.getSemantics(mode), isSemantics(hasToggledState: true, isToggled: false));
       await tester.tap(find.text('Screen reader mode'));

@@ -128,6 +128,12 @@
           <tr><th scope="row">Next / previous page</th><td>Alt+Page Down / Alt+Page Up</td><td>Moves by printed page.</td></tr>
           <tr><th scope="row">Next / previous section</th><td>Ctrl+Page Down / Ctrl+Page Up</td><td>Moves to the next or previous section of the table of contents at the same level, skipping its sub-sections (for example, chapter to chapter). Next heading stops at every heading instead.</td></tr>
           <tr><th scope="row">Go to page</th><td>Ctrl+G</td><td>Goes to a printed page number.</td></tr>
+          <tr><th scope="row">Skip back / Skip forward</th><td>Alt+Shift+Left / Alt+Shift+Right</td><td>In recorded audio, moves back or forward by 10 seconds (change the time in Settings).</td></tr>
+          <tr><th scope="row">Go to time or percentage</th><td>Ctrl+Shift+G</td><td>Type a percentage of the book, such as 50 for halfway, or in recorded audio a time, such as 1:30:00.</td></tr>
+          <tr><th scope="row">Step out of table, list or note</th><td>Ctrl+Shift+E</td><td>Goes to what follows the table, list, note or sidebar you are in, also while reading aloud.</td></tr>
+          <tr><th scope="row">Read selected text</th><td>Ctrl+Shift+Space</td><td>Reads aloud the text you selected with Shift and the arrow keys, or the mouse.</td></tr>
+          <tr><th scope="row">Sleep timer</th><td>Ctrl+Shift+S</td><td>Stops reading after 5 minutes to 2 hours. Where am I (Ctrl+I) says how long is left.</td></tr>
+          <tr><th scope="row">What is read aloud</th><td>Settings (Ctrl+,)</td><td>Choose whether page numbers, footnotes, sidebars and producer's notes, and picture descriptions are read aloud.</td></tr>
           <tr><th scope="row">Go back / Go forward</th><td>Backspace / Shift+Backspace</td><td>After following a link or footnote, or jumping by the contents, a page number or a bookmark, goes back to where you were (and forward again). Works in the book text and the contents.</td></tr>
           <tr><th scope="row">Add bookmark</th><td>Ctrl+D</td><td>Bookmarks your place. Type a name or keep the suggested one (the start of the paragraph), then press Enter.</td></tr>
           <tr><th scope="row">Bookmarks</th><td>Ctrl+Shift+B</td><td>Lists this book's bookmarks in book order. Enter goes to one, F2 renames it, Delete removes it.</td></tr>
@@ -187,6 +193,15 @@
         <select id="ui-speed"></select>
         <label for="ui-set-voice">Voice for reading aloud (books without narration)</label>
         <select id="ui-set-voice"></select>
+        <label for="ui-set-skip">Skip back and Skip forward move recorded audio by</label>
+        <select id="ui-set-skip"></select>
+      </fieldset>
+      <fieldset>
+        <legend>What is read aloud (by the voice and in recorded narration)</legend>
+        <label class="ui-check"><input id="ui-set-read-pages" type="checkbox" /> Page numbers</label>
+        <label class="ui-check"><input id="ui-set-read-notes" type="checkbox" /> Footnotes and endnotes, and the references to them</label>
+        <label class="ui-check"><input id="ui-set-read-sidebars" type="checkbox" /> Sidebars and producer's notes</label>
+        <label class="ui-check"><input id="ui-set-read-pictures" type="checkbox" /> Picture descriptions (by the voice; recorded narration reads what the book recorded)</label>
       </fieldset>
       <fieldset id="ui-set-display">
         <legend>Display (how the book's text looks)</legend>
@@ -279,6 +294,30 @@
         <input id="ui-goto-input" autocomplete="off" />
         <div class="ui-dialog-buttons">
           <button value="go">Go</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="ui-goto-time-dialog" aria-labelledby="ui-goto-time-title">
+      <form method="dialog">
+        <h2 id="ui-goto-time-title">Go to time or percentage</h2>
+        <label for="ui-goto-time-input">Percentage, such as 50, or time into the book, such as 1:30:00</label>
+        <input id="ui-goto-time-input" autocomplete="off" aria-describedby="ui-goto-time-where" />
+        <p id="ui-goto-time-where"></p>
+        <div class="ui-dialog-buttons">
+          <button value="go">Go</button>
+          <button value="cancel" formnovalidate>Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="ui-sleep-dialog" aria-labelledby="ui-sleep-title">
+      <form method="dialog">
+        <h2 id="ui-sleep-title">Sleep timer</h2>
+        <p id="ui-sleep-status"></p>
+        <label for="ui-sleep-minutes">Stop reading after</label>
+        <select id="ui-sleep-minutes"></select>
+        <div class="ui-dialog-buttons">
+          <button value="set">Set</button>
           <button value="cancel" formnovalidate>Cancel</button>
         </div>
       </form>

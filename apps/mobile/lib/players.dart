@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -16,6 +17,7 @@ class RecordedPlayer {
     required this.onClip,
     required this.onState,
     required this.onEnded,
+    this.clipStarts = const [],
   }) {
     _position = _player
         .createPositionStream(minPeriod: const Duration(milliseconds: 40), maxPeriod: const Duration(milliseconds: 80))
@@ -34,6 +36,12 @@ class RecordedPlayer {
   final void Function(bool playing) onState;
   final VoidCallback onEnded;
 
+  /// Each clip's start on the book's clock (seconds), from the engine's timeline.
+  final List<double> clipStarts;
+
+  /// Kinds of clip the reader chose not to hear (Settings, Reading aloud): page, note...
+  Set<String> skipped = const {};
+
   final AudioPlayer _player = AudioPlayer();
   late final StreamSubscription<Duration> _position;
   late final StreamSubscription<PlayerState> _state;
@@ -44,20 +52,66 @@ class RecordedPlayer {
   int _token = 0;
   double _rate = 1;
 
+  /// Where in its clip a paused [seekTime] left off (seconds), so Play starts there.
+  double _pendingOffset = 0;
+
+  bool _audible(int i) => clips[i].audio != null && !skipped.contains(clips[i].kind);
+
   int? nextAudible(int from, int direction) {
     for (var i = from + direction; i >= 0 && i < clips.length; i += direction) {
-      if (clips[i].audio != null) return i;
+      if (_audible(i)) return i;
     }
     return null;
   }
 
+  double _duration(int i) {
+    final audio = clips[i].audio;
+    final end = audio?.end;
+    return audio == null || end == null ? 0 : math.max(0, end - audio.begin);
+  }
+
+  double get duration => clips.isEmpty || clipStarts.length < clips.length ? 0 : clipStarts.last + _duration(clips.length - 1);
+
+  /// Seconds into the book: the clip's start on the book's clock, and how far into the clip.
+  double get time {
+    if (index >= clipStarts.length) return 0;
+    final audio = clips[index].audio;
+    var into = _pendingOffset;
+    if (audio != null && playing && !_loading) into = math.max(0, _player.position.inMicroseconds / 1e6 - audio.begin);
+    final length = _duration(index);
+    return clipStarts[index] + (length > 0 ? math.min(into, length) : into);
+  }
+
+  /// Moves to a time in the book (seconds); keeps playing if playing. Returns false if there is no audio there.
+  bool seekTime(double seconds) {
+    if (clipStarts.length < clips.length) return false;
+    final t = seconds.clamp(0, duration).toDouble();
+    int? found;
+    for (var i = 0; i < clips.length && clipStarts[i] <= t; i++) {
+      if (clips[i].audio != null) found = i;
+    }
+    found ??= nextAudible(-1, 1);
+    if (found == null) return false;
+    final offset = (t - clipStarts[found]).clamp(0, _duration(found)).toDouble();
+    index = found;
+    if (playing) {
+      _start(found, offset);
+    } else {
+      _pendingOffset = offset;
+      onClip(found);
+    }
+    return true;
+  }
+
   Future<void> play([int? from]) async {
     final start = from ?? index;
-    final first = start < clips.length && clips[start].audio != null ? start : nextAudible(start, 1);
+    final offset = start == index ? _pendingOffset : 0.0;
+    final here = start < clips.length && clips[start].audio != null && (offset > 0 || _audible(start));
+    final first = here ? start : nextAudible(start, 1);
     if (first == null) return onEnded();
     playing = true;
     onState(true);
-    await _start(first);
+    await _start(first, first == start ? offset : 0);
   }
 
   Future<void> pause() async {
@@ -71,6 +125,7 @@ class RecordedPlayer {
   /// Moves to a clip; keeps playing if playing.
   void seek(int i) {
     index = i;
+    _pendingOffset = 0;
     if (playing) {
       _start(i);
     } else {
@@ -83,10 +138,11 @@ class RecordedPlayer {
     await _player.setSpeed(rate);
   }
 
-  Future<void> _start(int i) async {
+  Future<void> _start(int i, [double offset = 0]) async {
     final audio = clips[i].audio!;
     final token = ++_token;
     index = i;
+    _pendingOffset = 0;
     _loading = true;
     onClip(i);
     try {
@@ -96,7 +152,7 @@ class RecordedPlayer {
         await _player.setFilePath(path);
       }
       if (token != _token) return;
-      await _player.seek(Duration(microseconds: (audio.begin * 1e6).round()));
+      await _player.seek(Duration(microseconds: ((audio.begin + offset) * 1e6).round()));
       await _player.setSpeed(_rate);
       // play() completes only when playback stops, so it is not awaited.
       unawaited(_player.play());
@@ -206,7 +262,12 @@ class SpeechReader {
   }
 
   Future<void> play() async {
-    if (blocks.isEmpty) {
+    // Starting on a part the reader chose not to hear (a page number, a note): go on to the next.
+    while (index < blocks.length && blocks[index].skip) {
+      index++;
+    }
+    if (index >= blocks.length) {
+      index = blocks.isEmpty ? 0 : blocks.length - 1;
       onFinished();
       return;
     }
@@ -255,6 +316,18 @@ class SpeechReader {
     }
   }
 
+  /// Reads aloud only this text (Read selected text), then stops.
+  Future<void> speakText(String text) async {
+    await pause();
+    if (!await (_ready ??= _connect())) {
+      _ready = null;
+      onVoiceFailed();
+      return;
+    }
+    _speaking = -1;
+    await _tts.speak(text);
+  }
+
   /// 1.0 is normal speed. Both Android and iOS treat 0.5 as their normal rate.
   Future<void> setRate(double rate) async {
     await _tts.setSpeechRate((0.5 * rate).clamp(0.1, 1.0));
@@ -272,8 +345,12 @@ class SpeechReader {
 
   void _onDone() {
     if (!playing || _speaking != _token) return;
-    if (index + 1 < blocks.length) {
-      index++;
+    var next = index + 1;
+    while (next < blocks.length && blocks[next].skip) {
+      next++;
+    }
+    if (next < blocks.length) {
+      index = next;
       _speak();
     } else {
       onFinished();

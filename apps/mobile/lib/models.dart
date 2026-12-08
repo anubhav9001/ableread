@@ -30,17 +30,22 @@ class AudioClip {
 
 /// One synchronised phrase: text, recorded audio, or both.
 class Clip {
-  const Clip(this.index, this.text, this.audio);
+  const Clip(this.index, this.text, this.audio, [this.kind]);
 
   factory Clip.fromJson(Map<String, dynamic> json) => Clip(
         json['index'] as int,
         json['text'] == null ? null : TextRef.fromJson(json['text'] as Map<String, dynamic>),
         json['audio'] == null ? null : AudioClip.fromJson(json['audio'] as Map<String, dynamic>),
+        json['kind'] as String?,
       );
 
   final int index;
   final TextRef? text;
   final AudioClip? audio;
+
+  /// What the clip is when the book marks it as a part that can be skipped: page, note, noteref,
+  /// sidebar, prodnote or linenum (the engine's SkippableKind).
+  final String? kind;
 }
 
 class NavEntry {
@@ -160,12 +165,15 @@ class OpenedBook {
 }
 
 class TextBlock {
-  const TextBlock(this.text, this.heading);
+  const TextBlock(this.text, this.heading, [this.skip = false]);
 
   final String text;
 
   /// Heading level 1–6, or null for ordinary text.
   final int? heading;
+
+  /// Left out when reading aloud: a part the reader chose not to hear (a page number, a note), or nothing to say.
+  final bool skip;
 }
 
 /// A text document loaded for reading block by block.
@@ -176,7 +184,7 @@ class TextDoc {
         lang = (json['lang'] as String?) ?? '',
         blocks = [
           for (final b in json['blocks'] as List)
-            TextBlock((b as Map<String, dynamic>)['text'] as String, b['heading'] as int?)
+            TextBlock((b as Map<String, dynamic>)['text'] as String, b['heading'] as int?, (b['skip'] as bool?) ?? false)
         ];
 
   final String path;

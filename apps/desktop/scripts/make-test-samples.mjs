@@ -1,11 +1,18 @@
-// Builds right-to-left sample books, for trying Arabic, Urdu and Hebrew text:
+// Builds sample books for trying features by hand.
+//
+// Right-to-left text (Arabic, Urdu and Hebrew):
 //   samples/sample-urdu.epub     EPUB 3 in Urdu, lang="ur" but no dir anywhere (Reader works the
 //                                direction out), with an English paragraph, a paragraph that starts
 //                                with an English word, numbers, a list and page numbers
 //   samples/sample-arabic.zip    DAISY 3 text-only in Arabic, labelled en-IN as many Sugamya books
 //                                are (so the direction has to come from the text itself)
 //   samples/sample-hebrew.epub   EPUB 3 in Hebrew with dir="rtl" and page-progression-direction="rtl"
-// Run: npm run samples:rtl
+//
+// What is read aloud (Settings, What is read aloud) and Step out (Ctrl+Shift+E):
+//   samples/sample-structures.epub  EPUB 3 in English with page numbers inside paragraphs, a note
+//                                   reference and its footnote, a sidebar, a picture with a
+//                                   description and caption, a table and a list
+// Run: npm run samples:test
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,7 +25,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 
 function write(name, files) {
   // The EPUB mimetype first and stored, as the format asks.
-  const entries = Object.entries(files).map(([k, v]) => [k, [strToU8(v), k === 'mimetype' ? { level: 0 } : {}]]);
+  const entries = Object.entries(files).map(([k, v]) => [k, [typeof v === 'string' ? strToU8(v) : v, k === 'mimetype' ? { level: 0 } : {}]]);
   writeFileSync(path.join(outDir, name), zipSync(Object.fromEntries(entries)));
   console.log(`Wrote samples/${name}`);
 }
@@ -69,7 +76,7 @@ ${chapters.map((c) => `    <li><a href="${c.id}.xhtml#${c.id}-p">${c.page}</a></
 <body>
   <span id="${c.id}-p" role="doc-pagebreak" epub:type="pagebreak" aria-label="${c.page}"/>
   <h1 id="${c.id}-h">${esc(c.title)}</h1>
-${c.blocks.map((b, i) => `  ${b.replace(/^<(\w+)/, `<$1 id="${c.id}-${i + 1}"`)}`).join('\n')}
+${c.blocks.map((b, i) => `  ${/^<\w+[^>]* id=/.test(b) ? b : b.replace(/^<(\w+)/, `<$1 id="${c.id}-${i + 1}"`)}`).join('\n')}
 </body>
 </html>`;
   }
@@ -198,3 +205,38 @@ ${arabic
 ${arabic.map((b) => `  <par id="t-${b.id}"><text src="dtbook.xml#${b.id}"/></par>`).join('\n')}
 </seq></body></smil>`,
 });
+
+// A 1 x 1 grey PNG, standing in for a picture.
+const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+const structures = epub({
+  id: 'urn:uuid:ableread-sample-structures',
+  title: 'Structures sample',
+  author: 'AbleRead',
+  lang: 'en',
+  chapters: [
+    {
+      id: 'ch1',
+      title: 'Chapter 1. Things to skip',
+      page: '1',
+      blocks: [
+        '<p>This paragraph runs over a page break, here <span id="pg2" role="doc-pagebreak" epub:type="pagebreak" aria-label="2">2</span> and goes on after it.</p>',
+        '<p>Libraries lend books in many formats.<a id="ref1" href="#fn1" role="doc-noteref" epub:type="noteref">1</a> The note reference is the number before this sentence.</p>',
+        '<figure><img src="map.png" alt="A map of India with Delhi marked"/><figcaption>Figure 1. India.</figcaption></figure>',
+        '<table><caption>Formats</caption><tr><th>Format</th><th>Books</th></tr><tr><td>DAISY</td><td>19,000</td></tr><tr><td>EPUB</td><td>8,000</td></tr></table>',
+        '<p>This paragraph comes after the table.</p>',
+        '<ul><li>First item of the list.</li><li>Second item.</li><li>Third item.</li></ul>',
+        '<p>This paragraph comes after the list.</p>',
+        '<aside epub:type="sidebar"><p>A sidebar: a box of extra information beside the main text.</p></aside>',
+        '<p>This paragraph comes after the sidebar.</p>',
+        '<aside id="fn1" role="doc-footnote" epub:type="footnote"><p>1. The footnote: libraries in India lend DAISY and EPUB books.</p></aside>',
+        '<p>The last paragraph of the chapter.</p>',
+      ],
+    },
+  ],
+});
+structures['OEBPS/map.png'] = png;
+structures['OEBPS/package.opf'] = structures['OEBPS/package.opf'].replace(
+  '<item id="nav"',
+  '<item id="map" href="map.png" media-type="image/png"/>\n    <item id="nav"',
+);
+write('sample-structures.epub', structures);

@@ -1,6 +1,7 @@
 import { resolveHref, type TextDirection, type TextRef } from '@accessible-reader/engine';
 import { innermostBlocks, PAGE_MARKERS, parseBookDocument, REMOVED } from './document-view.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath } from './math.js';
+import { skippableKind } from './speech-text.js';
 
 // Structure kept in the text-only page, so a screen reader can still move by heading, list,
 // table and link. Everything else (styling, pictures, layout boxes) is left out.
@@ -252,6 +253,9 @@ export class BookPageView {
           const value = src.getAttribute(name);
           if (value !== null) out.setAttribute(name, value);
         }
+        // What the voice may skip (a note, a sidebar...), as the book marked it.
+        const skip = skippableKind(src);
+        if (skip) out.dataset.skip = skip;
         if (tag === 'div' && src.classList.contains('dtb-line')) out.className = 'dtb-line';
         this.keepId(src, out, n);
         const index = blockIndex.get(src);
