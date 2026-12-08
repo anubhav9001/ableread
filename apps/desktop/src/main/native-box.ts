@@ -1,3 +1,4 @@
+import { mainDirection, rtlParagraphs } from '@accessible-reader/engine';
 import type { BrowserWindow } from 'electron';
 import type { AppLog } from './log';
 
@@ -29,7 +30,10 @@ const WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_CHAR = 0x0102, WM_SYSKEYDOWN = 
 const WM_LBUTTONUP = 0x0202, WM_NCDESTROY = 0x0082;
 const EM_EXLINEFROMCHAR = 0x0436, EM_LINEINDEX = 0x00bb;
 const EM_SCROLLCARET = 0x00b7, EM_EXGETSEL = 0x0434, EM_EXLIMITTEXT = 0x0435, EM_EXSETSEL = 0x0437, EM_SETBKGNDCOLOR = 0x0443;
-const EM_SETCHARFORMAT = 0x0444, EM_GETTEXTLENGTHEX = 0x045f;
+const EM_SETCHARFORMAT = 0x0444, EM_GETTEXTLENGTHEX = 0x045f, EM_SETPARAFORMAT = 0x0447;
+// PARAFORMAT2: a paragraph read right to left (Arabic, Urdu, Hebrew...), lined up on the right.
+const PFM_RTLPARA = 0x00010000, PFE_RTLPARA = 0x0001, PFM_ALIGNMENT = 0x8, PFA_LEFT = 1, PFA_RIGHT = 2;
+const WM_SETREDRAW = 0x000b;
 const WS_CHILD = 0x40000000, WS_VSCROLL = 0x00200000, WS_TABSTOP = 0x00010000, WS_CLIPSIBLINGS = 0x04000000;
 const ES_MULTILINE = 0x4, ES_NOOLEDRAGDROP = 0x8, ES_AUTOVSCROLL = 0x40, ES_NOHIDESEL = 0x100;
 // Messages that would change the text, all refused (the box is editable only so screen readers
@@ -127,6 +131,13 @@ export class NativeBox {
       cbSize: 'uint32', dwMask: 'uint32', dwEffects: 'uint32', yHeight: 'int32', yOffset: 'int32', crTextColor: 'uint32',
       bCharSet: 'uint8', bPitchAndFamily: 'uint8', szFaceName: k.array('uint16', 32),
     });
+    const PARAFORMAT2 = k.struct('READER_PARAFORMAT2', {
+      cbSize: 'uint32', dwMask: 'uint32', wNumbering: 'uint16', wEffects: 'uint16', dxStartIndent: 'int32', dxRightIndent: 'int32',
+      dxOffset: 'int32', wAlignment: 'uint16', cTabCount: 'int16', rgxTabs: k.array('int32', 32), dySpaceBefore: 'int32',
+      dySpaceAfter: 'int32', dyLineSpacing: 'int32', sStyle: 'int16', bLineSpacingRule: 'uint8', bOutlineLevel: 'uint8',
+      wShadingWeight: 'uint16', wShadingStyle: 'uint16', wNumberingStart: 'uint16', wNumberingStyle: 'uint16',
+      wNumberingTab: 'uint16', wBorderSpace: 'uint16', wBorderWidth: 'uint16', wBorders: 'uint16',
+    });
     const GUID = k.struct('READER_GUID', { a: 'uint32', b: 'uint16', c: 'uint16', d: k.array('uint8', 8) });
     const SetHwndPropStr = k.proto('int32 __stdcall READER_SetHwndPropStr(void* self, void* hwnd, uint32 idObject, uint32 idChild, READER_GUID prop, str16 value)');
     const SUBCLASSPROC = k.proto('intptr __stdcall READER_SUBCLASSPROC(void* hwnd, uint32 msg, uintptr wParam, intptr lParam, uintptr id, uintptr ref)');
@@ -147,8 +158,11 @@ export class NativeBox {
       SendRange: user32.func('intptr __stdcall SendMessageW(void* hwnd, uint32 msg, uintptr w, _Inout_ READER_CHARRANGE* l)'),
       SendLength: user32.func('intptr __stdcall SendMessageW(void* hwnd, uint32 msg, _In_ READER_GETTEXTLENGTHEX* w, intptr l)'),
       SendFormat: user32.func('intptr __stdcall SendMessageW(void* hwnd, uint32 msg, uintptr w, _In_ READER_CHARFORMATW* l)'),
+      SendParaFormat: user32.func('intptr __stdcall SendMessageW(void* hwnd, uint32 msg, uintptr w, _In_ READER_PARAFORMAT2* l)'),
+      PARAFORMAT2,
       SetWindowPos: user32.func('int __stdcall SetWindowPos(void* hwnd, void* after, int x, int y, int w, int h, uint32 flags)'),
       ShowWindow: user32.func('int __stdcall ShowWindow(void* hwnd, int cmd)'),
+      InvalidateRect: user32.func('int __stdcall InvalidateRect(void* hwnd, void* rect, int erase)'),
       SetLayeredWindowAttributes: user32.func('int __stdcall SetLayeredWindowAttributes(void* hwnd, uint32 key, uint8 alpha, uint32 flags)'),
       SetFocus: user32.func('void* __stdcall SetFocus(void* hwnd)'),
       GetFocus: user32.func('void* __stdcall GetFocus()'),
@@ -213,8 +227,38 @@ export class NativeBox {
     this.text = text;
     this.api.SendText(this.hwnd, WM_SETTEXT, 0, text);
     if (this.lastStyle) this.style(...this.lastStyle);
+    this.setDirections(text);
     const length = Number(this.api.SendLength(this.hwnd, EM_GETTEXTLENGTHEX, { flags: 0x8 /* GTL_NUMCHARS */ | 0x4 /* GTL_PRECISE */, codepage: 1200 }, 0));
     if (length !== text.length) this.log.error('native', `Text length differs: box ${length}, book ${text.length}`);
+  }
+
+  /**
+   * Right-to-left paragraphs (Arabic, Urdu, Hebrew...) read and line up right to left; the rest
+   * stay left to right, so an English line in an Urdu book still starts on the left.
+   */
+  private setDirections(text: string): void {
+    const ranges = rtlParagraphs(text, mainDirection(text) ?? 'ltr');
+    if (ranges.length === 0) return;
+    const { api, k } = this;
+    const size = k.sizeof(api.PARAFORMAT2);
+    const format = (rtl: boolean) => ({
+      cbSize: size, dwMask: PFM_RTLPARA | PFM_ALIGNMENT, wNumbering: 0, wEffects: rtl ? PFE_RTLPARA : 0, dxStartIndent: 0,
+      dxRightIndent: 0, dxOffset: 0, wAlignment: rtl ? PFA_RIGHT : PFA_LEFT, cTabCount: 0, rgxTabs: new Array(32).fill(0),
+      dySpaceBefore: 0, dySpaceAfter: 0, dyLineSpacing: 0, sStyle: 0, bLineSpacingRule: 0, bOutlineLevel: 0, wShadingWeight: 0,
+      wShadingStyle: 0, wNumberingStart: 0, wNumberingStyle: 0, wNumberingTab: 0, wBorderSpace: 0, wBorderWidth: 0, wBorders: 0,
+    });
+    api.SendMessageW(this.hwnd, WM_SETREDRAW, 0, 0);
+    try {
+      for (const [start, end] of ranges) {
+        api.SendRange(this.hwnd, EM_EXSETSEL, 0, { cpMin: start, cpMax: end });
+        api.SendParaFormat(this.hwnd, EM_SETPARAFORMAT, 0, format(true));
+      }
+    } finally {
+      api.SendRange(this.hwnd, EM_EXSETSEL, 0, { cpMin: 0, cpMax: 0 });
+      api.SendMessageW(this.hwnd, WM_SETREDRAW, 1, 0);
+      api.InvalidateRect(this.hwnd, null, 1);
+    }
+    this.log.info('native', `${ranges.length} right-to-left stretches of text`);
   }
 
   get caret(): number {

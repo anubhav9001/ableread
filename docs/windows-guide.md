@@ -42,6 +42,8 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
+
+  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, add the language with Speech in Windows Settings, Time and language.
 - **Heading depth:** which headings next and previous heading stop at: all levels, level 1 only, or levels 1 to 2 up to 1 to 6. Also in the **Navigate** menu.
 - **Table of contents:** how many levels of the contents are shown open. You can still open any part with the Right arrow.
 - **Open the last book read when AbleRead starts:** instead of My books, AbleRead opens the book you read last, at your place.

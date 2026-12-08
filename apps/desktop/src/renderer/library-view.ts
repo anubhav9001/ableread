@@ -54,6 +54,7 @@ export class LibraryView {
     const title = document.createElement('span');
     title.className = 'catalog-entry-title';
     title.textContent = entry.title;
+    title.dir = 'auto';
     const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
     detail.textContent = [

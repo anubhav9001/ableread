@@ -19,7 +19,7 @@ const RENAME: Record<string, string> = {
   epigraph: 'blockquote', title: 'p',
 };
 const VOID = new Set(['img', 'br', 'col']);
-const COPIED = ['id', 'src', 'alt', 'width', 'height', 'colspan', 'rowspan', 'headers', 'scope'];
+const COPIED = ['id', 'dir', 'src', 'alt', 'width', 'height', 'colspan', 'rowspan', 'headers', 'scope'];
 
 /**
  * Converts a DAISY 3 DTBook document to an HTML fragment for display. Element ids are kept,

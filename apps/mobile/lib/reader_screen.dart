@@ -22,6 +22,7 @@ import 'players.dart';
 import 'reader_bridge.dart';
 import 'reading_stats.dart';
 import 'settings.dart';
+import 'text_direction.dart';
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.store, required this.server, required this.book});
@@ -560,7 +561,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         final e = entries[i];
                         return ListTile(
                           contentPadding: EdgeInsets.only(left: 16.0 * e.level, right: 16),
-                          title: Text(e.label, semanticsLabel: '${e.label}, level ${e.level}'),
+                          title: BookText(e.label, semanticsLabel: '${e.label}, level ${e.level}'),
                           onTap: () => Navigator.pop(context, e),
                         );
                       },
@@ -824,7 +825,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final book = _book;
     return Scaffold(
       appBar: AppBar(
-        title: Text(book?.title ?? widget.book.title, overflow: TextOverflow.ellipsis),
+        title: BookText(book?.title ?? widget.book.title, overflow: TextOverflow.ellipsis),
         actions: [
           if (_backStack.isNotEmpty)
             IconButton(

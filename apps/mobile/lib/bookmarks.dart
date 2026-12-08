@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'announcer.dart';
+import 'text_direction.dart';
 
 /// A place in a book, as Go back and bookmarks keep it: the narration clip, and the block
 /// (paragraph) of a text document.
@@ -197,7 +198,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                         itemBuilder: (context, i) {
                           final b = list[i];
                           return ListTile(
-                            title: Text(b.name),
+                            title: BookText(b.name),
                             subtitle: b.where.isEmpty ? null : Text(b.where),
                             onTap: () => Navigator.pop(context, b),
                             trailing: PopupMenuButton<String>(

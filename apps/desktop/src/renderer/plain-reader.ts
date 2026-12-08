@@ -167,6 +167,7 @@ export class PlainReader {
     this.book = undefined;
     this.building = undefined;
     this.area.value = '';
+    this.area.dir = 'ltr';
     if (this.native) void this.native.setText('');
     this.lastCaret = -1;
     this.win = undefined;
@@ -183,6 +184,7 @@ export class PlainReader {
       const equations = book.items.filter((i) => i.kind === 'math').length;
       log(`Plain text: ${book.text.length} characters, ${book.items.filter((i) => i.kind === 'table').length} tables, ${equations} equations`);
       this.book = book;
+      this.area.dir = book.dir;
       this.win = undefined;
       this.place(0);
       return book;

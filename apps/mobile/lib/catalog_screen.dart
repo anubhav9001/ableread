@@ -8,6 +8,7 @@ import 'announcer.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
 import 'opds.dart';
+import 'text_direction.dart';
 
 /// Browses one page of an online catalogue: categories, search results, or a single
 /// book's details with "Download and open". Each further page opens as a new screen,
@@ -230,7 +231,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         final entry = _entries[i];
         final detail = entry.authors.isNotEmpty ? entry.authors.join(', ') : entry.summary;
         return ListTile(
-          title: Text(entry.title),
+          title: BookText(entry.title),
           subtitle: detail == null ? null : Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis),
           onTap: entry.navigation == null ? null : () => _open(entry.navigation!.href),
         );
@@ -243,7 +244,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(entry.title, style: Theme.of(context).textTheme.headlineSmall),
+        BookText(entry.title, style: Theme.of(context).textTheme.headlineSmall),
         if (entry.authors.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('By ${entry.authors.join(', ')}')),
         if (entry.language != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Language: ${entry.language}')),
         Padding(

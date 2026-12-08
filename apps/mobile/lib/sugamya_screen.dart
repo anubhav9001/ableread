@@ -5,6 +5,7 @@ import 'opds.dart';
 import 'sugamya.dart';
 import 'sugamya_account.dart';
 import 'sugamya_account_screen.dart';
+import 'text_direction.dart';
 
 /// Sugamya Pustakalaya's start page: search, and ways to browse.
 class SugamyaStartScreen extends StatefulWidget {
@@ -368,7 +369,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
                     }
                     final book = _books[i];
                     return ListTile(
-                      title: Text(book.title),
+                      title: BookText(book.title),
                       subtitle: book.detail.isEmpty ? null : Text(book.detail, maxLines: 2, overflow: TextOverflow.ellipsis),
                       onTap: () => _open(SugamyaBookScreen(services: widget.services, id: book.id, title: book.title)),
                     );
@@ -437,7 +438,7 @@ class _SugamyaBookScreenState extends State<SugamyaBookScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Semantics(header: true, child: Text(book.title, style: Theme.of(context).textTheme.headlineSmall)),
+                    Semantics(header: true, child: BookText(book.title, style: Theme.of(context).textTheme.headlineSmall)),
                     for (final line in [
                       if (book.author.isNotEmpty) book.byLine,
                       if (book.publisher.isNotEmpty) 'Publisher: ${book.publisher}',

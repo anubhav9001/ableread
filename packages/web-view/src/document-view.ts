@@ -1,4 +1,17 @@
-import { dtbookToHtml, resolveHref, resolvePath, type TextRef } from '@accessible-reader/engine';
+import {
+  documentDirection,
+  dtbookToHtml,
+  effectiveLanguage,
+  explicitDirection,
+  firstStrongDirection,
+  guessRtlLanguage,
+  languageDirection,
+  mainDirection,
+  resolveHref,
+  resolvePath,
+  type TextDirection,
+  type TextRef,
+} from '@accessible-reader/engine';
 import { printLanguage, showingBrailleAsPrint, translateBrailleDocument } from './braille.js';
 import { markContentsHeadings } from './contents-headings.js';
 import { prepareMath } from './math.js';
@@ -19,14 +32,18 @@ export function pageMarkerLabel(el: Element): string {
 }
 export const REMOVED = 'script,iframe,object,embed,style,link,meta,base,form,noscript';
 
-/** Parses one text document of the book (XHTML, HTML or DTBook) into an HTML body. Nothing in it loads. */
-export function parseBookDocument(text: string, path: string, mediaType: string): { body: Element; lang: string } {
+/**
+ * Parses one text document of the book (XHTML, HTML or DTBook) into an HTML body. Nothing in it loads.
+ * `dir` is the direction to show it in (right to left for Arabic, Urdu, Hebrew...): see markDirections.
+ */
+export function parseBookDocument(text: string, path: string, mediaType: string): { body: Element; lang: string; dir: TextDirection } {
   const parser = new DOMParser();
   const xml = /xml/.test(mediaType) || /\.(xhtml|xml)$/i.test(path);
   let source = parser.parseFromString(text, xml ? 'application/xml' : 'text/html');
   if (xml && source.getElementsByTagName('parsererror').length > 0) source = parser.parseFromString(text, 'text/html');
   const root = source.documentElement;
-  const lang = root.getAttribute('xml:lang') ?? root.getAttribute('lang') ?? '';
+  let lang = root.getAttribute('xml:lang') ?? root.getAttribute('lang') ?? '';
+  const rootDir = root.getAttribute('dir');
   if (root.localName.toLowerCase() === 'dtbook') {
     source = parser.parseFromString(`<body>${dtbookToHtml(source)}</body>`, 'text/html');
   }
@@ -36,9 +53,40 @@ export function parseBookDocument(text: string, path: string, mediaType: string)
   // eBraille shown as print text: its braille translated back to print (braille.ts).
   if (showingBrailleAsPrint()) {
     translateBrailleDocument(body);
-    return { body, lang: printLanguage(lang) };
+    lang = printLanguage(lang);
   }
-  return { body, lang };
+  const all = body.textContent ?? '';
+  const dir = documentDirection({ dir: explicitDirection(body.getAttribute('dir')) ?? rootDir, text: all, lang });
+  // Urdu or Arabic labelled as English (as many books are) would be read in an English voice.
+  if (dir === 'rtl') lang = effectiveLanguage(lang, all);
+  markDirections(body, dir, lang);
+  return { body, lang, dir };
+}
+
+/**
+ * Marks each readable block written the other way from its document (an English paragraph in an
+ * Urdu book, or the other way round) with its own dir, so it lines up on its own side and its
+ * punctuation and numbers fall in the right places. Blocks inside something the book already
+ * marked with a direction are left as the book has them. A right-to-left block whose language
+ * (its own, or `lang`, the document's) isn't one written that way gets one guessed from its
+ * letters, so the screen reader and the voice read it as Urdu, Arabic or Hebrew.
+ */
+export function markDirections(root: Element, base: TextDirection, lang = ''): void {
+  for (const block of innermostBlocks(root)) {
+    if (block.localName.toLowerCase() === 'math') continue;
+    const text = block.textContent ?? '';
+    const dir = mainDirection(text, 400, 12) ?? firstStrongDirection(text);
+    const marked = block.closest('[dir]');
+    if (dir && dir !== base && !(marked && marked !== root && root.contains(marked))) block.setAttribute('dir', dir);
+    if (dir === 'rtl') {
+      const stated = block.closest('[lang]');
+      const own = stated && stated !== root && root.contains(stated) ? (stated.getAttribute('lang') ?? '') : lang;
+      if (languageDirection(own) !== 'rtl') {
+        const guess = guessRtlLanguage(text);
+        if (guess) block.setAttribute('lang', guess);
+      }
+    }
+  }
 }
 
 /** The innermost readable blocks under `root`, in document order. */
@@ -60,6 +108,8 @@ export class DocumentView {
   currentPath: string | undefined;
   current: HTMLElement | undefined;
   lang = '';
+  /** The shown document's direction: right to left for Arabic, Urdu, Hebrew and so on. */
+  dir: TextDirection = 'ltr';
   /** Settles once the shown document's equations have their words (data-speech; see math.ts). */
   mathReady: Promise<void> = Promise.resolve();
 
@@ -79,12 +129,14 @@ export class DocumentView {
   async show(path: string, mediaType: string): Promise<void> {
     if (path === this.currentPath) return;
     const text = await (await fetch(this.url(path))).text();
-    const { body, lang } = parseBookDocument(text, path, mediaType);
+    const { body, lang, dir } = parseBookDocument(text, path, mediaType);
     this.lang = lang;
+    this.dir = dir;
     this.sanitize(body, path);
 
     this.el.replaceChildren(...Array.from(body.childNodes, (n) => document.importNode(n, true)));
     this.el.lang = this.lang;
+    this.el.dir = this.dir;
     this.el.scrollTop = 0;
     this.currentPath = path;
     this.current = undefined;

@@ -9,6 +9,8 @@ export interface Metadata {
   authors: string[];
   narrators: string[];
   language?: string;
+  /** The direction the book reads in, as its spine says (EPUB page-progression-direction); undefined when it doesn't. */
+  direction?: 'ltr' | 'rtl';
   identifier?: string;
   publisher?: string;
   /** Total narration length in seconds, as declared by the book. */

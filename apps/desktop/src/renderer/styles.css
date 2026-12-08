@@ -401,6 +401,9 @@ main {
   font-size: 1.15rem;
   line-height: 1.7;
   white-space: pre-wrap;
+  /* Each line (paragraph) reads in the direction of its own first letter: Urdu lines on the
+     right, English lines on the left, whatever the box's own dir. */
+  unicode-bidi: plaintext;
 }
 
 .ui-plain:focus-visible {
@@ -544,7 +547,7 @@ dialog input {
   display: block;
   width: 100%;
   margin-bottom: 6px;
-  text-align: left;
+  text-align: start;
 }
 
 .catalog-entry-title {

@@ -674,6 +674,8 @@ function renderToc(): void {
       if (item.children.length) el.setAttribute('aria-expanded', String(!settings.tocDepth || level < settings.tocDepth));
       el.tabIndex = -1;
       el.textContent = item.label || 'Untitled';
+      // An Urdu or Arabic heading lines up on the right, by its own letters.
+      el.dir = 'auto';
       el.style.paddingInlineStart = `${(level - 1) * 1.1 + 0.4}em`;
       el.addEventListener('click', () => {
         focusTocItem(tocItems.findIndex((t) => t.el === el));

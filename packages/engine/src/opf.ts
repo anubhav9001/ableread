@@ -79,6 +79,9 @@ export function parsePackage(doc: Document, opfPath: string): Package {
       })
     : [];
 
+  const progression = spineEl ? attr(spineEl, 'page-progression-direction') : undefined;
+  if (progression === 'rtl' || progression === 'ltr') metadata.direction = progression;
+
   return { metadata, manifest, spine, tocId: spineEl ? attr(spineEl, 'toc') : undefined };
 }
 

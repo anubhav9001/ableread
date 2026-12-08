@@ -8,6 +8,17 @@ export { parseDaisy202 } from './daisy202.js';
 export { parseClock } from './clock.js';
 export { dtbookToHtml } from './dtbook.js';
 export {
+  documentDirection,
+  effectiveLanguage,
+  explicitDirection,
+  firstStrongDirection,
+  guessRtlLanguage,
+  languageDirection,
+  mainDirection,
+  rtlParagraphs,
+  type TextDirection,
+} from './direction.js';
+export {
   BUILT_IN_CATALOGS,
   bestAcquisition,
   bestDownload,

@@ -1,4 +1,4 @@
-import { resolveHref, type TextRef } from '@accessible-reader/engine';
+import { resolveHref, type TextDirection, type TextRef } from '@accessible-reader/engine';
 import { innermostBlocks, PAGE_MARKERS, parseBookDocument, REMOVED } from './document-view.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath } from './math.js';
 
@@ -12,7 +12,7 @@ const KEPT = new Set([
   'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section',
   'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
 ]);
-const KEPT_ATTRIBUTES = ['colspan', 'rowspan', 'scope', 'headers', 'lang', 'start', 'reversed', 'title'];
+const KEPT_ATTRIBUTES = ['colspan', 'rowspan', 'scope', 'headers', 'lang', 'dir', 'start', 'reversed', 'title'];
 const DROPPED = new Set(['audio', 'video', 'canvas', 'svg', 'math', 'head', 'title', 'template', 'object', 'picture', 'source']);
 
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
@@ -84,9 +84,10 @@ export class BookPageView {
     for (const [n, doc] of documents.entries()) {
       let body: Element;
       let lang: string;
+      let dir: TextDirection;
       try {
         const text = await (await fetch(this.url(doc.path))).text();
-        ({ body, lang } = parseBookDocument(text, doc.path, doc.mediaType));
+        ({ body, lang, dir } = parseBookDocument(text, doc.path, doc.mediaType));
         // Each equation's words first (the speech engine answers asynchronously; see math.ts).
         await prepareMath(body, lang);
       } catch {
@@ -96,6 +97,7 @@ export class BookPageView {
       section.className = 'book-doc';
       section.dataset.doc = doc.path;
       if (lang) section.lang = lang;
+      section.dir = dir;
       section.append(this.simplify(body, n, doc.path));
       this.sections.set(doc.path.toLowerCase(), { el: section, lang });
       parts.push(section);

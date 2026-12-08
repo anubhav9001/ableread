@@ -50,6 +50,8 @@ Open **Settings** from the **More reading options** menu, or with the Settings b
 
 - **Reading speed:** from half speed to three times normal.
 - **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration.
+
+  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, install the language's voice data in the phone's Text-to-speech settings.
 - **Heading depth:** which headings Next and Previous heading stop at: all levels, level 1 only (chapters), or levels 1 to 2 up to 1 to 6.
 - **Contents: levels listed:** how many levels the Contents list shows.
 - **Screen reader mode.**

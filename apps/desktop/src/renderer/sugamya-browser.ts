@@ -664,6 +664,7 @@ export class SugamyaBrowser {
     const t = document.createElement('span');
     t.className = 'catalog-entry-title';
     t.textContent = title;
+    t.dir = 'auto';
     button.append(t);
     const d = document.createElement('span');
     d.className = 'catalog-entry-detail';

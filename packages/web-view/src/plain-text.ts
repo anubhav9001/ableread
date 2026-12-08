@@ -1,4 +1,4 @@
-import { resolveHref, type TextRef } from '@accessible-reader/engine';
+import { resolveHref, type TextDirection, type TextRef } from '@accessible-reader/engine';
 import { innermostBlocks, PAGE_MARKERS, pageMarkerLabel, parseBookDocument, REMOVED } from './document-view.js';
 import { headingLevelOf } from './contents-headings.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath, safeMathMarkup } from './math.js';
@@ -57,6 +57,12 @@ export interface PlainBook {
   anchors: Map<string, number>;
   /** Where each document of the reading order starts. */
   docs: { path: string; start: number }[];
+  /**
+   * The direction most of the book reads in: the text box is shown in it, and each line still
+   * lines up by its own first letter (unicode-bidi: plaintext), so an English line in an Urdu
+   * book sits on the left.
+   */
+  dir: TextDirection;
 }
 
 // Elements that start and end a line of their own.
@@ -171,7 +177,7 @@ function tableMarkup(table: Element): string {
   return walk(table);
 }
 
-function addDocument(path: string, body: Element, w: TextWriter, book: Omit<PlainBook, 'text'>): void {
+function addDocument(path: string, body: Element, w: TextWriter, book: Omit<PlainBook, 'text' | 'dir'>): void {
   for (const el of Array.from(body.querySelectorAll(REMOVED))) el.remove();
   const blockIndex = new Map(innermostBlocks(body).map((b, i) => [b as Element, i] as const));
   const pageMarkers = new Set(Array.from(body.querySelectorAll(PAGE_MARKERS)));
@@ -341,13 +347,17 @@ export async function buildPlainBook(
   url: (path: string) => string,
 ): Promise<PlainBook> {
   const w = new TextWriter();
-  const book: Omit<PlainBook, 'text'> = { items: [], blocks: [], anchors: new Map(), docs: [] };
+  const book: Omit<PlainBook, 'text' | 'dir'> = { items: [], blocks: [], anchors: new Map(), docs: [] };
+  // How many characters of the book are in documents of each direction.
+  const lengths = { ltr: 0, rtl: 0 };
   for (const doc of documents) {
     let body: Element;
     try {
       const text = await (await fetch(url(doc.path))).text();
       let lang: string;
-      ({ body, lang } = parseBookDocument(text, doc.path, doc.mediaType));
+      let dir: TextDirection;
+      ({ body, lang, dir } = parseBookDocument(text, doc.path, doc.mediaType));
+      lengths[dir] += (body.textContent ?? '').length;
       // Each equation's words are worked out first (the speech engine answers asynchronously).
       await prepareMath(body, lang);
     } catch {
@@ -364,7 +374,7 @@ export async function buildPlainBook(
   const byStart = (a: { start: number }, b: { start: number }) => a.start - b.start;
   book.items.sort(byStart);
   book.blocks.sort(byStart);
-  return { ...book, text: w.toString() };
+  return { ...book, text: w.toString(), dir: lengths.rtl > lengths.ltr ? 'rtl' : 'ltr' };
 }
 
 /** The block holding an offset, or the last one before it. */

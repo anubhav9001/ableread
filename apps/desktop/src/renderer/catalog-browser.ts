@@ -121,6 +121,7 @@ export class CatalogBrowser {
     const title = document.createElement('span');
     title.className = 'catalog-entry-title';
     title.textContent = entry.title;
+    title.dir = 'auto';
     button.append(title);
     const detail = entry.authors.join(', ') || entry.summary;
     if (detail) {

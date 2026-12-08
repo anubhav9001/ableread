@@ -21,6 +21,7 @@ import 'sugamya.dart';
 import 'sugamya_account.dart';
 import 'sugamya_account_screen.dart';
 import 'sugamya_screen.dart';
+import 'text_direction.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -214,7 +215,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               itemBuilder: (context, i) {
                 final book = books[i];
                 return ListTile(
-                  title: Text(book.title),
+                  title: BookText(book.title),
                   subtitle: book.authors.isEmpty ? null : Text(book.authors.join(', ')),
                   onTap: () => _open(book),
                   trailing: PopupMenuButton<String>(
