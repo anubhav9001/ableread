@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_log.dart';
 import 'app_version.dart';
+import 'scrolling_page.dart';
 
 /// "Reading commands": what every button and menu item in the app does.
 class HelpScreen extends StatelessWidget {
@@ -46,6 +47,7 @@ class HelpScreen extends StatelessWidget {
         ('Bookmarks', 'In the same menu. Lists this book\'s bookmarks in book order. Tap one to go there; its options menu has Rename and Delete.'),
         ('Add highlight or note', 'In the More reading options menu. Highlights the text you selected on the page in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or the phrase being read).'),
         ('Highlights and notes', 'In the same menu. Lists this book\'s highlights in book order, with their notes. Tap one to go there; its options menu changes its colour or note, or deletes it. Show highlights in the text hides or shows their colours, and Export saves them all as a web page or text file, for revision notes or an essay plan.'),
+        ('Answer boxes', 'Books with exercises have boxes to answer in, tick boxes and choices. Tap one (with TalkBack, double tap) and type or choose, as in any form. Your answers are kept with the book on this phone and come back when you open it again.'),
         ('Go to page', 'In the More reading options menu. Type a printed page number to go to that page.'),
         ('Next page and Previous page', 'In the same menu. Move by printed page.'),
         ('Next section and Previous section', 'In the same menu. Move to the next or previous section of the contents at the same level, skipping its sub-sections (for example, chapter to chapter).'),
@@ -81,7 +83,7 @@ class HelpScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Reading commands')),
-      body: ListView(
+      body: ScrollingPage(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           for (final (title, items) in _sections) ...[

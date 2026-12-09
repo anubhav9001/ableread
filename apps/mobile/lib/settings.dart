@@ -5,6 +5,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'display_settings.dart';
+import 'scrolling_page.dart';
 
 /// Choices that hold for every book, kept on the phone between sessions.
 class AppSettings {
@@ -220,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
+      body: ScrollingPage(
         children: [
           section('Reading'),
           ListTile(title: const Text('Reading speed'), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),

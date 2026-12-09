@@ -15,6 +15,7 @@ import {
 import { printLanguage, showingBrailleAsPrint, translateBrailleDocument } from './braille.js';
 import { markContentsHeadings } from './contents-headings.js';
 import { prepareMath } from './math.js';
+import { prepareAnswerFields } from './answers.js';
 
 /** Elements read as one unit by the device voice, and stepped through as "phrases" in text mode. */
 export const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,th,td,figcaption,caption,blockquote,pre,aside,div.dtb-line';
@@ -30,7 +31,8 @@ export function pageMarkerLabel(el: Element): string {
   const number = (el.getAttribute('title') || el.textContent || '').replace(/\s+/g, ' ').trim();
   return number ? (/^page\b/i.test(number) ? number : `Page ${number}`) : 'Page';
 }
-export const REMOVED = 'script,iframe,object,embed,style,link,meta,base,form,noscript';
+// Forms are not removed but unwrapped, keeping their answer fields (answers.ts).
+export const REMOVED = 'script,iframe,object,embed,style,link,meta,base,noscript';
 
 /**
  * Parses one text document of the book (XHTML, HTML or DTBook) into an HTML body. Nothing in it loads.
@@ -197,6 +199,8 @@ export class DocumentView {
     };
 
     for (const el of Array.from(root.querySelectorAll(REMOVED))) el.remove();
+    // Each field the same key in every view: after the same removals as screen reader mode's.
+    prepareAnswerFields(root, docPath);
     for (const el of [root, ...Array.from(root.querySelectorAll('*'))]) {
       for (const a of Array.from(el.attributes)) {
         if (a.name.toLowerCase().startsWith('on')) el.removeAttribute(a.name);

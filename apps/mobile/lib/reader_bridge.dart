@@ -8,7 +8,7 @@ import 'models.dart';
 
 /// Request/reply link to the reader page in the WebView (web/src/reader.ts).
 class ReaderBridge {
-  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture}) {
+  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture, this.onAnswers}) {
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('ReaderChannel', onMessageReceived: _onMessage)
@@ -28,6 +28,9 @@ class ReaderBridge {
 
   /// A picture in the text was tapped: its address and description, to show it enlarged.
   final void Function(String src, String alt)? onPicture;
+
+  /// The reader answered in the book's exercises: field keys to their new answers (lib/answers.dart).
+  final void Function(Map<String, Object?> changes)? onAnswers;
   final _pending = <int, Completer<Object?>>{};
   Completer<void> _ready = Completer<void>();
   int _nextId = 0;
@@ -70,6 +73,8 @@ class ReaderBridge {
         onPlace(msg['path'] as String, msg['index'] as int, msg['clip'] as int?);
       case 'picture':
         onPicture?.call(msg['src'] as String, msg['alt'] as String? ?? '');
+      case 'answers':
+        onAnswers?.call((msg['changes'] as Map).cast<String, Object?>());
     }
   }
 }

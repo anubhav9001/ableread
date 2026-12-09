@@ -15,7 +15,7 @@ AbleRead is a book reading app for Android and Windows, made by Saksham Trust ("
 These are kept only on your phone or computer, and are removed when you uninstall the app:
 
 - the books you add or download;
-- your reading place, bookmarks, highlights and notes, settings and reading time for each book (an exported copy of your highlights goes only where you choose to save it);
+- your reading place, bookmarks, highlights and notes, answers written in a book's exercises, settings and reading time for each book (an exported copy of your highlights goes only where you choose to save it);
 - an app log, in tester versions (below 1.0): what the app did, such as which book was opened and which commands were used. It never contains the text of your books or full file paths. It stays on your device unless **you** choose to send it to us with a problem report (Help, Copy the app log on Android; Help, Open log folder on Windows).
 
 ## Sugamya Pustakalaya

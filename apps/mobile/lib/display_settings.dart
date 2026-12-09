@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'scrolling_page.dart';
 import 'settings.dart';
 
 /// The choices for how the book's text looks, as in the shared rules (web-view, display.ts,
@@ -159,7 +160,7 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Display')),
-      body: ListView(
+      body: ScrollingPage(
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 16, 16, 8),

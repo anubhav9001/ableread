@@ -38,6 +38,9 @@ import {
   anchorFromRange,
   exportHighlights,
   showHighlights,
+  fillAnswers,
+  watchAnswers,
+  type Answers,
   type Highlight,
 } from '@ableread/web-view';
 
@@ -171,7 +174,10 @@ async function show(ref: TextRef, focus: boolean): Promise<HTMLElement | undefin
   // The device voice is given the blocks' text next (describeDoc), equations included.
   if (changed && view instanceof DocumentView) await view.mathReady;
   if (changed) blocks = focusable(view.blocks());
-  if (changed && view instanceof DocumentView) paintHighlights();
+  if (changed && view instanceof DocumentView) {
+    paintHighlights();
+    fillAnswers(textEl, answers);
+  }
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
   if (changed || el) place = blockIndexFor(el);
@@ -346,6 +352,7 @@ const methods = {
     const container = new HttpContainer(baseUrl, paths);
     const { container: _files, ...data } = await openPublication(container, browserPlatform);
     book = data;
+    answers = {};
     // Headings from the contents, for books that style theirs as plain paragraphs (issue 8).
     setBookContents(data.toc);
     // eBraille as print text, translated by liblouis (web-view, braille.ts), or as braille cells.
@@ -622,10 +629,29 @@ async function useView(textOnly: boolean) {
     view = page;
     await page.load(book.readingOrder.filter((r) => /html|xml|dtbook/i.test(r.mediaType)));
     paintHighlights();
+    fillAnswers(textEl, answers);
   } else {
     view = new DocumentView(textEl, bookUrl, onLink);
   }
 }
+
+// ---- answers ---------------------------------------------------------------------------
+// Books with exercises have fields to answer in (answers.ts in web-view). The app keeps what
+// the reader writes (lib/answers.dart), as the page's own storage goes when its port changes:
+// each change is sent to it, and it sends the book's answers here when the book is opened.
+
+let answers: Answers = {};
+watchAnswers(textEl, (changes) => {
+  Object.assign(answers, changes);
+  post({ type: 'answers', changes });
+});
+
+Object.assign(methods, {
+  setAnswers(saved: Answers) {
+    answers = saved && typeof saved === 'object' ? { ...saved } : {};
+    fillAnswers(textEl, answers);
+  },
+});
 
 // ---- highlights ------------------------------------------------------------------------
 // The app keeps the book's highlights (lib/highlights.dart) and sends them here to be coloured.

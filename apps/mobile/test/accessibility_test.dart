@@ -267,7 +267,9 @@ void main() {
     testWidgets('Sugamya sign-in: the fields are labelled and the password is hidden', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, SugamyaSignInScreen(services: _sugamya()));
-      final fields = find.byType(TextField);
+      // The form is not a list: TalkBack read "in list" and a number after each field (issue 14).
+      expect(find.byType(ListView), findsNothing);
+      final fields = find.byType(EditableText);
       expect(tester.getSemantics(fields.at(0)), isSemantics(label: 'User ID or email', isTextField: true));
       expect(tester.getSemantics(fields.at(1)), isSemantics(label: 'Password', isTextField: true, isObscured: true));
       expect(tester.getSemantics(find.widgetWithText(FilledButton, 'Sign in')), isSemantics(isButton: true));

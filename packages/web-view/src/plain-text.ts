@@ -1,6 +1,7 @@
 import { resolveHref, type TextDirection, type TextRef } from '@ableread/engine';
 import { innermostBlocks, PAGE_MARKERS, pageMarkerLabel, parseBookDocument, REMOVED } from './document-view.js';
 import { headingLevelOf } from './contents-headings.js';
+import { answerKind, answerLabel, KIND_NAMES, prepareAnswerFields, type AnswerKind } from './answers.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath, safeMathMarkup } from './math.js';
 
 /** What the structural navigation keys move between. */
@@ -15,7 +16,8 @@ export type PlainKind =
   | 'image'
   | 'separator'
   | 'section'
-  | 'math';
+  | 'math'
+  | 'field';
 
 export interface PlainItem {
   kind: PlainKind;
@@ -30,6 +32,8 @@ export interface PlainItem {
   target?: TextRef;
   /** Rows of a table, or items of a list. */
   count?: number;
+  /** An answer field: its key (answers.ts), kind and name, and a list's choices. */
+  field?: { key: string; kind: AnswerKind; label: string; group?: string; options?: { value: string; label: string }[] };
   /** A table's own markup, cleaned (structure, text and spans only), for showing as a table; an equation's MathML. */
   html?: string;
 }
@@ -179,6 +183,7 @@ function tableMarkup(table: Element): string {
 
 function addDocument(path: string, body: Element, w: TextWriter, book: Omit<PlainBook, 'text' | 'dir'>): void {
   for (const el of Array.from(body.querySelectorAll(REMOVED))) el.remove();
+  prepareAnswerFields(body, path);
   const blockIndex = new Map(innermostBlocks(body).map((b, i) => [b as Element, i] as const));
   const pageMarkers = new Set(Array.from(body.querySelectorAll(PAGE_MARKERS)));
   let pre = 0;
@@ -211,6 +216,19 @@ function addDocument(path: string, body: Element, w: TextWriter, book: Omit<Plai
     if (pageMarkers.has(el)) {
       const label = pageMarkerLabel(el);
       book.items.push({ kind: 'page', start: w.here, end: w.here, label: clean(label) });
+      return;
+    }
+    // An answer field: a marker in the text ("[Answer box: …]"); Enter on it opens it to answer.
+    const key = el.getAttribute('data-answer');
+    if (key) {
+      const kind = answerKind(el) ?? 'text';
+      const label = answerLabel(el).replace(/^Answer: /, '');
+      const start = w.here;
+      w.text(`[${KIND_NAMES[kind]}${label && label !== KIND_NAMES[kind] ? `: ${label}` : ''}]`, false);
+      const options =
+        kind === 'select' ? Array.from(el.querySelectorAll('option'), (o) => ({ value: o.getAttribute('value') ?? clean(o.textContent), label: clean(o.textContent) })) : undefined;
+      const group = kind === 'radio' && el.getAttribute('name') ? `${path}#${el.getAttribute('name')}` : undefined;
+      book.items.push({ kind: 'field', start, end: w.length, label: `${KIND_NAMES[kind]}: ${label}`, field: { key, kind, label, group, options } });
       return;
     }
     if (tag === 'img' || tag === 'image') {

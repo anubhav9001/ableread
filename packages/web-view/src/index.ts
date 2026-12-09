@@ -20,6 +20,17 @@ export {
   type SpokenText,
 } from './speech-text.js';
 export {
+  ANSWER_FIELDS,
+  KIND_NAMES,
+  answerKind,
+  answerValue,
+  answerWords,
+  fillAnswers,
+  watchAnswers,
+  type AnswerKind,
+  type Answers,
+} from './answers.js';
+export {
   HIGHLIGHT_COLOURS,
   anchorFromRange,
   clearMarks,

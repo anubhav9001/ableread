@@ -45,6 +45,11 @@ import {
   type SpokenText,
   anchorFromRange,
   clearMarks,
+  KIND_NAMES,
+  fillAnswers,
+  watchAnswers,
+  type Answers,
+  type PlainItem,
   colourName,
   plainAnchor,
   plainRangeOf,
@@ -98,6 +103,11 @@ const ui = {
   speed: $<HTMLSelectElement>('ui-speed'),
   modes: $<HTMLFieldSetElement>('ui-modes'),
   srToggle: $<HTMLInputElement>('ui-sr-mode'),
+  answerDialog: $<HTMLDialogElement>('ui-answer-dialog'),
+  answerTitle: $('ui-answer-title'),
+  answerText: $<HTMLInputElement>('ui-answer-text'),
+  answerLong: $<HTMLTextAreaElement>('ui-answer-long'),
+  answerChoice: $<HTMLSelectElement>('ui-answer-choice'),
   srBadge: $('ui-sr-badge'),
   toc: $('ui-toc'),
   tocTree: $('ui-toc-tree'),
@@ -292,6 +302,8 @@ const plain = new PlainReader(ui.plain, {
   caret: (offset, block, jump) => void onPlainCaret(offset, block, jump),
   announce: (message) => announce(message),
   table: (item) => showTable(item.html ?? '', item.label, item.count ?? 0),
+  field: (item) => answerField(item),
+  fieldWords: (item) => fieldWords(item),
   math: (item) => showMath(item.html ?? '', item.label),
   leaving: () => rememberSpot(),
   history: (direction) => void stepHistory(direction),
@@ -616,7 +628,7 @@ async function closeBook(): Promise<void> {
   clearHistory();
   ui.title.textContent = 'No book open';
   ui.meta.textContent = 'Press Control B for My books, or Control O to open an EPUB or DAISY book.';
-  document.title = 'AbleRead';
+  updateTitle();
   tocItems = [];
   ui.tocTree.replaceChildren();
   ui.nowHeading.textContent = '';
@@ -636,6 +648,11 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   plain.clear();
 
   book = info;
+  // The last book's paragraphs and place go with it: its chapters may have the same file names
+  // (OEBPS/ch1.xhtml), and focus then went to a paragraph no longer on the page, leaving the
+  // screen reader at the end of the window (issue 16).
+  blocksCache = undefined;
+  place = undefined;
   // Headings from the contents, for books that style theirs as plain paragraphs (issue 8).
   setBookContents(info.toc);
   // eBraille: shown as print text, translated back from braille by liblouis (web-view, braille.ts),
@@ -668,7 +685,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   ]
     .filter(Boolean)
     .join(' ');
-  document.title = `${ui.title.textContent} – AbleRead`;
+  updateTitle();
   renderToc();
 
   const savedOk = saved && modes.find((m) => m.mode === saved.mode)?.available;
@@ -922,6 +939,7 @@ async function showText(ref: TextRef, focus: boolean): Promise<HTMLElement | und
   if (!resource) return undefined;
   await view.show(resource.path, resource.mediaType);
   paintHighlights();
+  showAnswers();
   docBlocks();
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
@@ -1330,6 +1348,7 @@ async function onSpeechFinished(): Promise<void> {
   }
   await view.show(next.path, next.mediaType);
   paintHighlights();
+  showAnswers();
   speech.load(next.path, [...docBlocks()], 0, view.lang);
   speech.play();
 }
@@ -1768,6 +1787,141 @@ const bookmarks = new Bookmarks({
     log(`Bookmark: ${JSON.stringify(bookmark.spot)}`);
     void goToSpot(bookmark.spot, `Bookmark ${bookmark.name}`);
   },
+});
+
+// ---- window title ----------------------------------------------------------------------
+// The title says which screen is shown (issue 15): the open dialog's heading ("My books –
+// AbleRead", "Settings – AbleRead"), else the book ("Book title – AbleRead"), else AbleRead.
+
+function dialogName(dialog: HTMLDialogElement): string {
+  const by = dialog.getAttribute('aria-labelledby');
+  const heading = by ? document.getElementById(by) : dialog.querySelector('h1, h2');
+  return (heading?.textContent ?? dialog.getAttribute('aria-label') ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Open dialogs, the one opened last at the end (one can open over another). */
+let openDialogs: HTMLDialogElement[] = [];
+
+function updateTitle(): void {
+  const open = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'));
+  openDialogs = [...openDialogs.filter((d) => open.includes(d)), ...open.filter((d) => !openDialogs.includes(d))];
+  const top = openDialogs.at(-1);
+  const screen = top ? dialogName(top) : '';
+  const name = screen || (book ? ui.title.textContent || 'Untitled book' : '');
+  const title = name ? `${name} – AbleRead` : 'AbleRead';
+  if (document.title !== title) document.title = title;
+}
+
+// Dialogs opening and closing, and their headings changing (Online libraries moves from page to page).
+let titleQueued = false;
+new MutationObserver(() => {
+  if (titleQueued) return;
+  titleQueued = true;
+  queueMicrotask(() => {
+    titleQueued = false;
+    updateTitle();
+  });
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'], childList: true, characterData: true });
+
+// ---- answers --------------------------------------------------------------------------
+// Books with exercises have fields to answer in (answers.ts in web-view). What the reader
+// writes is kept per book, and put back whenever the chapter is shown again.
+
+const answersKey = () => (book ? `answers:${book.metadata.identifier || book.metadata.title}` : undefined);
+
+function savedAnswers(): Answers {
+  const key = answersKey();
+  if (!key) return {};
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAnswers(changes: Answers): void {
+  const key = answersKey();
+  if (!key) return;
+  // Cleared answers are kept too (as '' or false): a box the book ticks stays unticked once unticked.
+  const all = { ...savedAnswers(), ...changes };
+  try {
+    if (Object.keys(all).length) localStorage.setItem(key, JSON.stringify(all));
+    else localStorage.removeItem(key);
+  } catch {
+    announce('Your answer could not be saved.');
+  }
+}
+
+/** Puts the saved answers into the chapter on screen. */
+function showAnswers(): void {
+  if (book) fillAnswers(ui.text, savedAnswers());
+}
+
+watchAnswers(ui.text, (changes) => saveAnswers(changes));
+
+/** Screen reader mode: what a field is and holds, as said on arriving at it. */
+function fieldWords(item: PlainItem): string {
+  const f = item.field;
+  if (!f) return item.label;
+  const value = savedAnswers()[f.key];
+  const name = f.label && f.label !== KIND_NAMES[f.kind] ? `${KIND_NAMES[f.kind]}: ${f.label}` : KIND_NAMES[f.kind];
+  if (f.kind === 'checkbox') return `${name}, ${value ? 'ticked' : 'not ticked'}. Enter ticks or unticks it.`;
+  if (f.kind === 'radio') return `${name}, ${value ? 'chosen' : 'not chosen'}. Enter chooses it.`;
+  if (f.kind === 'select') {
+    const chosen = f.options?.find((o) => o.value === value)?.label;
+    return `${name}, ${chosen || 'nothing chosen'}. Enter changes it.`;
+  }
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().replace(/\.$/, '') : '';
+  return `${name}, ${text || 'empty'}. Enter writes your answer.`;
+}
+
+let answering: PlainItem | undefined;
+
+/** Screen reader mode: Enter on a field. Tick boxes and choices change at once; the others open a box to answer in. */
+function answerField(item: PlainItem): void {
+  const f = item.field;
+  if (!f) return;
+  const saved = savedAnswers();
+  if (f.kind === 'checkbox') {
+    const on = !saved[f.key];
+    saveAnswers({ [f.key]: on });
+    showAnswers();
+    return announce(on ? 'Ticked' : 'Not ticked');
+  }
+  if (f.kind === 'radio') {
+    const changes: Answers = { [f.key]: true };
+    for (const other of plain.book?.items ?? []) {
+      if (other.field?.group && other.field.group === f.group && other.field.key !== f.key) changes[other.field.key] = false;
+    }
+    saveAnswers(changes);
+    showAnswers();
+    return announce(`Chosen: ${f.label}`);
+  }
+  answering = item;
+  ui.answerTitle.textContent = f.label || KIND_NAMES[f.kind];
+  const value = typeof saved[f.key] === 'string' ? (saved[f.key] as string) : '';
+  ui.answerText.hidden = f.kind !== 'text';
+  ui.answerLong.hidden = f.kind !== 'multiline';
+  ui.answerChoice.hidden = f.kind !== 'select';
+  for (const el of [ui.answerText, ui.answerLong, ui.answerChoice]) el.closest('label')!.hidden = el.hidden;
+  ui.answerText.value = value;
+  ui.answerLong.value = value;
+  ui.answerChoice.replaceChildren(...(f.options ?? []).map((o) => new Option(o.label || '(blank)', o.value)));
+  ui.answerChoice.value = value;
+  ui.answerDialog.returnValue = '';
+  openDialog(ui.answerDialog, () => (f.kind === 'select' ? ui.answerChoice : f.kind === 'multiline' ? ui.answerLong : ui.answerText));
+}
+
+ui.answerDialog.addEventListener('close', () => {
+  const item = answering;
+  answering = undefined;
+  const f = item?.field;
+  if (!f || ui.answerDialog.returnValue !== 'ok') return;
+  const value = f.kind === 'select' ? ui.answerChoice.value : f.kind === 'multiline' ? ui.answerLong.value : ui.answerText.value;
+  saveAnswers({ [f.key]: value });
+  showAnswers();
+  announce(value.trim() ? 'Answer saved' : 'Answer cleared');
 });
 
 // ---- highlights and notes ------------------------------------------------------------

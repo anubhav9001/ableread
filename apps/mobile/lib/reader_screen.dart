@@ -14,6 +14,7 @@ import 'announcer.dart';
 import 'book_server.dart';
 import 'book_store.dart';
 import 'bookmarks.dart';
+import 'answers.dart';
 import 'highlights.dart';
 import 'display_settings.dart';
 import 'go_to.dart';
@@ -44,7 +45,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     onPlace: _onPlace,
     onPicture: (src, alt) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PictureScreen(src: src, alt: alt))),
+    onAnswers: (changes) => _answers.save(changes),
   );
+  late final AnswerStore _answers = AnswerStore(widget.book.id);
   late final SpeechReader _speech =
       SpeechReader(
       onBlock: _onBlock,
@@ -117,6 +120,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       AppLog.info('book',
           'Opened "${book.title}": ${book.narration.length} narration clips, ${book.toc.length} top contents entries, screen reader mode ${_textOnly ? 'on' : 'off'}.');
       await _sendHighlights();
+      await _bridge.call('setAnswers', [await _answers.load()]);
 
       _recorded = RecordedPlayer(
         clips: book.narration,
@@ -675,6 +679,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       if (!_isPlaying) {
         await _updateLocation();
         _announce([said ?? '', _heading, _page].where((s) => s.isNotEmpty).join('. '));
+        // Text and audio: TalkBack goes to the text there too (issue 10).
+        if (_screenReaderOn && _mode != ReadingMode.audio) await _moveScreenReaderToPlace();
       }
       return;
     }
@@ -718,7 +724,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       if (b.spot.sameAs(spot)) {
         b.name = clean.isNotEmpty ? clean : b.name;
         await _bookmarks.save(list);
-        return _announce('There was already a bookmark here; it is now called ${b.name}.');
+        _announce('There was already a bookmark here; it is now called ${b.name}.');
+        return _backToBookmarkedText();
       }
     }
     final docOrder = spot.docPath == null ? -1 : (_book?.readingOrder.indexOf(spot.docPath!) ?? -1);
@@ -733,6 +740,13 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _bookmarks.save([...list, bookmark]);
     AppLog.info('reader', 'Bookmark added at ${jsonEncode(spot.toJson())}');
     _announce('Bookmark added: ${bookmark.name}');
+    await _backToBookmarkedText();
+  }
+
+  /// After adding a bookmark, TalkBack goes back to the text that was bookmarked, not the menu
+  /// button it was left on (issue 10). Not while reading aloud, which keeps its own place.
+  Future<void> _backToBookmarkedText() async {
+    if (_screenReaderOn && _mode != ReadingMode.audio && !_isPlaying) await _moveScreenReaderToPlace();
   }
 
   // ---- highlights and notes ----------------------------------------------------------

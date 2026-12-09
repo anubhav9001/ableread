@@ -15,6 +15,10 @@ export interface PlainReaderEvents {
   table(item: PlainItem): void;
   /** Enter on an equation: show it on its own, with its words. */
   math(item: PlainItem): void;
+  /** Enter on an answer field: answer it (type in a box, tick a tick box, choose a choice). */
+  field(item: PlainItem): void;
+  /** What an answer field is and holds, as said on arriving at it: "Answer box: Delhi". */
+  fieldWords(item: PlainItem): string;
   /** About to follow a link: the place it leaves from, for Go back. */
   leaving(): void;
   /** Backspace (-1, Go back) or Shift+Backspace (1, Go forward). */
@@ -33,6 +37,7 @@ const KEYS: Record<string, { kind: PlainKind; name: string; plural?: string }> =
   f: { kind: 'figure', name: 'figure' },
   s: { kind: 'separator', name: 'separator' },
   m: { kind: 'math', name: 'equation' },
+  e: { kind: 'field', name: 'answer box' },
 };
 
 // Box sizes, in characters, and how close to an end the cursor gets before the box moves on.
@@ -373,6 +378,8 @@ export class PlainReader {
         return `Section, ${line}`;
       case 'math':
         return `Equation, ${item.label}`;
+      case 'field':
+        return this.events.fieldWords(item);
       default:
         return item.label || line;
     }
@@ -506,11 +513,13 @@ export class PlainReader {
     if (!this.book) return;
     const link = itemAt(this.book, this.caret, 'link');
     if (!link) {
+      const field = itemAt(this.book, this.caret, 'field');
+      if (field?.field) return this.events.field(field);
       const math = itemAt(this.book, this.caret, 'math');
       if (math?.html) return this.events.math(math);
       const table = itemAt(this.book, this.caret, 'table');
       if (table?.html) return this.events.table(table);
-      return this.events.announce('No link, table or equation here');
+      return this.events.announce('No link, table, equation or answer box here');
     }
     if (!link.target) return this.events.announce(`${link.label}. This link goes outside the book.`);
     const offset = this.anchorOffset(link.target);

@@ -462,8 +462,28 @@ dialog input {
   font: inherit;
 }
 
-#ui-highlight-note {
+#ui-highlight-note,
+#ui-answer-long,
+#ui-answer-text {
   width: min(32em, 80vw);
+}
+
+#ui-answer-dialog label {
+  display: block;
+}
+
+#ui-answer-dialog textarea,
+#ui-answer-dialog select {
+  display: block;
+  margin: 6px 0 12px;
+  font: inherit;
+}
+
+#ui-text input,
+#ui-text textarea,
+#ui-text select {
+  font: inherit;
+  max-width: 100%;
 }
 
 .ui-hint {

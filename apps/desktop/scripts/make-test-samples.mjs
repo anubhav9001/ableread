@@ -17,6 +17,11 @@
 //                                   paragraph with no language given, one marked lang="hi", a
 //                                   Tamil paragraph, a Hindi word inside an English sentence, and
 //                                   an English sentence marked as a quotation in English
+// Answers (books with exercises):
+//   samples/sample-exercises.epub   EPUB 3 with a form of questions: text boxes (labelled, and
+//                                   unlabelled after the question), a box for a longer answer, tick
+//                                   boxes, a choice of three, a list, and a Submit button and a
+//                                   hidden field, which AbleRead takes out
 // Run: npm run samples:test
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -265,6 +270,40 @@ write(
           '<p>The Hindi word पुस्तक means book; this sentence stays in English.</p>',
           '<blockquote><p><span lang="hi" xml:lang="hi">विद्या ददाति विनयम्, यानी विद्या विनय देती है।</span></p></blockquote>',
           '<p>The last paragraph is in English again.</p>',
+        ],
+      },
+    ],
+  }),
+);
+
+write(
+  'sample-exercises.epub',
+  epub({
+    id: 'urn:uuid:ableread-sample-exercises',
+    title: 'Exercises sample',
+    author: 'AbleRead',
+    lang: 'en',
+    chapters: [
+      {
+        id: 'ch1',
+        title: 'Chapter 1. Exercises',
+        page: 1,
+        blocks: [
+          '<p>Answer the questions. Your answers are kept with the book.</p>',
+          '<form action="https://example.com/send" method="post">',
+          '<p><label for="q1">1. What is the capital of India?</label> <input type="text" id="q1" name="q1"/></p>',
+          '<p>2. How many states does India have? <input type="number" name="q2"/></p>',
+          '<p><label for="q3">3. In two or three sentences, say why libraries matter.</label></p>',
+          '<p><textarea id="q3" name="q3" rows="3"></textarea></p>',
+          '<p>4. Which of these are formats for accessible books? Tick all that apply.</p>',
+          '<p><label><input type="checkbox" name="q4" value="daisy"/> DAISY</label> <label><input type="checkbox" name="q4" value="epub"/> EPUB</label> <label><input type="checkbox" name="q4" value="jpeg"/> JPEG</label></p>',
+          '<p>5. Which river flows through Varanasi?</p>',
+          '<p><input type="radio" name="q5" value="ganga"/> Ganga <input type="radio" name="q5" value="yamuna"/> Yamuna <input type="radio" name="q5" value="narmada"/> Narmada</p>',
+          '<p><label for="q6">6. Choose the largest state by area:</label> <select id="q6" name="q6"><option value="">Choose one</option><option>Rajasthan</option><option>Kerala</option><option>Goa</option></select></p>',
+          '<input type="hidden" name="secret" value="x"/>',
+          '<p><button type="submit">Submit answers</button> <input type="submit" value="Send"/></p>',
+          '</form>',
+          '<p>The end of the exercises.</p>',
         ],
       },
     ],

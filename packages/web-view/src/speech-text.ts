@@ -1,5 +1,6 @@
 import { isSkipped, passageLanguage, READ_EVERYTHING, type SkippableKind, type SkipOptions } from '@ableread/engine';
 import { mathDescription, mathSymbols } from './math.js';
+import { answerWords } from './answers.js';
 
 /**
  * What the device voice reads (Settings, Reading aloud): page numbers, notes, sidebars and
@@ -126,6 +127,11 @@ export function spokenText(block: Element): SpokenText {
     const tag = el.localName.toLowerCase();
     if (tag === 'img' || tag === 'image') {
       if (options.pictures) say(pictureWords(el), el);
+      return;
+    }
+    // An answer field: its name and what is written in it.
+    if (el.hasAttribute('data-answer')) {
+      say(answerWords(el, block.textContent ?? ''), el);
       return;
     }
     // The simplified page's "[description]" in place of a picture (book-page-view.ts).

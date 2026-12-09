@@ -2,6 +2,7 @@ import { resolveHref, type TextDirection, type TextRef } from '@ableread/engine'
 import { innermostBlocks, PAGE_MARKERS, parseBookDocument, REMOVED } from './document-view.js';
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath } from './math.js';
 import { skippableKind } from './speech-text.js';
+import { prepareAnswerFields } from './answers.js';
 
 // Structure kept in the text-only page, so a screen reader can still move by heading, list,
 // table and link. Everything else (styling, pictures, layout boxes) is left out.
@@ -183,6 +184,7 @@ export class BookPageView {
   /** A text-only copy of one document's body. */
   private simplify(body: Element, n: number, path: string): DocumentFragment {
     for (const el of Array.from(body.querySelectorAll(REMOVED))) el.remove();
+    prepareAnswerFields(body, path);
     const blockIndex = new Map(innermostBlocks(body).map((b, i) => [b as Element, i] as const));
     const markers = new Set(Array.from(body.querySelectorAll(PAGE_MARKERS)));
 
@@ -214,6 +216,11 @@ export class BookPageView {
         return;
       }
       if (DROPPED.has(tag) || src.hasAttribute('hidden')) return;
+      // An answer field stays as it is (prepared and named in answers.ts).
+      if (src.hasAttribute('data-answer')) {
+        into.appendChild(document.importNode(src, true));
+        return;
+      }
       if (tag === 'br') {
         into.appendChild(document.createTextNode(' '));
         return;

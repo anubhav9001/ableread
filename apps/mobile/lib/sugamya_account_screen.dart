@@ -218,7 +218,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
       body: !_loaded
           ? const SizedBox.shrink()
           : account != null
-              ? ListView(padding: const EdgeInsets.all(16), children: [
+              ? SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text('Signed in as ${account.shownName} (${account.user}).'),
                   const SizedBox(height: 8),
                   const Text("AbleRead keeps your password in this phone's secure storage."),
@@ -230,9 +230,9 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(onPressed: _signOut, child: const Text('Sign out')),
-                ])
+                ]))
               : AutofillGroup(
-                  child: ListView(padding: const EdgeInsets.all(16), children: [
+                  child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     const Text('Sign in with the user ID or email and password of your Sugamya Pustakalaya membership.'),
                     const SizedBox(height: 16),
                     TextField(
@@ -263,7 +263,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                       onPressed: () => _website(sugamyaJoin),
                       child: const Text('Not a member yet? Join on the Sugamya Pustakalaya website'),
                     ),
-                  ]),
+                  ])),
                 ),
     );
   }

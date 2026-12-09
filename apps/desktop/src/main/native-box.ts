@@ -46,7 +46,7 @@ const DLGC_WANTALLKEYS = 0x4;
 
 /** AbleRead's own keys in the text box (see plain-reader.ts): key code to the page's key name. */
 function readerKey(vk: number, shift: boolean): { key: string; code: string } | undefined {
-  if ('HPKTLIGFSM'.includes(String.fromCharCode(vk)) && vk >= 0x41 && vk <= 0x5a) {
+  if ('HPKTLIGFSME'.includes(String.fromCharCode(vk)) && vk >= 0x41 && vk <= 0x5a) {
     const letter = String.fromCharCode(vk);
     return { key: shift ? letter : letter.toLowerCase(), code: `Key${letter}` };
   }
