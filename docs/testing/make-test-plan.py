@@ -1,4 +1,4 @@
-"""AbleRead 0.13.0 test plan and test cases workbook."""
+"""AbleRead 0.14.0 test plan and test cases workbook."""
 import sys
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
@@ -34,21 +34,21 @@ ws.sheet_properties.tabColor = '17306B'
 ws.column_dimensions['A'].width = 28
 ws.column_dimensions['B'].width = 100
 rows = [
-    ('h1', 'AbleRead 0.13.0: test plan'),
+    ('h1', 'AbleRead 0.14.0: test plan'),
     ('p', 'Prepared by', 'Anubhav Mitra, Saksham'),
-    ('p', 'Version under test', 'AbleRead 0.13.0 (Android build 28), released 4 December 2026'),
-    ('p', 'Please return by', 'Friday 11 December 2026, or tell us if you need longer'),
+    ('p', 'Version under test', 'AbleRead 0.14.0 (Android build 30), released 9 December 2026'),
+    ('p', 'Please return by', 'Friday 18 December 2026, or tell us if you need longer'),
     ('h2', '1. Purpose'),
-    ('p', 'Why we test', 'Reader is now called AbleRead, with a new logo. This version also changes how reading aloud and your screen reader work together in screen reader mode on Windows. We want to know that the new name installs cleanly over Reader, that the fixes work for you, and that nothing that worked before has stopped working.'),
+    ('p', 'Why we test', 'This version adds right-to-left languages, more control over reading aloud, a voice for each language, listening with the phone screen off, highlights and notes, and answering exercises, and fixes problems testers reported. It also includes everything from 0.13.0, which has not been tested yet: the new name AbleRead and reading aloud with a screen reader on Windows. We want to know that it installs cleanly over your version, that the new features and fixes work for you, and that nothing that worked before has stopped working.'),
     ('h2', '2. What to test'),
-    ('p', 'In scope', 'Installing over Reader and the new name; getting books (your device, Project Gutenberg, Sugamya Pustakalaya); the reading modes; reading aloud; every navigation command; table of contents, bookmarks, Go back; screen reader mode on Windows; reading with TalkBack on Android; settings and display; eBraille; help and the app log.'),
-    ('p', 'Most important this time', 'Test cases marked "Yes" in the column "New in 0.13.0" (green rows): screen reader mode while reading aloud on Windows, and the new name. Please do these first.'),
-    ('p', 'Not in scope', 'Tactile graphics in eBraille PDFs, searching Sugamya by language, and reading aloud with the phone screen locked: these are known limits, listed in the release notes.'),
+    ('p', 'In scope', 'Installing over Reader and the new name; right-to-left languages; sleep timer, skip by seconds, go to a time and what is read aloud; a voice for each language; listening with the screen off (Android); highlights and notes; answering exercises; getting books (your device, Project Gutenberg, Sugamya Pustakalaya); the reading modes; reading aloud; every navigation command; table of contents, bookmarks, Go back; screen reader mode on Windows; reading with TalkBack on Android; settings and display; eBraille; help and the app log.'),
+    ('p', 'Most important this time', 'Test cases marked "Yes" in the column "New since 0.12.1" (green rows): everything new or changed in 0.13.0 and 0.14.0, as 0.13.0 was not tested. Please do these first.'),
+    ('p', 'Not in scope', 'Tactile graphics in eBraille PDFs and searching Sugamya by language: these are known limits, listed in the release notes.'),
     ('h2', '3. What you need'),
     ('p', 'Devices', 'A Windows 10 or 11 PC (64-bit), a Windows PC with an ARM processor if you have one, and/or an Android phone with Android 7 or later. You don\'t need all of them: test what you have.'),
-    ('p', 'Files', 'From Reader tester builds / 0.13.0 (Saksham OneDrive) or Reader experimental app / 0.13.0 (DAISY SharePoint): AbleRead-Setup-0.13.0.exe (Windows), AbleRead-Setup-0.13.0-arm64.exe (Windows on ARM), AbleRead-0.13.0.apk (Android).'),
+    ('p', 'Files', 'From Reader tester builds / 0.14.0 (Saksham OneDrive) or Reader experimental app / 0.14.0 (DAISY SharePoint): AbleRead-Setup-0.14.0.exe (Windows), AbleRead-Setup-0.14.0-arm64.exe (Windows on ARM), AbleRead-0.14.0.apk (Android). Sample books for the new features are in the Sample books folder.'),
     ('p', 'Screen readers', 'NVDA (with and without the SentenceNav add-on if you use it), JAWS or Narrator on Windows; TalkBack on Android. Note which one you used on the "Tester details" sheet.'),
-    ('p', 'Books', 'At least one EPUB with headings and page numbers, one DAISY book (a Sugamya DAISY book is ideal), and if you can, an eBraille book and a book with recorded narration. Sugamya Pustakalaya books work well: for example The Making of Modern South Africa has page numbers.'),
+    ('p', 'Books', 'The sample books in the Sample books folder (Exercises, Languages and Structures samples, and an Urdu or Arabic book if you have one), at least one EPUB with headings and page numbers, one DAISY book (a Sugamya DAISY book is ideal), and if you can, an eBraille book and a book with recorded narration. Sugamya Pustakalaya books work well: for example The Making of Modern South Africa has page numbers.'),
     ('h2', '4. How to fill in this workbook'),
     ('p', 'Step 1', 'Fill in the "Tester details" sheet: the yellow cells in column B.'),
     ('p', 'Step 2', 'Go to the "Test cases" sheet. Each row is one test. Read the columns Preconditions, Steps and Expected result, then do the steps.'),
@@ -58,7 +58,7 @@ rows = [
     ('p', 'Step 6', 'The "Summary" sheet counts your results and new bugs as you go. You don\'t need to fill it in.'),
     ('p', 'Step 7', 'Reply to the tester mail with this workbook and the app log attached. Windows: Help, Open log folder, attach reader.log (and reader.old.log if there is one). Android: Help, Copy the app log, then paste it into the mail.'),
     ('p', 'Yellow cells', 'Only the yellow cells are for you to fill in. Everything else (the test cases themselves, the green rows, this plan and the summary) is locked so it can\'t be changed by mistake. You can still move to and read every cell with your screen reader; if you try to type in a locked cell, Excel says the cell is protected.'),
-    ('p', 'Green rows', 'New or changed in 0.13.0. Please test these first. They are locked like the rest of the test text; only their yellow cells are for you.'),
+    ('p', 'Green rows', 'New or changed since 0.12.1 (in 0.13.0 or 0.14.0). Please test these first. They are locked like the rest of the test text; only their yellow cells are for you.'),
     ('p', 'Screen reader tip', 'In Excel, each sheet\'s first row holds the column names, and the test cases and new bugs are Excel tables, so NVDA and JAWS read the column name as you move across a row. Ctrl+Home goes to the top; Ctrl+Down Arrow goes to the last row; Ctrl+Page Down and Ctrl+Page Up move between sheets. Every cell can be read with the arrow keys, locked or not.'),
     ('h2', '5. Example of a filled-in row'),
     ('p', 'Test case', 'SR-08: Next page in screen reader mode, paused'),
@@ -106,8 +106,8 @@ details = [
     ('Date you tested', '', '8 December 2026'),
     ('Device and model', '', 'Surface Pro 7, ARM processor'),
     ('Windows or Android version', '', 'Windows 11 24H2'),
-    ('AbleRead file you installed', '', 'AbleRead-Setup-0.13.0-arm64.exe'),
-    ('Version shown in Help, About AbleRead (Android: bottom of My books)', '', '0.13.0'),
+    ('AbleRead file you installed', '', 'AbleRead-Setup-0.14.0-arm64.exe'),
+    ('Version shown in Help, About AbleRead (Android: bottom of My books)', '', '0.14.0'),
     ('Version you installed over', '', 'Reader 0.12.1'),
     ('Screen reader and version', '', 'NVDA 2026.3.2'),
     ('Screen reader add-ons', '', 'SentenceNav'),
@@ -132,11 +132,11 @@ def tc(id_, area, platform, mode, prio, new, pre, steps, expected):
 
 # Install and the new name
 tc('INS-01', 'Install and new name', W, 'Any', 'High', True, 'Reader 0.12.1 or earlier installed. Reader closed.',
-   '1. Run AbleRead-Setup-0.13.0.exe (on an ARM PC, AbleRead-Setup-0.13.0-arm64.exe).\n2. If Windows warns, choose More info, then Run anyway.\n3. Wait for it to finish.',
+   '1. Run AbleRead-Setup-0.14.0.exe (on an ARM PC, AbleRead-Setup-0.14.0-arm64.exe).\n2. If Windows warns, choose More info, then Run anyway.\n3. Wait for it to finish.',
    'Installs without asking for administrator rights. The Start menu and desktop shortcuts are called AbleRead. The old Reader shortcuts are gone.')
 tc('INS-02', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
    '1. Open AbleRead from the Start menu.\n2. Listen to the window title.\n3. Open Help, About AbleRead.',
-   'The window is called AbleRead (with the book title when a book is open). About says "AbleRead version 0.13.0".')
+   'The window is called AbleRead (with the book title when a book is open). About says "AbleRead version 0.14.0".')
 tc('INS-03', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
    '1. Open My books (Ctrl+B).\n2. Open a book you were reading before.\n3. Open Bookmarks (Ctrl+Shift+B).',
    'All your books are listed. The book opens at the place you left it. Your bookmarks are still there.')
@@ -145,13 +145,13 @@ tc('INS-04', 'Install and new name', W, 'Any', 'Medium', True, 'You were signed 
    'You are still signed in; no password is asked for.')
 tc('INS-05', 'Install and new name', W, 'Any', 'Medium', True, 'INS-01 done.',
    '1. Open Windows Settings, Apps, Installed apps.\n2. Search for AbleRead, then for Reader.',
-   'One entry, "AbleRead 0.13.0". No separate Reader entry.')
+   'One entry, "AbleRead 0.14.0". No separate Reader entry.')
 tc('INS-06', 'Install and new name', A, 'Any', 'High', True, 'Reader installed on the phone.',
-   '1. Open AbleRead-0.13.0.apk and install it.\n2. If Play Protect warns, choose More details, then Install anyway.\n3. Find the app on the home screen or in the app list.',
+   '1. Open AbleRead-0.14.0.apk and install it.\n2. If Play Protect warns, choose More details, then Install anyway.\n3. Find the app on the home screen or in the app list.',
    'It installs over Reader (no second app). It is called AbleRead. Your books and places are kept.')
 tc('INS-07', 'Install and new name', A, 'Any', 'High', True, 'INS-06 done.',
    '1. Open AbleRead.\n2. Go to the bottom of My books.',
-   'The version shown is 0.13.0.')
+   'The version shown is 0.14.0.')
 tc('INS-08', 'Install and new name', BOTH, 'Any', 'Low', True, 'A sighted helper, if available.',
    '1. Ask a sighted helper to look at the app icon on the desktop, taskbar or home screen.',
    'The icon is a dark blue square with a white open book shaped like the letter A, braille dots, print lines, an amber dot and sound waves.')
@@ -230,10 +230,13 @@ tc('NV-10', 'Navigation (Text mode)', BOTH, 'Any', 'Medium', False, 'A book open
 tc('NV-11', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'Reading aloud in Text mode.',
    'While the voice reads, use next phrase, next heading, next page, next section and Go to page.',
    'Each command moves the voice to the new place, every time, without stopping.')
-tc('NV-12', 'Navigation (Text mode)', BOTH, 'Text', 'High', False, 'A book open.',
+tc('NV-12', 'Navigation (Text mode)', BOTH, 'Text', 'High', True, 'A book open.',
    '1. Select a few words, then Add highlight or note (Windows: Ctrl+H; Android: More reading options). Choose a colour and type a note.\n2. With nothing selected, Add highlight or note again, in another colour.\n3. Close the book and open it again.\n4. Highlights and notes (Windows: Ctrl+Shift+H), choose the first highlight.',
    'Both highlights show in their colours, with a line under them; the second covers the whole paragraph. They are still there after reopening. The list gives each colour, its words and note, in book order; choosing one goes there and says its colour and note.')
-tc('NV-13', 'Navigation (Text mode)', BOTH, 'Text', 'Medium', False, 'A book with two or more highlights.',
+tc('NV-14', 'Navigation (Text mode)', BOTH, 'Text', 'High', True, 'A book with exercises (answer boxes, tick boxes, choices).',
+   '1. Type an answer in a box, tick a tick box and pick a choice.\n2. Close the book and open it again.\n3. Windows: turn on screen reader mode; press E and Shift+E, and Enter on a box, a tick box and a choice.\n4. Read aloud a paragraph with a field in it.',
+   'The screen reader says each field\'s name (its label or question) and kind. The answers are still there after reopening. In screen reader mode, E says each field and its answer, Enter opens a box to answer in, ticks a tick box and picks a choice, and the formatted view shows the same answers. Read aloud says the field and its answer. No buttons or hidden fields from the book show.')
+tc('NV-13', 'Navigation (Text mode)', BOTH, 'Text', 'Medium', True, 'A book with two or more highlights.',
    '1. Windows: F8 and Shift+F8. Both: Where am I at a highlight.\n2. In Highlights and notes, change a colour or note, delete one, and show one colour only.\n3. Turn Show highlights off (Windows: View menu; Android: the switch on the Highlights screen), then on.\n4. Export, as a web page and as a text file, and open the file.',
    'F8 goes to each highlight in turn and reads it with its note. Where am I says the highlight here. Changes show at once in the text. Hidden highlights lose their colours but stay in the list. The exported file has a heading for each highlight, its words and its note.')
 
@@ -356,6 +359,49 @@ tc('EB-03', 'eBraille and maths', W, 'Screen reader mode', 'Low', False, 'A book
    'The equation opens on its own, with its words first, then the equation as drawn.')
 
 # Keyboard, help and logs
+# New in 0.14.0: right-to-left languages, reading aloud, a voice for each language, the screen off
+tc('RL-01', 'Right-to-left languages', BOTH, 'Text', 'High', True, 'An Urdu, Arabic or Persian book (for example from Sugamya Pustakalaya).',
+   '1. Open the book.\n2. Look at, or read with your screen reader, a few paragraphs and the contents.\n3. Turn on screen reader mode (Windows: Ctrl+Shift+R; Android: Screen reader) and read a few lines.',
+   'Lines start on the right and read from right to left, with punctuation and numbers in the right places, in every mode. The screen reader reads the text in its language (Urdu, not English). Titles and contents entries line up on the right.')
+tc('RL-02', 'Right-to-left languages', BOTH, 'Text', 'Medium', True, 'An English book with an Urdu or Arabic passage, or an Urdu book with English passages.',
+   '1. Find a paragraph in the other language.\n2. Read it, and read it aloud with Play.',
+   'Each paragraph lines up by its own language: English on the left, Urdu on the right. Read aloud uses a voice for each.')
+tc('RA-01', 'Reading aloud', BOTH, 'Text', 'High', True, 'A book open.',
+   '1. Set a sleep timer of 5 minutes (Windows: Playback, Sleep timer or Ctrl+Shift+S; Android: More reading options, Sleep timer).\n2. Press Play.\n3. Ask Where am I? after a minute.\n4. Wait for the timer to end.',
+   'Where am I? says how long is left. Reading stops after 5 minutes.')
+tc('RA-02', 'Reading aloud', BOTH, 'Audio', 'High', True, 'A book with recorded narration (Sugamya DAISY audio book).',
+   '1. Play.\n2. Skip forward and Skip back (Windows: Alt+Shift+Right and Alt+Shift+Left; Android: More reading options, and the lock screen or headphone buttons).\n3. In Settings, change how far Skip moves, and skip again.',
+   'Each skip moves the narration by the seconds chosen (10 to start with), forward or back.')
+tc('RA-03', 'Reading aloud', BOTH, 'Any', 'Medium', True, 'A book open.',
+   '1. Go to time or percentage (Windows: Ctrl+Shift+G; Android: More reading options).\n2. Type 50 and go.\n3. In a book with recorded narration, type a time such as 1:30 and go.',
+   '50 goes halfway through the book. The time goes to that point in the narration.')
+tc('RA-04', 'Reading aloud', BOTH, 'Text', 'Medium', True, 'A book with page numbers, notes or pictures (Structures sample).',
+   '1. In Settings, turn off reading page numbers, notes, sidebars and picture descriptions.\n2. Play through the parts that have them.\n3. Turn them back on and play again.',
+   'With the settings off, those parts are left out of reading aloud and Next and Previous phrase step over them. With them on, they are read ("Picture: ...").')
+tc('RA-05', 'Reading aloud', BOTH, 'Text', 'Medium', True, 'A book with a table or list (Structures sample).',
+   '1. Go into the table or list.\n2. Step out of it (Windows: Ctrl+Shift+E; Android: More reading options).\n3. Select a few words and choose Read selected text (Windows: Ctrl+Shift+Space; Android: More reading options).',
+   'Step out goes to what follows the table or list. Read selected text reads only the words selected, then stops.')
+tc('RA-06', 'Reading aloud', BOTH, 'Text', 'High', True, 'Voice set to Automatic in Settings. The Languages sample, or a Hindi book with English in it. Windows: a Hindi voice added (Windows Settings, Time and language, Speech).',
+   '1. Play through paragraphs in different languages.\n2. On Windows, remove or don\'t add the Hindi voice and play a Hindi passage.',
+   'Each passage is read by a voice for its language: Hindi by a Hindi voice, English by an English one. With no Hindi voice, AbleRead says how to add one.')
+tc('RA-07', 'Reading aloud', A, 'Any', 'High', True, 'A book open.',
+   '1. Press Play.\n2. Lock the phone, then unlock it. Switch to another app and back.\n3. On the lock screen and in the notification, use Pause, Play, and Skip back and forward.\n4. With headphones, press their play button. Unplug them while reading.',
+   'Reading goes on with the screen locked and in another app. The lock-screen, notification and headphone buttons work. Reading pauses when the headphones are unplugged and for a phone call.')
+
+# Fixes for testers' reports in 0.14.0
+tc('FX-01', 'Fixes for your reports', A, 'Screen reader', 'High', True, 'TalkBack on. A book open, in Text or Text and audio mode.',
+   '1. Add a bookmark (More reading options, Add bookmark), and choose Add.\n2. Go to another part of the book, then open Bookmarks and choose the bookmark.',
+   'After adding the bookmark, and after choosing it, TalkBack goes to the bookmarked text, not to the buttons at the top.')
+tc('FX-02', 'Fixes for your reports', A, 'Any', 'High', True, 'TalkBack on.',
+   '1. Online libraries, Sugamya Pustakalaya, Sign in.\n2. Swipe through the fields and buttons.\n3. Do the same in Settings, Settings Display, and Help.',
+   'Each field and button is read with its name only: no "in list" and no number after it.')
+tc('FX-03', 'Fixes for your reports', W, 'Any', 'High', True, 'AbleRead open with a book.',
+   '1. Open My books, Online libraries, Settings and Help in turn, and close each.\n2. On each, read the window title (NVDA: Insert+T; JAWS: Insert+T; Narrator: Narrator+T).',
+   'The title names the screen shown: "My books - AbleRead", "Settings - AbleRead" and so on, and the book\'s title again when you are back in the book.')
+tc('FX-04', 'Fixes for your reports', W, 'Text', 'High', True, 'Two or more books in My books.',
+   '1. Open a book.\n2. Open My books (Ctrl+B) and open another book.\n3. Do it again, back to the first book.',
+   'Each time, the screen reader starts in the book text at the place you left it, not at the end of the window.')
+
 tc('KB-01', 'Keyboard, help and log', W, 'Any', 'Medium', False, 'AbleRead open.',
    'Press Tab and Shift+Tab repeatedly, all the way round the window.',
    'Focus goes round the window\'s controls; it never lands in the app\'s menu by itself.')
@@ -376,7 +422,7 @@ tc('KB-06', 'Keyboard, help and log', BOTH, 'Any', 'Medium', False, 'AbleRead op
    'Nothing becomes slow or stops working. If it does, write the time.')
 
 tw = wb.create_sheet('Test cases')
-headers = ['ID', 'Area', 'Platform', 'Mode', 'Priority', 'New in 0.13.0', 'Preconditions', 'Steps', 'Expected result',
+headers = ['ID', 'Area', 'Platform', 'Mode', 'Priority', 'New since 0.12.1', 'Preconditions', 'Steps', 'Expected result',
            'Result', 'What happened', 'Time (for the log)', 'Notes']
 widths = [9, 22, 14, 16, 9, 10, 30, 50, 50, 15, 45, 12, 30]
 for c, (h, wdt) in enumerate(zip(headers, widths), 1):
@@ -443,7 +489,7 @@ for i, area in enumerate(areas + ['All areas'], 2):
 r = len(areas) + 4
 sm.cell(r, 1, 'High priority tests not filled in').font = B
 sm.cell(r, 2, f"=COUNTIFS('Test cases'!$E$2:$E${last},\"High\",{res_rng},\"\")").font = B
-sm.cell(r + 1, 1, 'New in 0.13.0, Fail or Partly works').font = B
+sm.cell(r + 1, 1, 'New since 0.12.1, Fail or Partly works').font = B
 sm.cell(r + 1, 2, f"=COUNTIFS('Test cases'!$F$2:$F${last},\"Yes\",{res_rng},\"Fail\")+COUNTIFS('Test cases'!$F$2:$F${last},\"Yes\",{res_rng},\"Partly works\")").font = B
 sm.cell(r + 3, 1, 'This sheet counts the results you choose on the "Test cases" sheet. Nothing to fill in here.').font = Font(name=F, size=11, italic=True)
 sm.freeze_panes = 'B2'
