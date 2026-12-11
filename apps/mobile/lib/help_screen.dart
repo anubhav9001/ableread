@@ -37,14 +37,15 @@ class HelpScreen extends StatelessWidget {
       'Top of the reader',
       [
         ('Contents', 'Lists the book\'s chapters and sections. Choose one to go there.'),
+        ('Add bookmark', 'The bookmark button at the top bookmarks your place; keep the suggested name (the start of the paragraph) or type your own. It is also in More reading options.'),
+        ('More reading options', 'The button at the top right. Opens a list of the other commands in groups, each with a heading: Bookmarks and notes, Go to, Reading aloud, This book, and App.'),
         ('Go back', 'Appears at the top after you follow a link or footnote, or jump with the contents, Go to page or a bookmark. Takes you back to where you were. Go back and Go forward are also in the More reading options menu.'),
-        ('Display', "In Settings, Display. How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour."),
+        ('Display', "In Settings: Text size and Text and background colours are at the top, and More display options has the rest. How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour."),
         ('eBraille books', "Open as print text, translated back from braille, so they can be read aloud like any book. More reading options, Show braille, shows the braille itself (for a braille display); Show print text goes back. Remembered for all eBraille books."),
         ('Enlarge a picture', 'Tap a picture in the book. It opens on its own screen with its description; pinch to zoom, or use Larger and Smaller at the top.'),
         ('Where am I?', 'In the More reading options menu. A screen with your place (heading, section, page, how far through the book, time left), the reading mode and speed, your bookmarks, and how long you have read this book.'),
         ('Book information', 'In the More reading options menu. Everything the book says about itself: title, author, narrator, publisher, subject, description, format, accessibility, and every other metadata entry.'),
-        ('Add bookmark', 'In the More reading options menu. Bookmarks your place; keep the suggested name (the start of the paragraph) or type your own.'),
-        ('Bookmarks', 'In the same menu. Lists this book\'s bookmarks in book order. Tap one to go there; its options menu has Rename and Delete.'),
+        ('Bookmarks', 'In the More reading options menu. Lists this book\'s bookmarks in book order. Tap one to go there; its options menu has Rename and Delete.'),
         ('Add highlight or note', 'In the More reading options menu. Highlights the text you selected on the page in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or the phrase being read).'),
         ('Highlights and notes', 'In the same menu. Lists this book\'s highlights in book order, with their notes. Tap one to go there; its options menu changes its colour or note, or deletes it. Show highlights in the text hides or shows their colours, and Export saves them all as a web page or text file, for revision notes or an essay plan.'),
         ('Answer boxes', 'Books with exercises have boxes to answer in, tick boxes and choices. Tap one (with TalkBack, double tap) and type or choose, as in any form. Your answers are kept with the book on this phone and come back when you open it again.'),
@@ -57,13 +58,13 @@ class HelpScreen extends StatelessWidget {
         ('Read selected text', 'In the same menu. Reads only the text you have selected on the page.'),
         ('Sleep timer', 'In the same menu. Stops reading after 5 minutes to 2 hours. Where am I? shows the time left.'),
         ('Close book', 'In the same menu. Goes back to My books; your place is kept.'),
-        ('Settings', 'In the More reading options menu, or on the My books screen. Reading speed, the voice for reading aloud (Automatic reads each passage in its own language), how far Skip back and forward move, what is read aloud (page numbers, notes, sidebars, picture descriptions), heading depth (which headings Previous and Next heading stop at, such as chapters only), how many levels the contents list shows, and screen reader mode. Remembered for all books.'),
+        ('Settings', 'In the More reading options menu, or on the My books screen. In groups with headings: text size and colours, reading speed, the voice for reading aloud (Automatic reads each passage in its own language), how far Skip back and forward move, what is read aloud (page numbers, notes, sidebars, picture descriptions), heading depth (which headings Previous and Next heading stop at, such as chapters only), how many levels the contents list shows, and screen reader mode. Remembered for all books.'),
       ],
     ),
     (
       'Getting books',
       [
-        ('Add book', 'On My books. Opens an EPUB or zipped DAISY book stored on this phone.'),
+        ('Add book', 'On My books. Opens an EPUB or zipped DAISY book stored on this phone. With no books yet, My books shows Add a book from this phone, Find a book in an online library, and Try a sample book (a short book with text and recorded audio).'),
         ('Online libraries', 'On My books. Choose Sugamya Pustakalaya to search and browse its books, or Project Gutenberg to search, browse and choose Download and open.'),
         ('Remove from phone', 'In a book\'s options menu on My books.'),
       ],
@@ -73,7 +74,6 @@ class HelpScreen extends StatelessWidget {
       [
         ('Your place', 'The app remembers where you stopped in each book, down to the paragraph, also when TalkBack or VoiceOver was reading, and takes you back there when you open the book again.'),
         ('Screen readers', 'With TalkBack or VoiceOver, swipe through the book text as on any page. Stepping by phrase moves the screen reader to the new phrase.'),
-        ('Background listening', 'Reading stops when the screen locks or you leave the app. This will change in a later version.'),
       ],
     ),
   ];

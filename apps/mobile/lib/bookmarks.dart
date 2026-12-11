@@ -189,8 +189,8 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                     ? const Center(
                         child: Padding(
                           padding: EdgeInsets.all(24),
-                          child: Text('No bookmarks in this book yet. While reading, choose Add bookmark in the '
-                              'More reading options menu.', textAlign: TextAlign.center),
+                          child: Text('No bookmarks in this book yet. While reading, choose the Add bookmark button '
+                              'at the top of the screen.', textAlign: TextAlign.center),
                         ),
                       )
                     : ListView.builder(

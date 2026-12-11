@@ -1,6 +1,6 @@
 {
   "name": "@ableread/desktop",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "private": true,
   "description": "AbleRead: accessible DAISY and EPUB reader by Saksham (tester build)",
   "main": "dist/main.cjs",
@@ -72,6 +72,10 @@
       "**/node_modules/koffi/**"
     ],
     "extraResources": [
+      {
+        "from": "samples/sample-daisy202.zip",
+        "to": "samples/sample-daisy202.zip"
+      },
       {
         "from": "vendor/nvda/${arch}",
         "to": "nvda",

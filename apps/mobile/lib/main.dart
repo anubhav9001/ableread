@@ -84,9 +84,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final _sugamyaAccount = SugamyaAccount();
   bool _importing = false;
 
+  /// The sample book that comes with the app (assets/web/samples, from the web build).
+  static const _sampleAsset = 'assets/web/samples/sample-daisy202.zip';
+  bool _hasSample = false;
+
   @override
   void initState() {
     super.initState();
+    rootBundle.load(_sampleAsset).then((_) {
+      if (mounted) setState(() => _hasSample = true);
+    }, onError: (_) {});
     // Settings can ask to go straight back into the last book read.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final settings = await AppSettings.load();
@@ -133,6 +140,67 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     ));
   }
+
+  /// Adds the sample book (text and recorded audio) to My books and opens it.
+  Future<void> _addSample() async {
+    setState(() => _importing = true);
+    try {
+      final data = await rootBundle.load(_sampleAsset);
+      final file = File(p.join((await getTemporaryDirectory()).path, 'sample-daisy202.zip'));
+      await file.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      final book = await widget.store.import(file.path, 'sample-daisy202.zip');
+      await file.delete();
+      if (!mounted) return;
+      setState(() {});
+      await _open(book);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not add the sample book: $e')));
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// With no books yet: where a book can come from, as labelled buttons.
+  Widget _emptyLibrary() => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Start reading', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+                ),
+                const SizedBox(height: 8),
+                const Text('You have no books yet. Choose where your book comes from.', textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _importing ? null : _addBook,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('Add a book from this phone'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _browseOnline,
+                  icon: const Icon(Icons.travel_explore),
+                  label: const Text('Find a book in an online library'),
+                ),
+                if (_hasSample) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _importing ? null : _addSample,
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    label: const Text('Try a sample book'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
 
   Future<void> _addBook() async {
     final file = await FilePicker.pickFile(dialogTitle: 'Choose an EPUB, eBraille or zipped DAISY book');
@@ -203,15 +271,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
       body: books.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                    'No books yet. Use "Add book" to open an EPUB or zipped DAISY book from this phone, '
-                    'or "Online libraries" to find free books.',
-                    textAlign: TextAlign.center),
-              ),
-            )
+          ? _emptyLibrary()
           : ListView.builder(
               itemCount: books.length,
               itemBuilder: (context, i) {
@@ -231,11 +291,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
       bottomNavigationBar: const SafeArea(
         child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: AppVersionText(textAlign: TextAlign.center)),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _importing ? null : _addBook,
-        icon: _importing ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator()) : const Icon(Icons.add),
-        label: Text(_importing ? 'Adding book…' : 'Add book'),
-      ),
+      // With no books, the screen's own buttons do this (and more).
+      floatingActionButton: books.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _importing ? null : _addBook,
+              icon: _importing ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator()) : const Icon(Icons.add),
+              label: Text(_importing ? 'Adding book…' : 'Add book'),
+            ),
     );
   }
 }

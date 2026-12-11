@@ -236,7 +236,7 @@ void main() {
     testWidgets('Settings: section titles are headings, and the switches say whether they are on', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, SettingsScreen(settings: _settings));
-      for (final heading in ['Reading', 'What is read aloud', 'Navigation', 'Screen reader']) {
+      for (final heading in ['Text and colours', 'Reading aloud', 'What is read aloud', 'Navigation', 'Screen reader', 'Starting the app']) {
         await tester.scrollUntilVisible(find.text(heading), 200);
         expect(tester.getSemantics(find.text(heading)), isSemantics(label: heading, isHeader: true), reason: heading);
       }

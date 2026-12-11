@@ -12,6 +12,7 @@ import { sayAfterFocus, sayStatus } from './status-speech';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
+import { makeRovingList } from './roving-list';
 
 interface Elements {
   dialog: HTMLDialogElement;
@@ -97,6 +98,7 @@ export class CatalogBrowser {
     } else {
       const list = document.createElement('ul');
       list.className = 'catalog-list';
+      makeRovingList(list);
       for (const entry of feed.entries.filter((e) => e.navigation)) list.append(this.renderEntry(entry));
       this.el.results.append(list);
       if (feed.next) {

@@ -32,11 +32,11 @@ When AbleRead can't tell exactly which paragraph your screen reader is on, it pi
 
 ## Can I keep listening with the screen locked?
 
-Not yet on the phone; reading stops when the screen locks or you switch apps. It's planned. On Windows, reading carries on when the window is minimised.
+Yes. On the phone, reading aloud goes on with the screen off or in another app, with Play, Pause and Skip on the lock screen, in the notification and on headphone buttons. It pauses for phone calls and when headphones are unplugged. On Windows, reading carries on when the window is minimised.
 
 ## Can I change the text size or colours?
 
-Not yet inside AbleRead. On Windows, Ctrl+Plus and Ctrl+Minus zoom the whole window, and Windows high-contrast themes are followed.
+Yes, in Settings, Display: typeface, text size, spacing, line length, and text and background colours. Changes show at once and are remembered. On Windows, Ctrl+Plus and Ctrl+Minus also zoom the whole window, and Windows high-contrast themes are followed.
 
 ## How do I update to a new tester build?
 

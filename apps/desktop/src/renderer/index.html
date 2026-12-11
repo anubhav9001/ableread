@@ -18,7 +18,7 @@
     <header class="ui-header">
       <div>
         <h1 id="ui-title" dir="auto">No book open</h1>
-        <p id="ui-meta">Press Control B for My books, or Control O to open an EPUB or DAISY book.</p>
+        <p id="ui-meta">Open a book to start: the buttons below, or Control O to open a book, Control B for My books.</p>
       </div>
       <div class="ui-controls" role="toolbar" aria-label="Reading controls">
         <button id="ui-library" type="button" aria-keyshortcuts="Control+B">My books</button>
@@ -47,6 +47,16 @@
         <div id="ui-toc-tree" role="application" aria-roledescription="contents"></div>
       </nav>
       <main>
+        <section id="ui-start" class="ui-start" aria-labelledby="ui-start-heading">
+          <h2 id="ui-start-heading">Start reading</h2>
+          <p>Choose where your book comes from.</p>
+          <div class="ui-start-actions">
+            <button id="ui-start-open" type="button" aria-keyshortcuts="Control+O">Open a book on this computer<span>EPUB, DAISY or eBraille (Control O)</span></button>
+            <button id="ui-start-catalogs" type="button" aria-keyshortcuts="Control+L">Find a book in an online library<span>Sugamya Pustakalaya or Project Gutenberg (Control L)</span></button>
+            <button id="ui-start-library" type="button" aria-keyshortcuts="Control+B">My books<span>Books you have opened before (Control B)</span></button>
+            <button id="ui-start-sample" type="button">Try a sample book<span>A short book with text and recorded audio</span></button>
+          </div>
+        </section>
         <section class="ui-now" aria-labelledby="ui-now-label">
           <h2 id="ui-now-label" class="visually-hidden">Now reading</h2>
           <p id="ui-sr-badge" class="ui-sr-badge" hidden>Screen reader mode: the book as plain text</p>
@@ -76,7 +86,8 @@
       <form id="ui-catalog-search" class="ui-catalog-search" role="search">
         <label id="ui-catalog-search-label" for="ui-catalog-input">Search</label>
         <input id="ui-catalog-input" type="search" autocomplete="off" />
-        <button type="submit">Search</button>
+        <!-- Enter in the field searches; the button is for the mouse, so it isn't another Tab stop. -->
+        <button type="submit" tabindex="-1">Search</button>
       </form>
       <p id="ui-catalog-status" class="ui-catalog-status" role="status"></p>
       <div id="ui-download" class="ui-download" hidden>
@@ -105,7 +116,7 @@
           <tr><th scope="row">My books</th><td>Ctrl+B</td><td>Lists every book you have opened or downloaded, most recently read first. Choose one to carry on reading, or remove it.</td></tr>
           <tr><th scope="row">Open book</th><td>Ctrl+O</td><td>Opens an EPUB, a zipped DAISY book, or a DAISY folder's ncc.html or .opf file.</td></tr>
           <tr><th scope="row">Close book</th><td>Ctrl+W</td><td>Closes the book, keeping your place, and goes back to My books.</td></tr>
-          <tr><th scope="row">Online libraries</th><td>Ctrl+L</td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step.</td></tr>
+          <tr><th scope="row">Online libraries</th><td>Ctrl+L</td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step. Each list is one Tab stop: Up and Down Arrow move through it, and Enter chooses.</td></tr>
         </tbody>
       </table>
       <table>
@@ -190,59 +201,76 @@
     </dialog>
     <dialog id="ui-settings-dialog" class="ui-help ui-settings" aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title" tabindex="-1">Settings</h2>
-      <p>Changes take effect straight away and are remembered.</p>
-      <fieldset>
-        <legend>Reading</legend>
-        <label for="ui-speed">Reading speed</label>
-        <select id="ui-speed"></select>
-        <label for="ui-set-voice">Voice for reading aloud (books without narration)</label>
-        <select id="ui-set-voice"></select>
-        <label for="ui-set-skip">Skip back and Skip forward move recorded audio by</label>
-        <select id="ui-set-skip"></select>
-      </fieldset>
-      <fieldset>
-        <legend>What is read aloud (by the voice and in recorded narration)</legend>
-        <label class="ui-check"><input id="ui-set-read-pages" type="checkbox" /> Page numbers</label>
-        <label class="ui-check"><input id="ui-set-read-notes" type="checkbox" /> Footnotes and endnotes, and the references to them</label>
-        <label class="ui-check"><input id="ui-set-read-sidebars" type="checkbox" /> Sidebars and producer's notes</label>
-        <label class="ui-check"><input id="ui-set-read-pictures" type="checkbox" /> Picture descriptions (by the voice; recorded narration reads what the book recorded)</label>
-      </fieldset>
-      <fieldset id="ui-set-display">
-        <legend>Display (how the book's text looks)</legend>
-      </fieldset>
-      <fieldset>
-        <legend>Navigation</legend>
-        <label for="ui-set-depth">Heading depth: which headings next and previous heading stop at</label>
-        <select id="ui-set-depth">
-          <option value="0">All levels</option>
-          <option value="1">Level 1 only</option>
-          <option value="2">Levels 1 to 2</option>
-          <option value="3">Levels 1 to 3</option>
-          <option value="4">Levels 1 to 4</option>
-          <option value="5">Levels 1 to 5</option>
-          <option value="6">Levels 1 to 6</option>
-        </select>
-        <label for="ui-set-toc-depth">Table of contents: levels shown open</label>
-        <select id="ui-set-toc-depth">
-          <option value="0">All levels</option>
-          <option value="1">Level 1 only</option>
-          <option value="2">Levels 1 to 2</option>
-          <option value="3">Levels 1 to 3</option>
-        </select>
-      </fieldset>
-      <fieldset>
-        <legend>Starting up</legend>
-        <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>
-      </fieldset>
-      <fieldset>
-        <legend>Appearance</legend>
-        <label class="ui-check"><input id="ui-set-toolbar-text" type="checkbox" /> Show text on toolbar buttons (otherwise icons only)</label>
-      </fieldset>
-      <fieldset>
-        <legend>Screen reader</legend>
-        <label class="ui-check"><input id="ui-set-sr" type="checkbox" /> Screen reader mode (plain text)</label>
-        <label class="ui-check"><input id="ui-set-native" type="checkbox" /> Use the Windows text box (faster, especially with Narrator)</label>
-      </fieldset>
+      <p>Changes take effect straight away and are remembered. Left and Right Arrow move between the tabs; Control Tab goes to the next tab from anywhere in Settings.</p>
+      <div id="ui-settings-tabs" class="ui-tabs" role="tablist" aria-label="Settings">
+        <button id="ui-settings-tab-reading" type="button" role="tab" aria-selected="true" aria-controls="ui-settings-panel-reading">Reading aloud</button>
+        <button id="ui-settings-tab-display" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-display" tabindex="-1">Display</button>
+        <button id="ui-settings-tab-navigation" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-navigation" tabindex="-1">Navigation</button>
+        <button id="ui-settings-tab-screen-reader" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-screen-reader" tabindex="-1">Screen reader</button>
+        <button id="ui-settings-tab-general" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-general" tabindex="-1">General</button>
+      </div>
+      <div id="ui-settings-panel-reading" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-reading">
+        <fieldset>
+          <legend>Speed and voice</legend>
+          <label for="ui-speed">Reading speed</label>
+          <select id="ui-speed"></select>
+          <label for="ui-set-voice">Voice for reading aloud (books without narration)</label>
+          <select id="ui-set-voice"></select>
+          <label for="ui-set-skip">Skip back and Skip forward move recorded audio by</label>
+          <select id="ui-set-skip"></select>
+        </fieldset>
+        <fieldset>
+          <legend>What is read aloud (by the voice and in recorded narration)</legend>
+          <label class="ui-check"><input id="ui-set-read-pages" type="checkbox" /> Page numbers</label>
+          <label class="ui-check"><input id="ui-set-read-notes" type="checkbox" /> Footnotes and endnotes, and the references to them</label>
+          <label class="ui-check"><input id="ui-set-read-sidebars" type="checkbox" /> Sidebars and producer's notes</label>
+          <label class="ui-check"><input id="ui-set-read-pictures" type="checkbox" /> Picture descriptions (by the voice; recorded narration reads what the book recorded)</label>
+        </fieldset>
+      </div>
+      <div id="ui-settings-panel-display" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-display" hidden>
+        <fieldset id="ui-set-display">
+          <legend>Display (how the book's text looks)</legend>
+        </fieldset>
+      </div>
+      <div id="ui-settings-panel-navigation" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-navigation" hidden>
+        <fieldset>
+          <legend>Navigation</legend>
+          <label for="ui-set-depth">Heading depth: which headings next and previous heading stop at</label>
+          <select id="ui-set-depth">
+            <option value="0">All levels</option>
+            <option value="1">Level 1 only</option>
+            <option value="2">Levels 1 to 2</option>
+            <option value="3">Levels 1 to 3</option>
+            <option value="4">Levels 1 to 4</option>
+            <option value="5">Levels 1 to 5</option>
+            <option value="6">Levels 1 to 6</option>
+          </select>
+          <label for="ui-set-toc-depth">Table of contents: levels shown open</label>
+          <select id="ui-set-toc-depth">
+            <option value="0">All levels</option>
+            <option value="1">Level 1 only</option>
+            <option value="2">Levels 1 to 2</option>
+            <option value="3">Levels 1 to 3</option>
+          </select>
+        </fieldset>
+      </div>
+      <div id="ui-settings-panel-screen-reader" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-screen-reader" hidden>
+        <fieldset>
+          <legend>Screen reader</legend>
+          <label class="ui-check"><input id="ui-set-sr" type="checkbox" /> Screen reader mode (plain text)</label>
+          <label class="ui-check"><input id="ui-set-native" type="checkbox" /> Use the Windows text box (faster, especially with Narrator)</label>
+        </fieldset>
+      </div>
+      <div id="ui-settings-panel-general" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-general" hidden>
+        <fieldset>
+          <legend>Starting up</legend>
+          <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>
+        </fieldset>
+        <fieldset>
+          <legend>Appearance</legend>
+          <label class="ui-check"><input id="ui-set-toolbar-text" type="checkbox" /> Show text on toolbar buttons (otherwise icons only)</label>
+        </fieldset>
+      </div>
       <form method="dialog"><button value="close">Close</button></form>
     </dialog>
     <dialog id="ui-info" class="ui-help ui-info" aria-labelledby="ui-info-title">

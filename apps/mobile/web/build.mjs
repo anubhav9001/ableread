@@ -1,9 +1,11 @@
 import { build } from 'esbuild';
+import { existsSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
 
 // Output goes into the Flutter app's assets, which the app serves to its WebView.
 const out = '../assets/web';
 await mkdir(`${out}/mathmaps`, { recursive: true });
+await mkdir(`${out}/samples`, { recursive: true });
 await Promise.all([
   build({
     entryPoints: ['src/reader.ts'],
@@ -22,4 +24,8 @@ await Promise.all([
   cp('../../../packages/web-view/vendor/liblouis/liblouis.js', `${out}/liblouis.js`),
   ...['base', 'en', 'hi'].map((l) => cp(`../../../node_modules/speech-rule-engine/lib/mathmaps/${l}.json`, `${out}/mathmaps/${l}.json`)),
 ]);
+// The sample book offered on the empty My books screen, made by apps/desktop (npm run samples).
+const sample = '../../desktop/samples/sample-daisy202.zip';
+if (existsSync(sample)) await cp(sample, `${out}/samples/sample-daisy202.zip`);
+else console.warn('No sample book: run npm run samples in apps/desktop first. The app hides Try a sample book.');
 console.log('Mobile web reader built into assets/web');

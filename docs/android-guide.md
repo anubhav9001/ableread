@@ -13,7 +13,7 @@ If you have Samsung's **Dual App** turned on for AbleRead, use the normal AbleRe
 
 ## Add books
 
-**My books** is the first screen. It lists every book you have added.
+**My books** is the first screen. It lists every book you have added. With no books yet, it shows **Start reading** with three buttons: **Add a book from this phone**, **Find a book in an online library**, and **Try a sample book** (a short book with text and recorded audio, to try the app out).
 
 - **Add book** opens an EPUB file or a zipped DAISY book (DAISY 2.02 or DAISY 3) stored on your phone.
 - **Online libraries** offers two libraries:
@@ -32,11 +32,20 @@ At the top of the reader, choose a reading mode:
 | Both | Plays the narration and highlights each phrase in the text as it is read. |
 | Screen reader | Shows the whole book as one page of plain text for reading with TalkBack. See [Screen reader mode](#screen-reader-mode). |
 
-A mode the book can't support is dimmed, for example Text for a book with audio only.
+A mode the book can't support is dimmed, for example Text for a book with audio only. A line under the mode buttons says what the chosen mode does.
 
 The buttons at the bottom are **Previous heading**, **Previous phrase**, **Play or Pause**, **Next phrase** and **Next heading**. When you step by phrase or heading, TalkBack stays on the button and reads the new text, so you can press it again.
 
-The **Contents** button at the top lists chapters and sections. The **More reading options** menu has:
+At the top of the reader are **Contents**, which lists chapters and sections, **Add bookmark**, and **More reading options**. More reading options opens a list of the other commands in groups, each with a heading (with TalkBack, swipe by heading to jump between groups):
+
+- **Bookmarks and notes:** Add bookmark, Bookmarks, Add highlight or note, Highlights and notes
+- **Go to:** the page, section, time and step-out commands below, and Go back and Go forward after a jump
+- **Reading aloud:** Skip back and Skip forward, Read selected text, Sleep timer
+- **This book:** Where am I?, Book information, Close book
+- **App:** Settings, Help: reading commands
+
+The commands:
+
 
 - **Go to page** and **Next page** / **Previous page**, for books with printed page numbers
 - **Next section** / **Previous section**: the next or previous section of the contents at the same level, skipping its sub-sections (for example, chapter to chapter)
@@ -57,7 +66,7 @@ Headphone and Bluetooth buttons work too: play or pause, and next and previous f
 
 ## Settings
 
-Open **Settings** from the **More reading options** menu, or with the Settings button on the My books screen. Choices take effect when you go back, and the app remembers them for all books:
+Open **Settings** from the **More reading options** menu, or with the Settings button on the My books screen. Its groups have headings: **Text and colours** (text size and colours first, and **More display options** for typeface, spacing, margins, your own colours, highlighting and page numbers), **Reading aloud**, **What is read aloud**, **Navigation**, **Screen reader**, and **Starting the app**. Choices take effect when you go back, and the app remembers them for all books:
 
 - **Reading speed:** from half speed to three times normal.
 - **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration. Each passage is read in its own language: a Hindi paragraph in an English book by the Hindi voice, and an English sentence in a Hindi book by the English one. A chosen voice reads everything in its own language. Install voices for other languages under Settings, Accessibility, Text-to-speech output.
@@ -88,6 +97,4 @@ Opening a long book in this mode takes a moment while the whole text is prepared
 
 ## Things to know
 
-- Reading stops when the screen locks or you switch to another app. Background listening is planned.
-- Text size and colours can't be changed yet.
 - Messages such as "End of book" appear in a short status line below the location line, which TalkBack reads out.

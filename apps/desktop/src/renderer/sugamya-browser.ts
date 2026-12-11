@@ -32,6 +32,7 @@ import { browserPlatform } from '@ableread/engine/browser';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
+import { makeRovingList } from './roving-list';
 import { sayAfterFocus, sayStatus } from './status-speech';
 
 interface Elements {
@@ -148,10 +149,11 @@ export class SugamyaBrowser {
   private renderStart(): void {
     this.el.heading.textContent = NAME;
     const intro = paragraph(
-      "India's accessible online library, from DAISY Forum of India. Search by title or author above, or browse below.",
+      "India's accessible online library, from DAISY Forum of India. Search by title or author above, or browse below. Each list is one Tab stop: move through it with the Up and Down Arrow keys, and press Enter to choose.",
     );
     const list = document.createElement('ul');
     list.className = 'catalog-list';
+    makeRovingList(list);
     list.append(
       this.entry('Categories', 'Books by subject', () => this.show({ kind: 'list', title: 'Categories', query: { kind: 'categories' } })),
       this.entry('School books by grade', 'From pre-kindergarten upwards', () =>
@@ -179,6 +181,7 @@ export class SugamyaBrowser {
     this.el.heading.textContent = 'Books by format';
     const list = document.createElement('ul');
     list.className = 'catalog-list';
+    makeRovingList(list);
     for (const format of SUGAMYA_BROWSE_FORMATS) {
       list.append(this.entry(format.label, format.about, () => this.show({ kind: 'list', title: `${format.label} books`, query: { kind: 'format', name: format.name } })));
     }
@@ -190,6 +193,7 @@ export class SugamyaBrowser {
     const names = query.kind === 'categories' || query.kind === 'grades';
     const list = document.createElement('ul');
     list.className = 'catalog-list';
+    makeRovingList(list);
     const more = document.createElement('button');
     more.type = 'button';
     more.textContent = 'More results';
@@ -263,6 +267,8 @@ export class SugamyaBrowser {
     const go = document.createElement('button');
     go.type = 'submit';
     go.textContent = 'Search';
+    // Enter in the field searches; the button is for the mouse, so it isn't another Tab stop.
+    go.tabIndex = -1;
     form.append(label, input, go);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -281,6 +287,7 @@ export class SugamyaBrowser {
     const seen = new Set<string>();
     const list = document.createElement('ul');
     list.className = 'catalog-list';
+    makeRovingList(list);
     const more = this.button('More results', async () => {
       const before = list.children.length;
       more.disabled = true;
@@ -480,6 +487,7 @@ export class SugamyaBrowser {
     }
     const list = document.createElement('ul');
     list.className = 'catalog-list';
+    makeRovingList(list);
     for (const r of requests) {
       const format = r.format && r.format !== SUGAMYA_NOT_AVAILABLE ? sugamyaFormatLabel(r.format) : '';
       const detail = [format, requestDetail(r)].filter(Boolean).join('. ');

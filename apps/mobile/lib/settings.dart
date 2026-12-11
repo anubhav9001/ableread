@@ -118,7 +118,8 @@ class AppSettings {
       };
 }
 
-/// One screen for the reading choices: speed, voice, heading depth, contents and screen reader mode.
+/// One screen for the reading choices, in groups: text and colours (the rest of Display on its own
+/// screen), reading aloud, what is read aloud, navigation, screen reader and starting the app.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.settings});
 
@@ -212,18 +213,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final voice = _s.voice;
-    Widget section(String title) => Padding(
+    // A heading, with a line on what the group is for.
+    Widget section(String title, [String? about]) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Semantics(
-            header: true,
-            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+              if (about != null) Text(about, style: Theme.of(context).textTheme.bodySmall),
+            ],
           ),
         );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ScrollingPage(
         children: [
-          section('Reading'),
+          section('Text and colours', "How the book's text looks"),
+          ListTile(
+            title: const Text('Text size'),
+            subtitle: Text(displayLabel(_s, 'size')),
+            onTap: () async {
+              await chooseDisplay(context, _s, 'size', 'Text size');
+              setState(() {});
+            },
+          ),
+          ListTile(
+            title: const Text('Text and background colours'),
+            subtitle: Text(displayLabel(_s, 'colours')),
+            onTap: () async {
+              await chooseDisplay(context, _s, 'colours', 'Text and background colours');
+              setState(() {});
+            },
+          ),
+          ListTile(
+            title: const Text('More display options'),
+            subtitle: const Text('Typeface, bold, spacing, margins, your own colours, highlighting and page numbers'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DisplaySettingsScreen(settings: _s)));
+              setState(() {});
+            },
+          ),
+          section('Reading aloud', 'Speed and voice, for the phone voice and recorded audio'),
           ListTile(title: const Text('Reading speed'), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),
           ListTile(
             title: const Text('Voice for reading aloud'),
@@ -235,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: Text('${_s.skipSeconds} seconds of recorded audio'),
             onTap: _chooseSkip,
           ),
-          section('What is read aloud'),
+          section('What is read aloud', 'Leave out parts of the book when reading aloud'),
           SwitchListTile(
             title: const Text('Page numbers'),
             value: _s.readPageNumbers,
@@ -257,13 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _s.readPictures,
             onChanged: (on) => setState(() => _s.readPictures = on),
           ),
-          section('Display'),
-          ListTile(
-            title: const Text('Display'),
-            subtitle: const Text('Typeface, text size, spacing, margins, colours and page numbers'),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DisplaySettingsScreen(settings: _s))),
-          ),
-          section('Navigation'),
+          section('Navigation', 'How far the heading and contents commands go'),
           ListTile(
             title: const Text('Heading depth'),
             subtitle: Text('${AppSettings.depthLabel(_s.headingDepth)}. Next and previous heading stop at these.'),
@@ -274,13 +299,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: Text(AppSettings.depthLabel(_s.contentsDepth)),
             onTap: _chooseContents,
           ),
-          section('Screen reader'),
+          section('Screen reader', 'For reading with TalkBack or VoiceOver'),
           SwitchListTile(
             title: const Text('Screen reader mode'),
             subtitle: const Text('The whole book as one page of plain text, for TalkBack and VoiceOver'),
             value: _s.screenReaderMode,
             onChanged: (on) => setState(() => _s.screenReaderMode = on),
           ),
+          section('Starting the app'),
           SwitchListTile(
             title: const Text('Open the last book when the app starts'),
             subtitle: const Text('Instead of starting at My books'),

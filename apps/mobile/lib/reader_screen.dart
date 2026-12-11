@@ -1154,6 +1154,121 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
 
   // ---- UI -----------------------------------------------------------------------------
 
+  /// More reading options: the less used commands, in groups with headings (TalkBack can move
+  /// by heading), on a sheet from the bottom of the screen.
+  Future<void> _showMoreOptions() async {
+    final book = _book;
+    if (book == null) return;
+    final groups = <(String, List<(String, String)>)>[
+      ('Bookmarks and notes', [
+        ('add-bookmark', 'Add bookmark'),
+        ('bookmarks', 'Bookmarks'),
+        ('add-highlight', 'Add highlight or note'),
+        ('highlights', 'Highlights and notes'),
+      ]),
+      ('Go to', [
+        ('page', 'Go to page'),
+        ('next-page', 'Next page'),
+        ('prev-page', 'Previous page'),
+        ('next-section', 'Next section'),
+        ('prev-section', 'Previous section'),
+        ('goto-time', 'Go to time or percentage'),
+        ('step-out', 'Step out of table, list or note'),
+        if (_backStack.isNotEmpty) ('back', 'Go back'),
+        if (_forwardStack.isNotEmpty) ('forward', 'Go forward'),
+      ]),
+      ('Reading aloud', [
+        if (_usesClips && book.duration > 0) ...[
+          ('skip-back', 'Skip back $_skipSeconds seconds'),
+          ('skip-forward', 'Skip forward $_skipSeconds seconds'),
+        ],
+        if (_mode != ReadingMode.audio) ('read-selection', 'Read selected text'),
+        ('sleep', _sleepTimer == null ? 'Sleep timer' : 'Sleep timer: $_sleepTimerLeft'),
+      ]),
+      ('This book', [
+        ('where', 'Where am I?'),
+        ('info', 'Book information'),
+        if (book.format == 'ebraille') ('braille', book.brailleAsPrint ? 'Show braille' : 'Show print text'),
+        ('close', 'Close book'),
+      ]),
+      ('App', [
+        ('settings', 'Settings'),
+        ('help', 'Help: reading commands'),
+      ]),
+    ];
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        maxChildSize: 0.95,
+        builder: (context, scroll) => ListView(
+          controller: scroll,
+          children: [
+            for (final (title, items) in groups) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+              ),
+              for (final (value, label) in items) ListTile(title: Text(label), onTap: () => Navigator.pop(context, value)),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    switch (_logged(choice)) {
+      case 'where':
+        _showWhereAmI();
+      case 'braille':
+        _toggleBraillePrint();
+      case 'info':
+        _showBookInfo();
+      case 'page':
+        _goToPage();
+      case 'back':
+        _stepHistory(-1);
+      case 'forward':
+        _stepHistory(1);
+      case 'add-bookmark':
+        _addBookmark();
+      case 'bookmarks':
+        _showBookmarks();
+      case 'add-highlight':
+        _addHighlight();
+      case 'highlights':
+        _showHighlights();
+      case 'next-page':
+        _stepPage(1);
+      case 'prev-page':
+        _stepPage(-1);
+      case 'next-section':
+        _stepSection(1);
+      case 'prev-section':
+        _stepSection(-1);
+      case 'skip-back':
+        _skipBySeconds(-1);
+      case 'skip-forward':
+        _skipBySeconds(1);
+      case 'goto-time':
+        _goToTimePrompt();
+      case 'step-out':
+        _stepOut();
+      case 'read-selection':
+        _readSelection();
+      case 'sleep':
+        _sleepTimerPrompt();
+      case 'settings':
+        _openSettings();
+      case 'close':
+        Navigator.of(context).maybePop();
+      case 'help':
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen()));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final book = _book;
@@ -1165,63 +1280,15 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
             IconButton(
                 tooltip: 'Go back to where you were', icon: const Icon(Icons.undo), onPressed: () => _stepHistory(-1)),
           IconButton(tooltip: 'Contents', icon: const Icon(Icons.toc), onPressed: book == null ? null : _showContents),
-          PopupMenuButton<String>(
+          IconButton(
+            tooltip: 'Add bookmark',
+            icon: const Icon(Icons.bookmark_add_outlined),
+            onPressed: book == null ? null : _addBookmark,
+          ),
+          IconButton(
             tooltip: 'More reading options',
-            enabled: book != null,
-            onSelected: (choice) => switch (_logged(choice)) {
-              'where' => _showWhereAmI(),
-              'braille' => _toggleBraillePrint(),
-              'info' => _showBookInfo(),
-              'page' => _goToPage(),
-              'back' => _stepHistory(-1),
-              'forward' => _stepHistory(1),
-              'add-bookmark' => _addBookmark(),
-              'bookmarks' => _showBookmarks(),
-              'add-highlight' => _addHighlight(),
-              'highlights' => _showHighlights(),
-              'next-page' => _stepPage(1),
-              'prev-page' => _stepPage(-1),
-              'next-section' => _stepSection(1),
-              'prev-section' => _stepSection(-1),
-              'skip-back' => _skipBySeconds(-1),
-              'skip-forward' => _skipBySeconds(1),
-              'goto-time' => _goToTimePrompt(),
-              'step-out' => _stepOut(),
-              'read-selection' => _readSelection(),
-              'sleep' => _sleepTimerPrompt(),
-              'settings' => _openSettings(),
-              'close' => Navigator.of(context).maybePop(),
-              'help' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
-              _ => null,
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'where', child: Text('Where am I?')),
-              const PopupMenuItem(value: 'info', child: Text('Book information')),
-              if (book?.format == 'ebraille')
-                PopupMenuItem(value: 'braille', child: Text(book!.brailleAsPrint ? 'Show braille' : 'Show print text')),
-              const PopupMenuItem(value: 'add-bookmark', child: Text('Add bookmark')),
-              const PopupMenuItem(value: 'bookmarks', child: Text('Bookmarks')),
-              const PopupMenuItem(value: 'add-highlight', child: Text('Add highlight or note')),
-              const PopupMenuItem(value: 'highlights', child: Text('Highlights and notes')),
-              if (_backStack.isNotEmpty) const PopupMenuItem(value: 'back', child: Text('Go back')),
-              if (_forwardStack.isNotEmpty) const PopupMenuItem(value: 'forward', child: Text('Go forward')),
-              const PopupMenuItem(value: 'page', child: Text('Go to page')),
-              const PopupMenuItem(value: 'next-page', child: Text('Next page')),
-              const PopupMenuItem(value: 'prev-page', child: Text('Previous page')),
-              const PopupMenuItem(value: 'next-section', child: Text('Next section')),
-              const PopupMenuItem(value: 'prev-section', child: Text('Previous section')),
-              if (_usesClips && (book?.duration ?? 0) > 0) ...[
-                PopupMenuItem(value: 'skip-back', child: Text('Skip back $_skipSeconds seconds')),
-                PopupMenuItem(value: 'skip-forward', child: Text('Skip forward $_skipSeconds seconds')),
-              ],
-              const PopupMenuItem(value: 'goto-time', child: Text('Go to time or percentage')),
-              const PopupMenuItem(value: 'step-out', child: Text('Step out of table, list or note')),
-              if (_mode != ReadingMode.audio) const PopupMenuItem(value: 'read-selection', child: Text('Read selected text')),
-              PopupMenuItem(value: 'sleep', child: Text(_sleepTimer == null ? 'Sleep timer' : 'Sleep timer: $_sleepTimerLeft')),
-              const PopupMenuItem(value: 'settings', child: Text('Settings')),
-              const PopupMenuItem(value: 'help', child: Text('Help: reading commands')),
-              const PopupMenuItem(value: 'close', child: Text('Close book')),
-            ],
+            icon: const Icon(Icons.more_vert),
+            onPressed: book == null ? null : _showMoreOptions,
           ),
         ],
       ),
@@ -1274,9 +1341,29 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _setMode(ReadingMode.values.byName(choice));
   }
 
+  /// One line under the mode buttons on what the chosen mode does, so the choice is clear
+  /// without opening Help.
+  String get _modeHint {
+    if (_textOnly && _mode != ReadingMode.audio) return 'Screen reader mode: the whole book as one page of plain text, for TalkBack.';
+    return switch (_mode) {
+      ReadingMode.text => 'Text only: shows the text. Play reads it aloud with the phone voice.',
+      ReadingMode.audio => 'Audio only: plays the book aloud. The text is hidden.',
+      ReadingMode.textAudio => 'Text and audio: plays the book and highlights the text as it is read.',
+    };
+  }
+
   Widget _modeSelector(OpenedBook book) => Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: SegmentedButton<String>(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _modeButtons(book),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(_modeHint, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ]),
+      );
+
+  Widget _modeButtons(OpenedBook book) => SegmentedButton<String>(
           showSelectedIcon: false,
           segments: [
             for (final m in ReadingMode.values)
@@ -1296,11 +1383,12 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
           ],
           selected: {_textOnly ? _screenReaderChoice : _mode.name},
           onSelectionChanged: (s) => _choose(s.first),
-        ),
-      );
+        );
 
   Widget _locationBar() {
     final text = [_heading, _page, _time].where((s) => s.isNotEmpty).join(' · ');
+    // Nothing to show: no empty item for TalkBack to stop on (it said nothing there).
+    if (text.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),

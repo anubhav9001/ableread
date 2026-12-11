@@ -12,13 +12,15 @@ To uninstall, use **Settings → Apps → Installed apps → AbleRead**.
 
 ## Add books
 
-- **My books** (Ctrl+B) lists every book you have opened or downloaded, most recently read first. It opens by itself when you start AbleRead. Choose a book to carry on reading, or **Remove** it.
+With no book open, the window shows **Start reading** with four buttons: **Open a book on this computer**, **Find a book in an online library**, **My books**, and **Try a sample book** (a short book with text and recorded audio, to try AbleRead out).
+
+- **My books** (Ctrl+B) lists every book you have opened or downloaded, most recently read first. It opens by itself when you start AbleRead, once you have books. Choose a book to carry on reading, or **Remove** it.
 - **Open book** (Ctrl+O) opens an EPUB, a zipped DAISY book, or the `ncc.html` or `.opf` file of an unzipped DAISY folder.
 - **Online libraries** (Ctrl+L) has a **Library** choice at the top:
   - **Sugamya Pustakalaya:** search by title or author, or browse categories, school books by grade, popular books and the latest books, and read each book's details. To download, choose **Sign in** and use your Sugamya Pustakalaya user ID or email and password. On a book in a DAISY or EPUB format, choose **Ask for this book**. The library prepares it, which can take a few hours, and lets you know by email or SMS. Then open **My download requests**, choose the book, and AbleRead downloads it into My books and opens it. Download links last 7 days. AbleRead keeps your password encrypted on your PC, for your Windows user only.
   - **Project Gutenberg:** search or browse free classics, then download and open a book.
 
-  AbleRead remembers which library you used last.
+  Each list of books, categories or grades is one Tab stop: use Up and Down Arrow to move through it (Page Up and Page Down by 10, Home and End for the first and last) and Enter to choose. Tab goes on to **More results**. In the search box, Enter searches. AbleRead remembers which library you used last.
 
 **Close book** (Ctrl+W, or File → Close book) closes the book you are reading and goes back to My books. Your place is kept, so opening it again carries on where you stopped.
 
@@ -28,7 +30,7 @@ Removing a book you downloaded deletes its file. Removing a book you opened from
 
 From top to bottom:
 
-1. The book title, and a toolbar of icon buttons: My books, Open book, Online libraries, Settings, Play, the phrase and heading buttons and Go to page. Settings can show their text too. The toolbar is one Tab stop: use Left and Right to move between its buttons, and Home and End for the first and last.
+1. The book title, and a toolbar of buttons with icons and labels: My books, Open book, Online libraries, Settings, Play, the phrase and heading buttons and Go to page. Settings can hide the labels. The toolbar is one Tab stop: use Left and Right to move between its buttons, and Home and End for the first and last.
 2. The reading mode choice, with the Screen reader mode checkbox in the same group.
 3. The table of contents, under the heading Contents. It is a tree: one Tab stop, then Up and Down to move, Right and Left to open and close a part, Home and End, a letter to jump to an entry starting with it, and Enter to go there. The entry you are reading is marked as current.
 4. Where you are: the heading, page and time.
@@ -38,7 +40,7 @@ Every command is also in the menu bar. Press Alt or F10 to reach it, or Alt with
 
 ## Settings
 
-Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Changes take effect straight away, and AbleRead remembers them:
+Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **Reading aloud**, **Display**, **Navigation**, **Screen reader** and **General**. The tabs are one Tab stop: use Left and Right Arrow to move between them, and the tab's settings show straight away. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.

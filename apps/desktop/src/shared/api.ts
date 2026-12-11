@@ -92,6 +92,8 @@ export interface MenuEntry {
 /** The API the preload script exposes to the reader window as `window.reader`. */
 export interface ReaderApi {
   openBookDialog(): Promise<BookInfo | null>;
+  /** Opens the sample book that comes with AbleRead (text and recorded audio). */
+  openSampleBook(): Promise<BookInfo>;
   /** Fetches an online catalogue feed (OPDS) as text. */
   fetchCatalog(url: string): Promise<string>;
   /** Fetches a Sugamya Pustakalaya result page (XML); the path comes from sugamyaPath(). */

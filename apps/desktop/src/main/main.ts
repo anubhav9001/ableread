@@ -586,6 +586,14 @@ ipcMain.handle('open-book-dialog', async () => {
   }
 });
 
+ipcMain.handle('open-sample-book', () =>
+  loadBook(
+    app.isPackaged
+      ? path.join(process.resourcesPath, 'samples', 'sample-daisy202.zip')
+      : path.join(app.getAppPath(), 'samples', 'sample-daisy202.zip'),
+  ),
+);
+
 ipcMain.handle('app-version', () => app.getVersion());
 
 ipcMain.handle('initial-book', async () => {

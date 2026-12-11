@@ -74,6 +74,35 @@ const _defaults = <String, Object>{
   'highlightColour': 'yellow',
 };
 
+/// What [key] (a display choice, such as 'size') is now set to, as the reader sees it.
+String displayLabel(AppSettings settings, String key) {
+  final value = {..._defaults, ...settings.display}[key];
+  for (final (v, label) in displayChoices[key]!) {
+    if (v == value || (v is num && value is num && v.toDouble() == value.toDouble())) return label;
+  }
+  return '$value';
+}
+
+/// Asks for one display choice (Settings shows text size and colours itself) and saves it.
+Future<void> chooseDisplay(BuildContext context, AppSettings settings, String key, String title) async {
+  final d = {..._defaults, ...settings.display};
+  final current = d[key];
+  final chosen = await showDialog<Object>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        for (final (value, label) in displayChoices[key]!)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, value),
+            child: Text(value == current ? '$label (current)' : label),
+          ),
+      ],
+    ),
+  );
+  if (chosen != null) settings.display = {...d, key: chosen};
+}
+
 /// Settings, Display: how the book's text looks. Each choice is saved at once; the reader applies
 /// them when you go back to the book.
 class DisplaySettingsScreen extends StatefulWidget {
@@ -158,6 +187,10 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
           value: _d[key] == true,
           onChanged: (on) => _set(key, on),
         );
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+          child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+        );
     return Scaffold(
       appBar: AppBar(title: const Text('Display')),
       body: ScrollingPage(
@@ -166,23 +199,29 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
             padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text("How the book's text looks. Changes are saved at once and show when you go back to the book."),
           ),
-          choice('font', 'Typeface'),
+          section('Text'),
           choice('size', 'Text size'),
+          choice('font', 'Typeface'),
           toggle('bold', 'Bold text'),
-          choice('line', 'Line spacing'),
-          choice('word', 'Space between words'),
-          choice('letter', 'Space between letters'),
-          choice('width', 'Line length and margins'),
-          toggle('justify', "Keep the book's justified text", 'Lines spread to both edges'),
+          section('Colours'),
           choice('colours', 'Text and background colours'),
           if (_d['colours'] == 'custom') ...[
             ListTile(title: const Text('Text colour'), subtitle: Text(_colourName('${_d['fg']}')), onTap: () => _chooseColour('fg', 'Text colour')),
             ListTile(
                 title: const Text('Background colour'), subtitle: Text(_colourName('${_d['bg']}')), onTap: () => _chooseColour('bg', 'Background colour')),
           ],
-          toggle('hidePages', 'Hide printed page numbers in the text'),
+          section('Spacing and layout'),
+          choice('line', 'Line spacing'),
+          choice('word', 'Space between words'),
+          choice('letter', 'Space between letters'),
+          choice('width', 'Line length and margins'),
+          toggle('justify', "Keep the book's justified text", 'Lines spread to both edges'),
+          section('While reading aloud'),
           choice('highlight', 'Highlight while reading aloud'),
           choice('highlightColour', 'Highlight colour'),
+          section('Page numbers'),
+          toggle('hidePages', 'Hide printed page numbers in the text'),
+          const Divider(),
           ListTile(
             title: const Text('Reset display settings'),
             leading: const Icon(Icons.restart_alt),

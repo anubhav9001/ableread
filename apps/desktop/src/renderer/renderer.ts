@@ -65,6 +65,7 @@ import { LibraryView } from './library-view';
 import { MenuBar } from './menu-bar';
 import { NativeHost } from './native-host';
 import { openDialog } from './open-dialog';
+import { makeTabs } from './tabs';
 import { log } from './log';
 import { PlainReader } from './plain-reader';
 import { RecordedPlayer } from './recorded-player';
@@ -117,6 +118,7 @@ const ui = {
   text: $('ui-text'),
   plain: $<HTMLTextAreaElement>('ui-plain'),
   audioOnly: $('ui-audio-only'),
+  start: $('ui-start'),
   status: $('ui-status'),
   gotoDialog: $<HTMLDialogElement>('ui-goto-dialog'),
   gotoTimeDialog: $<HTMLDialogElement>('ui-goto-time-dialog'),
@@ -165,7 +167,8 @@ const settings: Settings = (() => {
     headingLevel: 0,
     voice: '',
     tocDepth: 0,
-    toolbarText: false,
+    // Labels next to the toolbar icons, so newcomers can tell the buttons apart; Settings can hide them.
+    toolbarText: true,
     openLast: false,
     nativeBox: true,
     skipSeconds: 10,
@@ -627,7 +630,7 @@ async function closeBook(): Promise<void> {
   blocksCache = undefined;
   clearHistory();
   ui.title.textContent = 'No book open';
-  ui.meta.textContent = 'Press Control B for My books, or Control O to open an EPUB or DAISY book.';
+  ui.meta.textContent = 'Open a book to start: the buttons below, or Control O to open a book, Control B for My books.';
   updateTitle();
   tocItems = [];
   ui.tocTree.replaceChildren();
@@ -963,6 +966,8 @@ function showingPlain(): boolean {
 
 /** Shows the formatted text, the plain-text box, or (audio only mode) neither. */
 function applyView(): void {
+  // With no book open, the start panel's choices take the place of the (empty) text.
+  ui.start.hidden = !!book;
   ui.text.hidden = mode === 'audio' || srMode;
   ui.plain.hidden = !showingPlain() || plain.usingNative;
   nativeHost?.setActive(showingPlain() && plain.usingNative);
@@ -2290,6 +2295,10 @@ function applyToolbarText(): void {
   document.querySelector('.ui-controls')?.classList.toggle('icons-only', !settings.toolbarText);
 }
 
+// Settings is in tabs (Reading aloud, Display, Navigation, Screen reader, General); it opens
+// on the tab last used.
+makeTabs($('ui-settings-tabs'), $('ui-settings-dialog'));
+
 function showSettings(): void {
   const dialog = $<HTMLDialogElement>('ui-settings-dialog');
   fillVoices();
@@ -2331,6 +2340,14 @@ function focusToc(): void {
 async function openFromDialog(): Promise<void> {
   const info = await window.reader.openBookDialog();
   if (info) await openBook(info);
+}
+
+async function openSample(): Promise<void> {
+  try {
+    await openBook(await window.reader.openSampleBook());
+  } catch (err) {
+    announce(`Could not open the sample book. ${err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)}`);
+  }
 }
 
 function handle(command: Command): void {
@@ -2530,6 +2547,10 @@ $('ui-set-sr').addEventListener('change', (e) => {
 ui.library.addEventListener('click', () => handle('library'));
 ui.open.addEventListener('click', () => handle('open'));
 ui.catalogs.addEventListener('click', () => handle('catalogs'));
+$('ui-start-open').addEventListener('click', () => handle('open'));
+$('ui-start-catalogs').addEventListener('click', () => handle('catalogs'));
+$('ui-start-library').addEventListener('click', () => handle('library'));
+$('ui-start-sample').addEventListener('click', () => void openSample());
 ui.play.addEventListener('click', () => handle('toggle-play'));
 ui.prevHeading.addEventListener('click', () => handle('prev-heading'));
 ui.prevPhrase.addEventListener('click', () => handle('prev-phrase'));

@@ -379,6 +379,50 @@ main {
   margin: 0;
 }
 
+/* With no book open: where the book comes from, as large labelled buttons. */
+.ui-start {
+  padding: 24px;
+  max-width: 44em;
+}
+
+.ui-start[hidden] {
+  display: none;
+}
+
+.ui-start h2 {
+  margin: 0 0 4px;
+}
+
+.ui-start p {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.ui-start-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16em, 1fr));
+  gap: 12px;
+}
+
+.ui-start-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 14px 16px;
+  font-size: 1.05em;
+  font-weight: 600;
+  text-align: start;
+}
+
+.ui-start-actions button span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9em;
+  font-weight: normal;
+  color: var(--muted);
+}
+
 #ui-text {
   flex: 1;
   overflow: auto;
@@ -674,6 +718,41 @@ dialog input {
 
 .ui-help td:nth-child(2) {
   white-space: nowrap;
+}
+
+/* Settings tabs: a row of tabs across the top; the chosen one joins its page below. */
+.ui-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ui-tabs [role='tab'] {
+  margin-bottom: -1px;
+  padding: 6px 16px;
+  border-radius: 6px 6px 0 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ui-tabs [role='tab'][aria-selected='true'] {
+  border-color: var(--border);
+  border-bottom-color: var(--bg);
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* The same height for every tab, so Close doesn't jump about. */
+.ui-tab-panel {
+  min-height: 22em;
+}
+
+.ui-tab-panel[hidden] {
+  display: none;
 }
 
 .ui-settings fieldset {
