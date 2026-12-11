@@ -11,8 +11,8 @@
     "samples": "node scripts/make-samples.mjs",
     "samples:test": "node scripts/make-test-samples.mjs",
     "smoke": "npm run build && electron . --smoke samples/sample-daisy202.zip",
-    "dist": "npm run build && electron-builder --win nsis --publish never",
-    "dist:arm64": "node scripts/arm64-deps.mjs && npm run build && electron-builder --win nsis --arm64 --publish never -c.nsis.artifactName=AbleRead-Setup-${version}-arm64.exe"
+    "dist": "node scripts/koffi-deps.mjs x64 && npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist:arm64": "node scripts/koffi-deps.mjs arm64 && npm run build && electron-builder --win nsis --arm64 --publish never -c.nsis.artifactName=AbleRead-Setup-${version}-arm64.exe"
   },
   "devDependencies": {
     "@ableread/engine": "*",
