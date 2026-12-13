@@ -6,6 +6,10 @@ AbleRead by Saksham (repository: ableread).
 
 An accessible book reader in the style of Thorium, connected to Sugamya Pustakalaya.
 
+**Translate AbleRead:** the apps are translated on [Hosted Weblate](https://hosted.weblate.org/engage/ableread/). Anyone can help; see [docs/translating.md](docs/translating.md).
+
+<a href="https://hosted.weblate.org/engage/ableread/"><img src="https://hosted.weblate.org/widget/ableread/svg-badge.svg" alt="Translation status on Hosted Weblate"></a>
+
 **Found a problem?** [Report it here](https://github.com/anubhav9001/ableread/issues/new?template=tester-feedback.yml).
 
 **Using or testing AbleRead?** Start with the [documentation](docs/README.md): guides for Android and Windows, keyboard shortcuts, FAQ, the testing guide and [release notes](docs/releases/README.md).

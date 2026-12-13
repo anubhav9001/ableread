@@ -167,6 +167,10 @@ async function collect() {
     }
   }
   for (const file of HTML) scanHtml(await readFile(path.join(root, file), 'utf8'), out);
+  // The same English as plain text and as a count: Weblate (i18next) would see one string twice.
+  for (const key of out.keys()) {
+    if (out.has(`${key}_one`) || out.has(`${key}_other`)) problems.push(`"${key}" is used both with t() and as the plural of tp(); use tp() everywhere`);
+  }
   return { english: Object.fromEntries([...out].sort(([a], [b]) => a.localeCompare(b, 'en'))), problems };
 }
 

@@ -176,7 +176,7 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
         context,
         left == 0
             ? t('Deleted {name}. No bookmarks left.', {'name': b.name})
-            : t('Deleted {name}. {count} left.', {'name': b.name, 'count': left}));
+            : tp('Deleted {name}. {count} left.', 'Deleted {name}. {count} left.', left, {'name': b.name}));
   }
 
   @override

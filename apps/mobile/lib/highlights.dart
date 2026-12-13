@@ -284,7 +284,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
         context,
         left == 0
             ? t('Deleted {colour} highlight. None left.', {'colour': colour})
-            : t('Deleted {colour} highlight. {count} left.', {'colour': colour, 'count': left}));
+            : tp('Deleted {colour} highlight. {count} left.', 'Deleted {colour} highlight. {count} left.', left, {'colour': colour}));
   }
 
   Future<void> _setShown(bool on) async {
