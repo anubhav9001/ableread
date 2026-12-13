@@ -2,6 +2,7 @@
 
 | Version | Date | Platforms | Notes |
 |---|---|---|---|
+| 0.15.0 | 13 December 2026 | Android, Windows | [Swipe gestures, TalkBack actions on the Play button, App language](0.15.0.md) |
 | 0.14.1 | 11 December 2026 | Android, Windows | [Easier first screen, fewer Tab stops in online libraries, Settings in tabs, simpler menus](0.14.1.md) |
 | 0.14.0 | 9 December 2026 | Android, Windows | [Right-to-left languages, reading-aloud controls, a voice for each language, the screen off, highlights and notes, answers](0.14.0.md) |
 | 0.13.0 | 4 December 2026 | Android, Windows | [The name AbleRead and its logo; reading aloud with a screen reader kept together](0.13.0.md) |
