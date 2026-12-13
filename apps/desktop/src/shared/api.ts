@@ -94,6 +94,10 @@ export interface ReaderApi {
   openBookDialog(): Promise<BookInfo | null>;
   /** Opens the sample book that comes with AbleRead (text and recorded audio). */
   openSampleBook(): Promise<BookInfo>;
+  /** The app's language: the reader's choice ("auto" follows Windows), the one in use, and the choices (issue #27). */
+  getLanguage(): Promise<LanguageInfo>;
+  /** Changes the app's language; the menus change at once, and the window applies the answer. */
+  setLanguage(choice: string): Promise<LanguageInfo>;
   /** Fetches an online catalogue feed (OPDS) as text. */
   fetchCatalog(url: string): Promise<string>;
   /** Fetches a Sugamya Pustakalaya result page (XML); the path comes from sugamyaPath(). */
@@ -168,4 +172,14 @@ export interface ReaderApi {
   };
   /** Gives the keyboard back to the page when the native box has it. */
   focusPage(why?: string): void;
+}
+
+/** The app's language (issue #27). */
+export interface LanguageInfo {
+  /** "auto" (follow Windows) or a language code. */
+  choice: string;
+  /** The language in use. */
+  language: string;
+  /** Languages with translations, each named in itself. */
+  available: { code: string; name: string }[];
 }

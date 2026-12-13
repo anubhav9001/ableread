@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'announcer.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
+import 'i18n.dart';
 import 'opds.dart';
 import 'text_direction.dart';
 
@@ -75,10 +76,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
         _next = feed.next;
         _error = null;
       });
-      _announce(bestDownload(feed) != null ? 'Book details' : '${_entries.length} items');
+      _announce(bestDownload(feed) != null ? t('Book details') : tp('{count} item', '{count} items', _entries.length));
     } catch (e) {
       if (!mounted) return;
-      final message = e is CatalogException ? e.message : 'Could not load the library: $e';
+      final message = e is CatalogException ? e.message : t('Could not load the library: {error}', {'error': e});
       if (_feed == null) {
         setState(() => _error = message);
       } else {
@@ -108,17 +109,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final terms = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Search ${widget.catalog.name}'),
+        title: Text(t('Search {library}', {'library': widget.catalog.name})),
         content: TextField(
           controller: controller,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(labelText: 'Title, author or subject'),
+          decoration: InputDecoration(labelText: t('Title, author or subject')),
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Search')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(t('Search'))),
         ],
       ),
     );
@@ -132,7 +133,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       _progress = (0, 0);
       _lastStep = 0;
     });
-    _announce("Downloading ${entry.title}. AbleRead will say how it's going.");
+    _announce(t("Downloading {title}. AbleRead will say how it's going.", {'title': entry.title}));
     final temp = await getTemporaryDirectory();
     final file = File(p.join(temp.path, 'download-${DateTime.now().microsecondsSinceEpoch}.epub'));
     var shown = DateTime.now();
@@ -164,7 +165,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _downloading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Download failed: {error}', {'error': e}))));
     } finally {
       if (await file.exists()) await file.delete();
     }
@@ -179,7 +180,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
         title: Text(download?.entry.title ?? feed?.title ?? widget.catalog.name, overflow: TextOverflow.ellipsis),
         actions: [
           if (widget.catalog.searchTemplate != null)
-            IconButton(tooltip: 'Search ${widget.catalog.name}', icon: const Icon(Icons.search), onPressed: _search),
+            IconButton(tooltip: t('Search {library}', {'library': widget.catalog.name}), icon: const Icon(Icons.search), onPressed: _search),
         ],
       ),
       bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
@@ -198,14 +199,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         _load(widget.url);
                       },
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Try again'),
+                      label: Text(t('Try again')),
                     ),
                   ],
                 ),
               ),
             )
           : feed == null
-              ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading'))
+              ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
               : download != null
                   ? _bookDetails(download.entry, download.link)
                   : _list(),
@@ -213,13 +214,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _list() {
-    if (_entries.isEmpty) return const Center(child: Text('Nothing found.'));
+    if (_entries.isEmpty) return Center(child: Text(t('Nothing found.')));
     return ListView.builder(
       itemCount: _entries.length + (_next != null ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _entries.length) {
           return ListTile(
-            title: Text(_loadingMore ? 'Loading more…' : 'More results'),
+            title: Text(_loadingMore ? t('Loading more…') : t('More results')),
             onTap: _loadingMore
                 ? null
                 : () {
@@ -240,13 +241,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _bookDetails(OpdsEntry entry, OpdsLink link) {
-    final size = link.length == null ? '' : ' (${(link.length! / 1024).round().clamp(1, 1 << 30)} KB)';
+    final size = link.length == null ? 0 : (link.length! / 1024).round().clamp(1, 1 << 30);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         BookText(entry.title, style: Theme.of(context).textTheme.headlineSmall),
-        if (entry.authors.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('By ${entry.authors.join(', ')}')),
-        if (entry.language != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Language: ${entry.language}')),
+        if (entry.authors.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t('By {authors}', {'authors': entry.authors.join(', ')}))),
+        if (entry.language != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(t('Language: {language}', {'language': entry.language}))),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: FilledButton.icon(
@@ -254,7 +255,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
             icon: _downloading
                 ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.download),
-            label: Text(_downloading ? 'Downloading…' : 'Download and open$size'),
+            label: Text(_downloading
+                ? t('Downloading…')
+                : link.length == null
+                    ? t('Download and open')
+                    : t('Download and open ({size} KB)', {'size': size})),
           ),
         ),
         if (_downloading) DownloadProgressBar(title: entry.title, received: _progress.$1, total: _progress.$2),

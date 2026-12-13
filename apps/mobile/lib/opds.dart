@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:xml/xml.dart';
 
+import 'i18n.dart';
+
 // OPDS 1.x catalogue feeds. Mirrors packages/engine/src/opds.ts, which the desktop app
 // uses; the mobile library screen has no WebView to run the shared engine in.
 
@@ -182,7 +184,7 @@ class CatalogClient {
 
   Future<HttpClientResponse> _get(String url, String accept) async {
     final uri = Uri.parse(url);
-    if (httpsOnly && uri.scheme != 'https') throw const CatalogException('Only secure (HTTPS) catalogues can be used.');
+    if (httpsOnly && uri.scheme != 'https') throw CatalogException(t('Only secure (HTTPS) catalogues can be used.'));
     for (var attempt = 0;; attempt++) {
       try {
         final request = await _client.getUrl(uri);
@@ -192,13 +194,13 @@ class CatalogClient {
         await response.drain<void>();
         if (!_busy.contains(response.statusCode) || attempt == 2) {
           throw CatalogException(_busy.contains(response.statusCode)
-              ? 'The library is busy right now (error ${response.statusCode}). Please try again in a minute.'
-              : 'The library answered with an error (${response.statusCode}).');
+              ? t('The library is busy right now (error {status}). Please try again in a minute.', {'status': response.statusCode})
+              : t('The library answered with an error ({status}).', {'status': response.statusCode}));
         }
       } on SocketException {
-        if (attempt == 2) throw const CatalogException('Could not reach the library. Check the internet connection.');
+        if (attempt == 2) throw CatalogException(t('Could not reach the library. Check the internet connection.'));
       } on TimeoutException {
-        if (attempt == 2) throw const CatalogException('The library took too long to answer. Please try again.');
+        if (attempt == 2) throw CatalogException(t('The library took too long to answer. Please try again.'));
       }
       await Future<void>.delayed(retryDelay * (attempt + 1));
     }

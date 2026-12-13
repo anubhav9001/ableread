@@ -5,6 +5,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'display_settings.dart';
+import 'i18n.dart';
 import 'scrolling_page.dart';
 
 /// Choices that hold for every book, kept on the phone between sessions.
@@ -55,6 +56,25 @@ class AppSettings {
   set screenReaderMode(bool value) => _prefs.setBool('screenReaderMode', value);
 
   /// Open the last book read when the app starts, instead of My books.
+  /// Swipes and two-finger taps on the book text (issue #33); never while TalkBack is on.
+  bool get gestures => _prefs.getBool('gestures') ?? true;
+  set gestures(bool value) => _prefs.setBool('gestures', value);
+
+  /// What a one-finger swipe left or right moves by: phrase, page or heading.
+  String get swipeMovesBy {
+    final v = _prefs.getString('swipeMovesBy');
+    return swipeChoices.contains(v) ? v! : 'phrase';
+  }
+
+  set swipeMovesBy(String value) => _prefs.setString('swipeMovesBy', value);
+  static const swipeChoices = ['phrase', 'page', 'heading'];
+
+  static String swipeLabel(String by) => switch (by) {
+        'page' => t('Page'),
+        'heading' => t('Heading'),
+        _ => t('Phrase'),
+      };
+
   bool get openLastBook => _prefs.getBool('openLastBook') ?? false;
   set openLastBook(bool value) => _prefs.setBool('openLastBook', value);
 
@@ -109,12 +129,12 @@ class AppSettings {
         if (!readSidebars) ...['sidebar', 'prodnote'],
       };
 
-  static String speedLabel(double r) => r == 1.0 ? 'Normal (1×)' : '$r×';
+  static String speedLabel(double r) => r == 1.0 ? t('Normal (1×)') : '$r×';
 
   static String depthLabel(int level) => switch (level) {
-        0 => 'All levels',
-        1 => 'Level 1 only',
-        _ => 'Levels 1 to $level',
+        0 => t('All levels'),
+        1 => t('Level 1 only'),
+        _ => t('Levels 1 to {level}', {'level': level}),
       };
 }
 
@@ -141,30 +161,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           for (final (value, label) in options)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, value),
-              child: Text(value == current ? '$label (current)' : label),
+              child: Text(value == current ? t('{choice} (current)', {'choice': label}) : label),
             ),
         ],
       ),
     );
   }
 
+  String _languageLabel(String choice) {
+    String name(String code) => availableLanguages.firstWhere((l) => l.code == code, orElse: () => AppLanguage(code, code)).name;
+    return choice == 'auto' ? t('Same as the phone ({language})', {'language': name(appLanguage.value)}) : name(choice);
+  }
+
+  // The app's language (issue #27); the whole app is built again in it.
+  Future<void> _chooseLanguage() async {
+    final choice = await _choose(
+      t('App language'),
+      [('auto', _languageLabel('auto')), for (final l in availableLanguages) (l.code, l.name)],
+      languageChoice,
+    );
+    if (choice != null && choice != languageChoice) await chooseLanguage(choice);
+  }
+
   Future<void> _chooseSpeed() async {
-    final r = await _choose('Reading speed', [for (final r in AppSettings.rates) (r, AppSettings.speedLabel(r))], _s.rate);
+    final r = await _choose(t('Reading speed'), [for (final r in AppSettings.rates) (r, AppSettings.speedLabel(r))], _s.rate);
     if (r != null) setState(() => _s.rate = r);
   }
 
   Future<void> _chooseSkip() async {
-    final s = await _choose('Skip back and forward by', [for (final s in AppSettings.skipChoices) (s, '$s seconds')], _s.skipSeconds);
+    final s = await _choose(t('Skip back and forward by'), [for (final s in AppSettings.skipChoices) (s, t('{seconds} seconds', {'seconds': s}))], _s.skipSeconds);
     if (s != null) setState(() => _s.skipSeconds = s);
   }
 
   Future<void> _chooseDepth() async {
-    final l = await _choose('Heading depth', [for (var l = 0; l <= 6; l++) (l, AppSettings.depthLabel(l))], _s.headingDepth);
+    final l = await _choose(t('Heading depth'), [for (var l = 0; l <= 6; l++) (l, AppSettings.depthLabel(l))], _s.headingDepth);
     if (l != null) setState(() => _s.headingDepth = l);
   }
 
   Future<void> _chooseContents() async {
-    final l = await _choose('Contents: levels listed', [for (var l = 0; l <= 3; l++) (l, AppSettings.depthLabel(l))], _s.contentsDepth);
+    final l = await _choose(t('Contents: levels listed'), [for (var l = 0; l <= 3; l++) (l, AppSettings.depthLabel(l))], _s.contentsDepth);
     if (l != null) setState(() => _s.contentsDepth = l);
   }
 
@@ -190,18 +225,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final chosen = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Voice for reading aloud'),
+        title: Text(t('Voice for reading aloud')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, automatic),
-            child: Text("Automatic (matches the book's language)${current == null ? ' (current)' : ''}"),
+            child: Text(current == null ? t("Automatic (matches the book's language) (current)") : t("Automatic (matches the book's language)")),
           ),
-          if (voices.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No voices were found on this phone.')),
+          if (voices.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(t('No voices were found on this phone.'))),
           for (final v in voices)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, {'name': v['name']!, 'locale': v['locale']!}),
-              child: Text('${v['locale']}: ${v['name']}${v['network'] != null ? ', needs internet' : ''}'
-                  '${current?['name'] == v['name'] ? ' (current)' : ''}'),
+              child: Text(() {
+                final name = v['network'] != null
+                    ? t('{language}: {voice}, needs internet', {'language': v['locale'], 'voice': v['name']})
+                    : '${v['locale']}: ${v['name']}';
+                return current?['name'] == v['name'] ? t('{choice} (current)', {'choice': name}) : name;
+              }()),
             ),
         ],
       ),
@@ -225,91 +264,114 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(t('Settings'))),
       body: ScrollingPage(
         children: [
-          section('Text and colours', "How the book's text looks"),
+          section(t('Text and colours'), t("How the book's text looks")),
           ListTile(
-            title: const Text('Text size'),
+            title: Text(t('Text size')),
             subtitle: Text(displayLabel(_s, 'size')),
             onTap: () async {
-              await chooseDisplay(context, _s, 'size', 'Text size');
+              await chooseDisplay(context, _s, 'size', t('Text size'));
               setState(() {});
             },
           ),
           ListTile(
-            title: const Text('Text and background colours'),
+            title: Text(t('Text and background colours')),
             subtitle: Text(displayLabel(_s, 'colours')),
             onTap: () async {
-              await chooseDisplay(context, _s, 'colours', 'Text and background colours');
+              await chooseDisplay(context, _s, 'colours', t('Text and background colours'));
               setState(() {});
             },
           ),
           ListTile(
-            title: const Text('More display options'),
-            subtitle: const Text('Typeface, bold, spacing, margins, your own colours, highlighting and page numbers'),
+            title: Text(t('More display options')),
+            subtitle: Text(t('Typeface, bold, spacing, margins, your own colours, highlighting and page numbers')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
               await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DisplaySettingsScreen(settings: _s)));
               setState(() {});
             },
           ),
-          section('Reading aloud', 'Speed and voice, for the phone voice and recorded audio'),
-          ListTile(title: const Text('Reading speed'), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),
+          section(t('Reading aloud'), t('Speed and voice, for the phone voice and recorded audio')),
+          ListTile(title: Text(t('Reading speed')), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),
           ListTile(
-            title: const Text('Voice for reading aloud'),
-            subtitle: Text(voice == null ? "Automatic (matches the book's language)" : '${voice['locale']}: ${voice['name']}'),
+            title: Text(t('Voice for reading aloud')),
+            subtitle: Text(voice == null ? t("Automatic (matches the book's language)") : '${voice['locale']}: ${voice['name']}'),
             onTap: _chooseVoice,
           ),
           ListTile(
-            title: const Text('Skip back and forward by'),
-            subtitle: Text('${_s.skipSeconds} seconds of recorded audio'),
+            title: Text(t('Skip back and forward by')),
+            subtitle: Text(t('{seconds} seconds of recorded audio', {'seconds': _s.skipSeconds})),
             onTap: _chooseSkip,
           ),
-          section('What is read aloud', 'Leave out parts of the book when reading aloud'),
+          section(t('What is read aloud'), t('Leave out parts of the book when reading aloud')),
           SwitchListTile(
-            title: const Text('Page numbers'),
+            title: Text(t('Page numbers')),
             value: _s.readPageNumbers,
             onChanged: (on) => setState(() => _s.readPageNumbers = on),
           ),
           SwitchListTile(
-            title: const Text('Footnotes and note references'),
+            title: Text(t('Footnotes and note references')),
             value: _s.readNotes,
             onChanged: (on) => setState(() => _s.readNotes = on),
           ),
           SwitchListTile(
-            title: const Text("Sidebars and producer's notes"),
+            title: Text(t("Sidebars and producer's notes")),
             value: _s.readSidebars,
             onChanged: (on) => setState(() => _s.readSidebars = on),
           ),
           SwitchListTile(
-            title: const Text('Picture descriptions'),
-            subtitle: const Text('Read by the device voice where a picture is'),
+            title: Text(t('Picture descriptions')),
+            subtitle: Text(t('Read by the device voice where a picture is')),
             value: _s.readPictures,
             onChanged: (on) => setState(() => _s.readPictures = on),
           ),
-          section('Navigation', 'How far the heading and contents commands go'),
+          section(t('Navigation'), t('How far the heading and contents commands go')),
           ListTile(
-            title: const Text('Heading depth'),
-            subtitle: Text('${AppSettings.depthLabel(_s.headingDepth)}. Next and previous heading stop at these.'),
+            title: Text(t('Heading depth')),
+            subtitle: Text(t('{depth}. Next and previous heading stop at these.', {'depth': AppSettings.depthLabel(_s.headingDepth)})),
             onTap: _chooseDepth,
           ),
           ListTile(
-            title: const Text('Contents: levels listed'),
+            title: Text(t('Contents: levels listed')),
             subtitle: Text(AppSettings.depthLabel(_s.contentsDepth)),
             onTap: _chooseContents,
           ),
-          section('Screen reader', 'For reading with TalkBack or VoiceOver'),
+          section(t('Screen reader'), t('For reading with TalkBack or VoiceOver')),
           SwitchListTile(
-            title: const Text('Screen reader mode'),
-            subtitle: const Text('The whole book as one page of plain text, for TalkBack and VoiceOver'),
+            title: Text(t('Screen reader mode')),
+            subtitle: Text(t('The whole book as one page of plain text, for TalkBack and VoiceOver')),
             value: _s.screenReaderMode,
             onChanged: (on) => setState(() => _s.screenReaderMode = on),
           ),
-          section('Starting the app'),
+          section(t('Touch gestures'), t('On the book text, when TalkBack is off')),
           SwitchListTile(
-            title: const Text('Open the last book when the app starts'),
-            subtitle: const Text('Instead of starting at My books'),
+            title: Text(t('Swipe gestures')),
+            subtitle: Text(t('Swipe left or right to move on or back. Swipe with two fingers to move by heading. Tap with two fingers to play or pause.')),
+            value: _s.gestures,
+            onChanged: (on) => setState(() => _s.gestures = on),
+          ),
+          if (_s.gestures)
+            ListTile(
+              title: Text(t('One-finger swipe moves by')),
+              subtitle: Text(AppSettings.swipeLabel(_s.swipeMovesBy)),
+              onTap: () async {
+                final by = await _choose(
+                    t('One-finger swipe moves by'), [for (final c in AppSettings.swipeChoices) (c, AppSettings.swipeLabel(c))], _s.swipeMovesBy);
+                if (by != null) setState(() => _s.swipeMovesBy = by);
+              },
+            ),
+          section(t('Language')),
+          ListTile(
+            title: Text(t('App language')),
+            subtitle: Text(_languageLabel(languageChoice)),
+            onTap: _chooseLanguage,
+          ),
+          section(t('Starting the app')),
+          SwitchListTile(
+            title: Text(t('Open the last book when the app starts')),
+            subtitle: Text(t('Instead of starting at My books')),
             value: _s.openLastBook,
             onChanged: (on) => setState(() => _s.openLastBook = on),
           ),

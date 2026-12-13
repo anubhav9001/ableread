@@ -40,6 +40,7 @@ import {
   showHighlights,
   fillAnswers,
   watchAnswers,
+  watchGestures,
   type Answers,
   type Highlight,
 } from '@ableread/web-view';
@@ -80,6 +81,11 @@ window.addEventListener('unhandledrejection', (e) =>
   post({ type: 'log', level: 'error', message: `Unhandled rejection: ${e.reason instanceof Error ? (e.reason.stack ?? e.reason.message) : String(e.reason)}` }),
 );
 const textEl = document.getElementById('text')!;
+
+// Swipes and two-finger taps on the text (issue #33), passed to the app, which decides what
+// they do. Off until the app turns them on (not with TalkBack, or when Settings turns them off).
+let gesturesOn = false;
+watchGestures(textEl, (gesture) => post({ type: 'gesture', gesture }), () => gesturesOn);
 
 // Display settings: the app's normal text is 19px times the phone's font scale (reader.css).
 let fontScale = 1;
@@ -521,6 +527,11 @@ const methods = {
    * Screen reader mode on or off: the whole book as one text-only page, or the formatted
    * chapter. Returns the current document and block so the app can carry on there.
    */
+  /** Swipe gestures on the text on or off (issue #33). */
+  setGestures(on: boolean) {
+    gesturesOn = on;
+  },
+
   async setTextOnly(on: boolean) {
     const path = view?.currentPath ?? null;
     const index = place;

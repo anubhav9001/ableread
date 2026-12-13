@@ -54,6 +54,8 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 - **Table of contents:** how many levels of the contents are shown open. You can still open any part with the Right arrow.
 - **Open the last book read when AbleRead starts:** instead of My books, AbleRead opens the book you read last, at your place.
 - **Use the Windows text box (screen reader mode):** on by default. The book text is a native Windows text box, which screen readers read fastest. Turn it off only if it causes a problem.
+- **Swipe gestures on the book text:** on by default. See [Touch screen and touchpad](#touch-screen-and-touchpad). **Swipe left or right moves by** chooses phrase, page or heading.
+- **App language** (General): the language of AbleRead's menus and window. Same as Windows, or a language chosen from the list.
 - **Show text on toolbar buttons:** the toolbar shows icons only unless this is on. Screen readers read each button's name either way.
 - **Screen reader mode.**
 
@@ -76,6 +78,18 @@ The **Playback** menu also has:
 - **Step out of table, list or note** (Ctrl+Shift+E): goes to what follows it.
 - **Read selected text** (Ctrl+Shift+Space): reads only the text you have selected.
 - **Sleep timer** (Ctrl+Shift+S): stops reading after the time you choose. Where am I? (Ctrl+I) shows the time left.
+
+### Touch screen and touchpad
+
+On a touch screen or a precision touchpad you can move through the book by swiping on its text:
+
+| Gesture | What it does |
+|---|---|
+| Swipe left / right (two fingers on a touchpad) | Next / previous phrase (or page or heading, as chosen in Settings) |
+| Swipe left / right with two fingers (touch screen) | Next / previous heading |
+| Tap with two fingers (touch screen) | Play or pause |
+
+Scrolling up and down works as usual. In a right-to-left book (Urdu, Arabic), swipe right to move on. The gestures are off while Narrator runs, because Narrator has its own touch gestures. Turn them off in Settings, under **Navigation**.
 
 ## Reading with NVDA or JAWS
 

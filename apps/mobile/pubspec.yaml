@@ -30,6 +30,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # The app in the reader's language (issue #27): Material's own words, and plural rules.
+  flutter_localizations:
+    sdk: flutter
+  intl: any
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -80,6 +84,8 @@ flutter:
     - assets/web/mathmaps/
     # The sample book on the empty My books screen (copied there by the web build).
     - assets/web/samples/
+    # Translations (locales/ at the repository root), copied by web/build.mjs.
+    - assets/web/locales/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

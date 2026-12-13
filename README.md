@@ -107,3 +107,9 @@ The reader picks EPUB 3 with images when offered, since it keeps image descripti
 
 Catalogue requests are HTTPS only and are made only when the user searches, browses or
 downloads; the apps never crawl or pre-fetch (Gutenberg's site is meant for human visitors).
+
+## Licence
+
+AbleRead is open source under the [Apache License 2.0](LICENSE). Copyright 2026 Saksham Trust; see [NOTICE](NOTICE).
+Contributions, translations included, are accepted under the same licence (section 5 of the licence).
+Third-party libraries keep their own licences.

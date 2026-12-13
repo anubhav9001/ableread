@@ -7,17 +7,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'announcer.dart';
 import 'app_log.dart';
 import 'bookmarks.dart' show compareOrder;
+import 'i18n.dart';
 import 'text_direction.dart';
 
 /// The highlight colours, in the order they are offered, with their names as read out and the
-/// background they have in the text (web-view, display.ts).
-const highlightColours = <(String id, String name, Color colour)>[
-  ('yellow', 'Yellow', Color(0xFFFFF176)),
-  ('green', 'Green', Color(0xFFA5E8B0)),
-  ('blue', 'Blue', Color(0xFFA8DCFA)),
-  ('pink', 'Pink', Color(0xFFF8BBD0)),
-  ('orange', 'Orange', Color(0xFFFFCC80)),
-];
+/// background they have in the text (web-view, display.ts). A getter, so the names are in the
+/// reader's language.
+List<(String id, String name, Color colour)> get highlightColours => [
+      ('yellow', t('Yellow'), const Color(0xFFFFF176)),
+      ('green', t('Green'), const Color(0xFFA5E8B0)),
+      ('blue', t('Blue'), const Color(0xFFA8DCFA)),
+      ('pink', t('Pink'), const Color(0xFFF8BBD0)),
+      ('orange', t('Orange'), const Color(0xFFFFCC80)),
+    ];
 
 String colourName(String id) => highlightColours.firstWhere((c) => c.$1 == id, orElse: () => highlightColours.first).$2;
 Color colourOf(String id) => highlightColours.firstWhere((c) => c.$1 == id, orElse: () => highlightColours.first).$3;
@@ -76,7 +78,7 @@ class Highlight {
   /// The words, cut to about [max] characters.
   String snippet([int max = 80]) {
     final words = text;
-    if (words.isEmpty) return times == null ? 'Narration' : 'Narration, $times';
+    if (words.isEmpty) return times == null ? t('Narration') : t('Narration, {times}', {'times': times});
     if (words.length <= max) return words;
     final cut = words.lastIndexOf(' ', max);
     return '${words.substring(0, cut > max ~/ 2 ? cut : max)}…';
@@ -106,7 +108,10 @@ String sentences(List<String?> parts) {
 
 /// "Yellow: the words. Note: …", as said in the list.
 String describeHighlight(Highlight h, [int max = 80]) =>
-    sentences(['${colourName(h.colour)}: ${h.snippet(max)}', if (h.note.isNotEmpty) 'Note: ${h.note}']);
+    sentences([
+      t('{colour}: {words}', {'colour': colourName(h.colour), 'words': h.snippet(max)}),
+      if (h.note.isNotEmpty) t('Note: {note}', {'note': h.note}),
+    ]);
 
 /// One book's highlights, kept on the phone; and whether highlights are shown in the text.
 class HighlightStore {
@@ -164,7 +169,7 @@ Future<({String colour, String note})?> askHighlight(BuildContext context,
           children: [
             BookText(words),
             const SizedBox(height: 12),
-            Semantics(header: true, child: Text('Colour', style: Theme.of(context).textTheme.titleSmall)),
+            Semantics(header: true, child: Text(t('Colour'), style: Theme.of(context).textTheme.titleSmall)),
             RadioGroup<String>(
               groupValue: chosen,
               onChanged: (v) => setState(() => chosen = v ?? chosen),
@@ -192,12 +197,12 @@ Future<({String colour, String note})?> askHighlight(BuildContext context,
               minLines: 2,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Note (optional)', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: t('Note (optional)'), border: const OutlineInputBorder()),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
           TextButton(
               onPressed: () => Navigator.pop(context, (colour: chosen, note: controller.text.trim())), child: Text(action)),
         ],
@@ -251,7 +256,7 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
 
   Future<void> _edit(Highlight h) async {
     final result = await askHighlight(context,
-        title: 'Change highlight', action: 'Save', words: h.snippet(160), colour: h.colour, note: h.note);
+        title: t('Change highlight'), action: t('Save'), words: h.snippet(160), colour: h.colour, note: h.note);
     if (result == null || !mounted) return;
     setState(() {
       h.colour = result.colour;
@@ -259,7 +264,13 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     });
     await widget.store.save(_list!);
     widget.onChanged?.call();
-    if (mounted) _announcer.say(context, 'Saved: ${colourName(h.colour)}${h.note.isEmpty ? '' : ', with a note'}');
+    if (mounted) {
+      _announcer.say(
+          context,
+          h.note.isEmpty
+              ? t('Saved: {colour}', {'colour': colourName(h.colour)})
+              : t('Saved: {colour}, with a note', {'colour': colourName(h.colour)}));
+    }
   }
 
   Future<void> _delete(Highlight h) async {
@@ -268,14 +279,19 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     widget.onChanged?.call();
     if (!mounted) return;
     final left = _visible.length;
-    _announcer.say(context, 'Deleted ${colourName(h.colour).toLowerCase()} highlight. ${left == 0 ? 'None left.' : '$left left.'}');
+    final colour = colourName(h.colour).toLowerCase();
+    _announcer.say(
+        context,
+        left == 0
+            ? t('Deleted {colour} highlight. None left.', {'colour': colour})
+            : t('Deleted {colour} highlight. {count} left.', {'colour': colour, 'count': left}));
   }
 
   Future<void> _setShown(bool on) async {
     setState(() => _shown = on);
     await HighlightStore.setShown(on);
     widget.onChanged?.call();
-    if (mounted) _announcer.say(context, on ? 'Highlights shown in the text' : 'Highlights hidden in the text. They are still kept here.');
+    if (mounted) _announcer.say(context, on ? t('Highlights shown in the text') : t('Highlights hidden in the text. They are still kept here.'));
   }
 
   Future<void> _export() async {
@@ -284,30 +300,32 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     final format = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Export highlights and notes as'),
+        title: Text(t('Export highlights and notes as')),
         children: [
-          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'html'), child: const Text('Web page (opens in a browser or Word)')),
-          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'text'), child: const Text('Text file')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'html'), child: Text(t('Web page (opens in a browser or Word)'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 'text'), child: Text(t('Text file'))),
         ],
       ),
     );
     if (format == null || !mounted) return;
     try {
       final content = await widget.export(list, format);
-      final name = '${widget.bookTitle.replaceAll(RegExp(r'[\\/:*?"<>|]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()} - highlights';
+      final name = t('{title} - highlights', {
+        'title': widget.bookTitle.replaceAll(RegExp(r'[\\/:*?"<>|]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()
+      });
       final uri = await FilePicker.saveFile(
         fileName: '${name.length > 90 ? name.substring(0, 90) : name}.${format == 'html' ? 'html' : 'txt'}',
         // A byte order mark, so other apps read Hindi and other scripts correctly.
         bytes: utf8.encode('﻿$content'),
         mimeType: format == 'html' ? 'text/html' : 'text/plain',
-        dialogTitle: 'Export highlights and notes',
+        dialogTitle: t('Export highlights and notes'),
       );
       if (uri == null || !mounted) return;
       AppLog.info('highlights', 'Exported ${list.length} highlights');
-      _announcer.say(context, 'Saved ${list.length} highlight${list.length == 1 ? '' : 's'}.');
+      _announcer.say(context, tp('Saved {count} highlight.', 'Saved {count} highlights.', list.length));
     } catch (e) {
       AppLog.write('error', 'highlights', 'Export failed: $e');
-      if (mounted) _announcer.say(context, 'The highlights could not be saved.');
+      if (mounted) _announcer.say(context, t('The highlights could not be saved.'));
     }
   }
 
@@ -317,25 +335,25 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
     final list = _visible;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Highlights and notes'),
+        title: Text(t('Highlights and notes')),
         actions: [
           if (all != null && all.isNotEmpty)
-            IconButton(icon: const Icon(Icons.save_alt), tooltip: 'Export highlights and notes', onPressed: _export),
+            IconButton(icon: const Icon(Icons.save_alt), tooltip: t('Export highlights and notes'), onPressed: _export),
         ],
       ),
       body: Column(
         children: [
           AnnouncementRegion(announcer: _announcer),
-          SwitchListTile(title: const Text('Show highlights in the text'), value: _shown, onChanged: _setShown),
+          SwitchListTile(title: Text(t('Show highlights in the text')), value: _shown, onChanged: _setShown),
           if (all != null && all.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: DropdownButtonFormField<String>(
                 initialValue: _filter,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Show'),
+                decoration: InputDecoration(labelText: t('Show')),
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('All colours')),
+                  DropdownMenuItem(value: '', child: Text(t('All colours'))),
                   for (final (id, name, _) in highlightColours) DropdownMenuItem(value: id, child: Text(name)),
                 ],
                 onChanged: (v) => setState(() => _filter = v ?? ''),
@@ -343,16 +361,17 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
             ),
           Expanded(
             child: all == null
-                ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading highlights'))
+                ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading highlights')))
                 : list.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(
                               all.isEmpty
-                                  ? 'No highlights in this book yet. While reading, select some text (or go to a paragraph) '
-                                      'and choose Add highlight or note in the More reading options menu.'
-                                  : 'No ${colourName(_filter).toLowerCase()} highlights. Choose All colours to see the others.',
+                                  ? t('No highlights in this book yet. While reading, select some text (or go to a paragraph) '
+                                      'and choose Add highlight or note in the More reading options menu.')
+                                  : t('No {colour} highlights. Choose All colours to see the others.',
+                                      {'colour': colourName(_filter).toLowerCase()}),
                               textAlign: TextAlign.center),
                         ),
                       )
@@ -372,11 +391,11 @@ class _HighlightsScreenState extends State<HighlightsScreen> {
                             subtitle: h.where.isEmpty ? null : Text(h.where),
                             onTap: () => Navigator.pop(context, h),
                             trailing: PopupMenuButton<String>(
-                              tooltip: 'Options for ${colourName(h.colour).toLowerCase()} highlight: ${h.snippet(40)}',
+                              tooltip: t('Options for {colour} highlight: {words}', {'colour': colourName(h.colour).toLowerCase(), 'words': h.snippet(40)}),
                               onSelected: (choice) => choice == 'edit' ? _edit(h) : _delete(h),
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'edit', child: Text('Change colour or note')),
-                                PopupMenuItem(value: 'delete', child: Text('Delete')),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(value: 'edit', child: Text(t('Change colour or note'))),
+                                PopupMenuItem(value: 'delete', child: Text(t('Delete'))),
                               ],
                             ),
                           );

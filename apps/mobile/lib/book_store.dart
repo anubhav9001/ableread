@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import 'i18n.dart';
+
 /// A book unpacked into the app's storage.
 class StoredBook {
   StoredBook({required this.id, required this.title, this.authors = const [], required this.addedAt, this.wrappedName});
@@ -65,7 +67,7 @@ class BookStore {
         final inner = wrappedBookPath(files);
         if (inner == null) break;
         wrappedName = p.posix.basenameWithoutExtension(inner);
-        if (!p.isWithin(target.path, p.join(target.path, inner))) throw const FormatException('Unsafe file path in archive.');
+        if (!p.isWithin(target.path, p.join(target.path, inner))) throw FormatException(t('Unsafe file path in archive.'));
         final unpacked = Directory('${target.path}.inner');
         if (await unpacked.exists()) await unpacked.delete(recursive: true);
         await extractFileToDisk(p.join(target.path, inner), unpacked.path);
@@ -73,9 +75,9 @@ class BookStore {
         await unpacked.rename(target.path);
         files = await listFiles(id);
       }
-      if (files.isEmpty) throw const FormatException('The file is empty or not a zip archive.');
+      if (files.isEmpty) throw FormatException(t('The file is empty or not a zip archive.'));
       for (final f in files) {
-        if (!p.isWithin(target.path, p.join(target.path, f))) throw const FormatException('Unsafe file path in archive.');
+        if (!p.isWithin(target.path, p.join(target.path, f))) throw FormatException(t('Unsafe file path in archive.'));
       }
     } catch (_) {
       if (await target.exists()) await target.delete(recursive: true);

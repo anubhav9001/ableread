@@ -3,13 +3,10 @@ import {
   SUGAMYA_PAGE_SIZE,
   parseSugamyaBooks,
   parseSugamyaNames,
-  sugamyaBookSummary,
-  sugamyaByLine,
   SUGAMYA_FORGOT_PASSWORD,
   SUGAMYA_JOIN,
   SUGAMYA_POPULAR_TIMES,
   SUGAMYA_SITE,
-  SUGAMYA_REQUEST_REFUSED,
   isSugamyaRequestAccepted,
   sugamyaFormatId,
   sugamyaFormatLabel,
@@ -18,7 +15,6 @@ import {
   sugamyaPopularQuery,
   sugamyaBookByTitle,
   sugamyaTitlesDiffer,
-  sugamyaWrongBookNote,
   isSugamyaInstantFormat,
   SUGAMYA_LINK_DAYS,
   SUGAMYA_BROWSE_FORMATS,
@@ -34,6 +30,7 @@ import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
 import { makeRovingList } from './roving-list';
 import { sayAfterFocus, sayStatus } from './status-speech';
+import { t, tp } from '../shared/i18n';
 
 interface Elements {
   dialog: HTMLDialogElement;
@@ -58,6 +55,9 @@ type View =
   | { kind: 'requests' };
 
 const NAME = 'Sugamya Pustakalaya';
+
+/** A format the library can be browsed by (SUGAMYA_BROWSE_FORMATS). */
+type BrowseFormat = { name: string; label: string; about?: string };
 
 /**
  * Browses Sugamya Pustakalaya in the Online libraries window: search by title or author,
@@ -87,7 +87,7 @@ export class SugamyaBrowser {
       if (!this.active) return;
       event.preventDefault();
       const terms = el.searchInput.value.trim();
-      if (terms) void this.show({ kind: 'list', title: `Search results for ${terms}`, query: { kind: 'search', terms } });
+      if (terms) void this.show({ kind: 'list', title: t('Search results for {terms}', { terms }), query: { kind: 'search', terms } });
     });
     el.back.addEventListener('click', () => {
       if (!this.active) return;
@@ -98,7 +98,7 @@ export class SugamyaBrowser {
   }
 
   open(): void {
-    this.el.searchLabel.textContent = `Search ${NAME} by title or author`;
+    this.el.searchLabel.textContent = t('Search Sugamya Pustakalaya by title or author');
     openDialog(this.el.dialog, () => null);
     this.history = [];
     void this.api.sugamya
@@ -121,7 +121,7 @@ export class SugamyaBrowser {
 
   private async show(view: View, remember = true): Promise<void> {
     this.shown++;
-    this.setStatus(view.kind === 'start' || view.kind === 'formats' ? '' : 'Loading…');
+    this.setStatus(view.kind === 'start' || view.kind === 'formats' ? '' : t('Loading…'));
     try {
       if (view.kind === 'start') this.renderStart();
       else if (view.kind === 'formats') this.renderFormats();
@@ -138,7 +138,7 @@ export class SugamyaBrowser {
       this.setStatus(errorMessage(err));
       const retry = document.createElement('button');
       retry.type = 'button';
-      retry.textContent = 'Try again';
+      retry.textContent = t('Try again');
       retry.addEventListener('click', () => void this.show(view, remember));
       this.el.results.replaceChildren(retry);
       retry.focus();
@@ -149,43 +149,49 @@ export class SugamyaBrowser {
   private renderStart(): void {
     this.el.heading.textContent = NAME;
     const intro = paragraph(
-      "India's accessible online library, from DAISY Forum of India. Search by title or author above, or browse below. Each list is one Tab stop: move through it with the Up and Down Arrow keys, and press Enter to choose.",
+      t(
+        "India's accessible online library, from DAISY Forum of India. Search by title or author above, or browse below. Each list is one Tab stop: move through it with the Up and Down Arrow keys, and press Enter to choose.",
+      ),
     );
     const list = document.createElement('ul');
     list.className = 'catalog-list';
     makeRovingList(list);
     list.append(
-      this.entry('Categories', 'Books by subject', () => this.show({ kind: 'list', title: 'Categories', query: { kind: 'categories' } })),
-      this.entry('School books by grade', 'From pre-kindergarten upwards', () =>
-        this.show({ kind: 'list', title: 'Grades', query: { kind: 'grades' } }),
+      this.entry(t('Categories'), t('Books by subject'), () => this.show({ kind: 'list', title: t('Categories'), query: { kind: 'categories' } })),
+      this.entry(t('School books by grade'), t('From pre-kindergarten upwards'), () =>
+        this.show({ kind: 'list', title: t('Grades'), query: { kind: 'grades' } }),
       ),
-      this.entry('Books by format', 'DAISY audio, EPUB text, braille and the other formats', () => this.show({ kind: 'formats' })),
-      this.entry('Popular books', `Downloaded ${SUGAMYA_POPULAR_TIMES} times or more in the past year`, () =>
-        this.show({ kind: 'list', title: 'Popular books', query: sugamyaPopularQuery() }),
+      this.entry(t('Books by format'), t('DAISY audio, EPUB text, braille and the other formats'), () => this.show({ kind: 'formats' })),
+      this.entry(t('Popular books'), t('Downloaded {count} times or more in the past year', { count: SUGAMYA_POPULAR_TIMES }), () =>
+        this.show({ kind: 'list', title: t('Popular books'), query: sugamyaPopularQuery() }),
       ),
-      this.entry('Latest books', 'Added in the last 15 days', () =>
-        this.show({ kind: 'list', title: 'Latest books', query: { kind: 'latest' } }),
+      this.entry(t('Latest books'), t('Added in the last 15 days'), () =>
+        this.show({ kind: 'list', title: t('Latest books'), query: { kind: 'latest' } }),
       ),
-      this.entry('My download requests', this.account ? 'Books you asked for, and downloading them' : 'Sign in first', () =>
+      this.entry(t('My download requests'), this.account ? t('Books you asked for, and downloading them') : t('Sign in first'), () =>
         this.show(this.account ? { kind: 'requests' } : { kind: 'account' }),
       ),
       this.account
-        ? this.entry('Your account', `Signed in as ${this.account.name || this.account.user}`, () => this.show({ kind: 'account' }))
-        : this.entry('Sign in', 'With your Sugamya Pustakalaya user ID or email, to download books', () => this.show({ kind: 'account' })),
+        ? this.entry(t('Your account'), t('Signed in as {name}', { name: this.account.name || this.account.user }), () => this.show({ kind: 'account' }))
+        : this.entry(t('Sign in'), t('With your Sugamya Pustakalaya user ID or email, to download books'), () => this.show({ kind: 'account' })),
     );
     this.el.results.replaceChildren(intro, list);
   }
 
   /** The formats AbleRead can open; choosing one lists the library's books in it. */
   private renderFormats(): void {
-    this.el.heading.textContent = 'Books by format';
+    this.el.heading.textContent = t('Books by format');
     const list = document.createElement('ul');
     list.className = 'catalog-list';
     makeRovingList(list);
     for (const format of SUGAMYA_BROWSE_FORMATS) {
-      list.append(this.entry(format.label, format.about, () => this.show({ kind: 'list', title: `${format.label} books`, query: { kind: 'format', name: format.name } })));
+      list.append(
+        this.entry(formatLabel(format), formatAbout(format), () =>
+          this.show({ kind: 'list', title: t('{format} books', { format: formatLabel(format) }), query: { kind: 'format', name: format.name } }),
+        ),
+      );
     }
-    this.el.results.replaceChildren(paragraph("Choose a format to list the library's books in it."), list);
+    this.el.results.replaceChildren(paragraph(t("Choose a format to list the library's books in it.")), list);
   }
 
   /** A page of books, or of category or grade names; "More results" adds the next page. */
@@ -196,7 +202,7 @@ export class SugamyaBrowser {
     makeRovingList(list);
     const more = document.createElement('button');
     more.type = 'button';
-    more.textContent = 'More results';
+    more.textContent = t('More results');
     let page = 0;
     let total = 0;
 
@@ -215,7 +221,7 @@ export class SugamyaBrowser {
         total = result.total;
         const missing: { id: string; li: HTMLLIElement }[] = [];
         for (const book of result.items) {
-          const li = this.entry(book.title, sugamyaBookSummary(book), () => this.show({ kind: 'book', id: book.id }));
+          const li = this.entry(book.title, bookSummary(book), () => this.show({ kind: 'book', id: book.id }));
           list.append(li);
           if (!book.format) missing.push({ id: book.id, li });
         }
@@ -227,17 +233,17 @@ export class SugamyaBrowser {
     await loadPage();
     this.el.heading.textContent = title;
     if (!list.children.length) {
-      this.el.results.replaceChildren(paragraph(query.kind === 'latest' ? 'No books were added in the last 15 days.' : 'Nothing found.'));
-      this.setStatus('Nothing found.');
+      this.el.results.replaceChildren(paragraph(query.kind === 'latest' ? t('No books were added in the last 15 days.') : t('Nothing found.')));
+      this.setStatus(t('Nothing found.'));
       return;
     }
     more.addEventListener('click', async () => {
       const before = list.children.length;
       more.disabled = true;
-      this.setStatus('Loading more…');
+      this.setStatus(t('Loading more…'));
       try {
         await loadPage();
-        this.setStatus(`${list.children.length} of ${total}`);
+        this.setStatus(t('{shown} of {total}', { shown: list.children.length, total }));
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
         this.setStatus(errorMessage(err));
@@ -247,18 +253,18 @@ export class SugamyaBrowser {
     // A format's books can be searched by title or author within that format.
     const format = query.kind === 'format' ? SUGAMYA_BROWSE_FORMATS.find((f) => f.name === query.name) : undefined;
     this.el.results.replaceChildren(...(format ? [this.formatSearchForm(format)] : []), list, more);
-    this.setStatus(`${title}: ${total} ${names ? 'items' : total === 1 ? 'book' : 'books'}`);
+    this.setStatus(names ? tp('{title}: {count} item', '{title}: {count} items', total, { title }) : tp('{title}: {count} book', '{title}: {count} books', total, { title }));
   }
 
   /** "Search DAISY audio books by title or author": a search within one format. */
-  private formatSearchForm(format: { name: string; label: string }, terms = ''): HTMLFormElement {
+  private formatSearchForm(format: BrowseFormat, terms = ''): HTMLFormElement {
     const form = document.createElement('form');
     form.className = 'catalog-format-search';
     form.setAttribute('role', 'search');
     const id = `ui-format-search-${this.shown}`;
     const label = document.createElement('label');
     label.htmlFor = id;
-    label.textContent = `Search ${format.label} books by title or author`;
+    label.textContent = t('Search {format} books by title or author', { format: formatLabel(format) });
     const input = document.createElement('input');
     input.id = id;
     input.type = 'search';
@@ -266,14 +272,14 @@ export class SugamyaBrowser {
     input.autocomplete = 'off';
     const go = document.createElement('button');
     go.type = 'submit';
-    go.textContent = 'Search';
+    go.textContent = t('Search');
     // Enter in the field searches; the button is for the mouse, so it isn't another Tab stop.
     go.tabIndex = -1;
     form.append(label, input, go);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const t = input.value.trim();
-      if (t) void this.show({ kind: 'formatSearch', format, terms: t });
+      const typed = input.value.trim();
+      if (typed) void this.show({ kind: 'formatSearch', format, terms: typed });
     });
     return form;
   }
@@ -282,19 +288,19 @@ export class SugamyaBrowser {
    * Books in one format whose title or author matches: the title and author searches, keeping
    * the books in that format (see sugamyaFormatSearchQueries), a page at a time.
    */
-  private async renderFormatSearch(format: { name: string; label: string }, terms: string): Promise<void> {
+  private async renderFormatSearch(format: BrowseFormat, terms: string): Promise<void> {
     const sources = sugamyaFormatSearchQueries(terms).map((query) => ({ query, page: 0, done: false }));
     const seen = new Set<string>();
     const list = document.createElement('ul');
     list.className = 'catalog-list';
     makeRovingList(list);
-    const more = this.button('More results', async () => {
+    const more = this.button(t('More results'), async () => {
       const before = list.children.length;
       more.disabled = true;
-      this.setStatus('Loading more…');
+      this.setStatus(t('Loading more…'));
       try {
         const added = await loadMore();
-        this.setStatus(added ? `${list.children.length} books` : 'No more books found.');
+        this.setStatus(added ? tp('{count} book', '{count} books', list.children.length) : t('No more books found.'));
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
         this.setStatus(errorMessage(err));
@@ -314,7 +320,7 @@ export class SugamyaBrowser {
             const key = `${book.id}|${book.format}`;
             if (seen.has(key)) continue;
             seen.add(key);
-            list.append(this.entry(book.title, sugamyaBookSummary(book), () => this.show({ kind: 'book', id: book.id })));
+            list.append(this.entry(book.title, bookSummary(book), () => this.show({ kind: 'book', id: book.id })));
             added++;
           }
         }
@@ -323,87 +329,103 @@ export class SugamyaBrowser {
       return added;
     };
     await loadMore();
-    this.el.heading.textContent = `${format.label} books: ${terms}`;
+    const label = formatLabel(format);
+    this.el.heading.textContent = t('{format} books: {terms}', { format: label, terms });
     const form = this.formatSearchForm(format, terms);
     if (!list.children.length) {
       const nothing = more.hidden
-        ? `No ${format.label} books found for ${terms}. The search looks in titles and authors.`
-        : `No ${format.label} books found for ${terms} yet. Choose More results to look further.`;
+        ? t('No {format} books found for {terms}. The search looks in titles and authors.', { format: label, terms })
+        : t('No {format} books found for {terms} yet. Choose More results to look further.', { format: label, terms });
       this.el.results.replaceChildren(form, paragraph(nothing), more);
       this.setStatus(nothing);
       return;
     }
     this.el.results.replaceChildren(form, list, more);
-    this.setStatus(`${list.children.length} ${format.label} ${list.children.length === 1 ? 'book' : 'books'} for ${terms}${more.hidden ? '' : ', more may follow'}.`);
+    const count = list.children.length;
+    this.setStatus(
+      more.hidden
+        ? tp('{count} {format} book for {terms}.', '{count} {format} books for {terms}.', count, { format: label, terms })
+        : tp('{count} {format} book for {terms}, more may follow.', '{count} {format} books for {terms}, more may follow.', count, { format: label, terms }),
+    );
   }
 
   private async renderBook(id: string): Promise<void> {
     const [book] = parseSugamyaBooks(browserPlatform, await this.fetch(sugamyaPath({ kind: 'book', id }))).items;
-    if (!book) throw new Error('This book could not be found in Sugamya Pustakalaya.');
+    if (!book) throw new Error(t('This book could not be found in Sugamya Pustakalaya.'));
     this.el.heading.textContent = book.title;
     const details = document.createElement('div');
     details.className = 'catalog-book';
-    if (book.author) details.append(paragraph(sugamyaByLine(book)));
-    if (book.publisher) details.append(paragraph(`Publisher: ${book.publisher}`));
-    if (book.language) details.append(paragraph(`Language: ${book.language}`));
+    if (book.author) details.append(paragraph(book.author === SUGAMYA_NOT_AVAILABLE ? t('Author: Not available') : t('By {authors}', { authors: book.author })));
+    if (book.publisher) details.append(paragraph(t('Publisher: {publisher}', { publisher: book.publisher })));
+    if (book.language) details.append(paragraph(t('Language: {language}', { language: book.language })));
     if (book.format === SUGAMYA_NOT_AVAILABLE) {
-      details.append(paragraph(`Format: ${SUGAMYA_NOT_AVAILABLE}`));
+      details.append(paragraph(t('Format: Not available')));
     } else if (book.format) {
       const label = sugamyaFormatLabel(book.format);
       details.append(
         paragraph(
           sugamyaFormatReadable(book.format)
-            ? `Format: ${label}. AbleRead can open this format.`
-            : `Format: ${label}. AbleRead can't open this format.`,
+            ? t('Format: {format}. AbleRead can open this format.', { format: label })
+            : t("Format: {format}. AbleRead can't open this format.", { format: label }),
         ),
       );
     }
-    if (book.size) details.append(paragraph(`Size: ${book.size}`));
-    if (book.isbn) details.append(paragraph(`ISBN: ${book.isbn}`));
+    if (book.size) details.append(paragraph(t('Size: {size}', { size: book.size })));
+    if (book.isbn) details.append(paragraph(t('ISBN: {isbn}', { isbn: book.isbn })));
     if (book.synopsis) details.append(paragraph(book.synopsis));
     this.el.results.replaceChildren(details, ...this.requestPart(book.id, book.title, book.format));
-    this.setStatus(`Book details: ${book.title}`);
+    this.setStatus(t('Book details: {title}', { title: book.title }));
   }
 
   /** "Ask for this book", or what stands in its way. */
   private requestPart(id: string, title: string, format: string): HTMLElement[] {
     if (!format || format === SUGAMYA_NOT_AVAILABLE || !sugamyaFormatReadable(format) || !sugamyaFormatId(format)) {
-      return [paragraph("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format.")];
+      return [paragraph(t("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format."))];
     }
     if (!this.account) {
       return [
-        paragraph('To download this book, sign in with your Sugamya Pustakalaya account.'),
-        this.button('Sign in to ask for this book', () => this.show({ kind: 'account' })),
+        paragraph(t('To download this book, sign in with your Sugamya Pustakalaya account.')),
+        this.button(t('Sign in to ask for this book'), () => this.show({ kind: 'account' })),
       ];
     }
-    const ask = this.button('Ask for this book', async () => {
+    const ask = this.button(t('Ask for this book'), async () => {
       ask.disabled = true;
-      this.setStatus('Asking Sugamya Pustakalaya…');
+      this.setStatus(t('Asking Sugamya Pustakalaya…'));
       try {
         const reply = await this.api.sugamya.request(id, format, title);
         const accepted = isSugamyaRequestAccepted(reply);
         // The library makes some formats in seconds: wait for the link and download, as if it were direct.
         const instant = accepted && isSugamyaInstantFormat(format);
         if (instant) {
-          this.setStatus(`Sugamya Pustakalaya is making ${title}. This usually takes a few seconds…`);
+          this.setStatus(t('Sugamya Pustakalaya is making {title}. This usually takes a few seconds…', { title }));
           if (await this.downloadWhenReady(title, format)) return;
         }
         const note = paragraph(
           instant
-            ? `${sentence(reply)} Sugamya Pustakalaya hasn't finished making it yet. When it's ready, it shows in ` +
-                'My download requests; download it from there.'
+            ? t(
+                "{reply} Sugamya Pustakalaya hasn't finished making it yet. When it's ready, it shows in " +
+                  'My download requests; download it from there.',
+                { reply: sentence(reply) },
+              )
             : accepted
-              ? `${sentence(reply)} Sugamya Pustakalaya prepares the book, which can take a few hours. When it's ready, ` +
-                  'it shows in My download requests (and the library sends you an email or SMS); download it from there.'
-              : `Sugamya Pustakalaya says: ${sentence(reply)} ${SUGAMYA_REQUEST_REFUSED}`,
+              ? t(
+                  "{reply} Sugamya Pustakalaya prepares the book, which can take a few hours. When it's ready, " +
+                    'it shows in My download requests (and the library sends you an email or SMS); download it from there.',
+                  { reply: sentence(reply) },
+                )
+              : t(
+                  "Sugamya Pustakalaya says: {reply} AbleRead can't get this copy from Sugamya Pustakalaya yet. " +
+                    'You can download it on the Sugamya Pustakalaya website, then open it in AbleRead.',
+                  { reply: sentence(reply) },
+                ),
         );
         note.tabIndex = -1;
-        if (accepted) ask.replaceWith(note, this.button('My download requests', () => this.show({ kind: 'requests' })));
-        else ask.replaceWith(note, this.button('Open the Sugamya Pustakalaya website', () => this.api.sugamya.openWebsite(SUGAMYA_SITE)));
+        if (accepted) ask.replaceWith(note, this.button(t('My download requests'), () => this.show({ kind: 'requests' })));
+        else ask.replaceWith(note, this.button(t('Open the Sugamya Pustakalaya website'), () => this.api.sugamya.openWebsite(SUGAMYA_SITE)));
         this.setStatus(reply);
         note.focus();
       } catch (err) {
-        this.setStatus(`${title}: ${errorMessage(err)}`);
+        this.setStatus(t('{title}: {reason}', { title, reason: errorMessage(err) }));
         ask.disabled = false;
       }
     });
@@ -413,17 +435,17 @@ export class SugamyaBrowser {
 
   /** Sign in, or (when signed in) who is signed in, with Sign out. */
   private renderAccount(): void {
-    this.el.heading.textContent = this.account ? 'Your Sugamya Pustakalaya account' : 'Sign in to Sugamya Pustakalaya';
+    this.el.heading.textContent = this.account ? t('Your Sugamya Pustakalaya account') : t('Sign in to Sugamya Pustakalaya');
     if (this.account) {
       this.el.results.replaceChildren(
-        paragraph(`Signed in as ${this.account.name || this.account.user} (${this.account.user}).`),
-        paragraph('AbleRead keeps your password encrypted on this computer, for this Windows user only.'),
-        this.button('My download requests', () => this.show({ kind: 'requests' })),
-        this.button('Sign out', async () => {
+        paragraph(t('Signed in as {name} ({user}).', { name: this.account.name || this.account.user, user: this.account.user })),
+        paragraph(t('AbleRead keeps your password encrypted on this computer, for this Windows user only.')),
+        this.button(t('My download requests'), () => this.show({ kind: 'requests' })),
+        this.button(t('Sign out'), async () => {
           await this.api.sugamya.signOut();
           this.account = null;
           await this.show({ kind: 'start' });
-          this.setStatus('Signed out of Sugamya Pustakalaya.');
+          this.setStatus(t('Signed out of Sugamya Pustakalaya.'));
         }),
       );
       return;
@@ -443,23 +465,23 @@ export class SugamyaBrowser {
       form.append(l, input);
       return input;
     };
-    const user = field('User ID or email', 'text', 'username');
-    const password = field('Password', 'password', 'current-password');
+    const user = field(t('User ID or email'), 'text', 'username');
+    const password = field(t('Password'), 'password', 'current-password');
     const submit = document.createElement('button');
     submit.type = 'submit';
-    submit.textContent = 'Sign in';
+    submit.textContent = t('Sign in');
     form.append(submit);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       submit.disabled = true;
-      this.setStatus('Signing in…');
+      this.setStatus(t('Signing in…'));
       try {
         this.account = await this.api.sugamya.signIn(user.value, password.value);
         password.value = '';
         // Back to where the reader was (a book's details, usually), now with Ask for this book.
         const previous = this.history.pop();
         await this.show(previous ?? { kind: 'start' }, false);
-        this.setStatus(`Signed in as ${this.account.name || this.account.user}.`);
+        this.setStatus(t('Signed in as {name}.', { name: this.account.name || this.account.user }));
       } catch (err) {
         this.setStatus(errorMessage(err));
         submit.disabled = false;
@@ -468,21 +490,21 @@ export class SugamyaBrowser {
       }
     });
     this.el.results.replaceChildren(
-      paragraph('Sign in with the user ID or email and password of your Sugamya Pustakalaya membership.'),
+      paragraph(t('Sign in with the user ID or email and password of your Sugamya Pustakalaya membership.')),
       form,
-      this.button('Forgot your password? (opens the Sugamya Pustakalaya website)', () => this.api.sugamya.openWebsite(SUGAMYA_FORGOT_PASSWORD)),
-      this.button('Not a member yet? Join on the Sugamya Pustakalaya website', () => this.api.sugamya.openWebsite(SUGAMYA_JOIN)),
+      this.button(t('Forgot your password? (opens the Sugamya Pustakalaya website)'), () => this.api.sugamya.openWebsite(SUGAMYA_FORGOT_PASSWORD)),
+      this.button(t('Not a member yet? Join on the Sugamya Pustakalaya website'), () => this.api.sugamya.openWebsite(SUGAMYA_JOIN)),
     );
   }
 
   /** The books the reader asked for; ready ones download into My books. */
   private async renderRequests(): Promise<void> {
     const requests = await this.api.sugamya.requests();
-    this.el.heading.textContent = 'My download requests';
-    const refresh = this.button('Refresh', () => this.show({ kind: 'requests' }, false));
+    this.el.heading.textContent = t('My download requests');
+    const refresh = this.button(t('Refresh'), () => this.show({ kind: 'requests' }, false));
     if (!requests.length) {
-      this.el.results.replaceChildren(paragraph('You have no download requests. Find a book and choose Ask for this book.'), refresh);
-      this.setStatus('No download requests.');
+      this.el.results.replaceChildren(paragraph(t('You have no download requests. Find a book and choose Ask for this book.')), refresh);
+      this.setStatus(t('No download requests.'));
       return;
     }
     const list = document.createElement('ul');
@@ -495,11 +517,11 @@ export class SugamyaBrowser {
     }
     const ready = requests.filter((r) => r.ready).length;
     this.el.results.replaceChildren(
-      paragraph('Choose a book that is ready to download it into My books and open it. Download links last 7 days.'),
+      paragraph(t('Choose a book that is ready to download it into My books and open it. Download links last 7 days.')),
       list,
       refresh,
     );
-    this.setStatus(`${requests.length} ${requests.length === 1 ? 'request' : 'requests'}, ${ready} ready to download.`);
+    this.setStatus(tp('{count} request, {ready} ready to download.', '{count} requests, {ready} ready to download.', requests.length, { ready }));
   }
 
   /** What choosing a download request does, by what Reader knows of it (sugamyaRequestsWithState). */
@@ -516,8 +538,11 @@ export class SugamyaBrowser {
       default:
         if (r.ready) return this.download(r.url, r.title);
         return this.setStatus(
-          `${r.title}: no download link yet. If you asked for it more than ${SUGAMYA_LINK_DAYS} days ago, the link has expired: ` +
-            'find the book and choose Ask for this book again.',
+          t(
+            '{title}: no download link yet. If you asked for it more than {days} days ago, the link has expired: ' +
+              'find the book and choose Ask for this book again.',
+            { title: r.title, days: SUGAMYA_LINK_DAYS },
+          ),
         );
     }
   }
@@ -527,8 +552,8 @@ export class SugamyaBrowser {
    * whenever the reader chooses a request), and downloads the book if it has become ready.
    */
   private async checkAgain(r: SugamyaRequest): Promise<void> {
-    if (this.downloading) return this.setStatus(`Still downloading ${this.downloading}.`);
-    this.setStatus(`${r.title}: checking with Sugamya Pustakalaya…`);
+    if (this.downloading) return this.setStatus(t('Still downloading {title}.', { title: this.downloading }));
+    this.setStatus(t('{title}: checking with Sugamya Pustakalaya…', { title: r.title }));
     const same = (x: SugamyaRequest) => norm(x.title) === norm(r.title) && norm(x.format) === norm(r.format);
     let now: SugamyaRequest | undefined;
     try {
@@ -540,7 +565,9 @@ export class SugamyaBrowser {
     if (now?.ready) return this.download(now.url, now.title);
     const status = now?.status.trim();
     this.setStatus(
-      `${r.title}: still being prepared${status ? ` (${status})` : ''}. Books with audio can take a few hours; choose it again later to check.`,
+      status
+        ? t('{title}: still being prepared ({status}). Books with audio can take a few hours; choose it again later to check.', { title: r.title, status })
+        : t('{title}: still being prepared. Books with audio can take a few hours; choose it again later to check.', { title: r.title }),
     );
   }
 
@@ -553,26 +580,30 @@ export class SugamyaBrowser {
 
   /** A format the library makes at once whose link expired: ask again, wait for the link, download. */
   private async renew(r: SugamyaRequest): Promise<void> {
-    if (this.downloading) return this.setStatus(`Still downloading ${this.downloading}.`);
+    if (this.downloading) return this.setStatus(t('Still downloading {title}.', { title: this.downloading }));
     this.downloading = r.title;
-    this.setStatus(`${r.title}: the download link expired. Asking Sugamya Pustakalaya for a new one…`);
+    this.setStatus(t('{title}: the download link expired. Asking Sugamya Pustakalaya for a new one…', { title: r.title }));
     try {
       const id = await this.bookIdFor(r);
       if (!id) {
         this.downloading = '';
-        return this.setStatus(`${r.title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.`);
+        return this.setStatus(
+          t("{title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.", {
+            title: r.title,
+          }),
+        );
       }
       const reply = await this.api.sugamya.request(id, r.format, r.title);
       if (!isSugamyaRequestAccepted(reply)) {
         this.downloading = '';
-        return this.setStatus(`${r.title}: Sugamya Pustakalaya says: ${reply}`);
+        return this.setStatus(t('{title}: Sugamya Pustakalaya says: {reply}', { title: r.title, reply }));
       }
       this.downloading = '';
       if (await this.downloadWhenReady(r.title, r.format)) return;
-      this.setStatus(`${r.title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.`);
+      this.setStatus(t("{title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.", { title: r.title }));
     } catch (err) {
       this.downloading = '';
-      this.setStatus(`${r.title}: ${errorMessage(err)}`);
+      this.setStatus(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
     }
   }
 
@@ -600,23 +631,26 @@ export class SugamyaBrowser {
 
   /** A format the library prepares over hours whose link expired: ask again. */
   private async askAgain(r: SugamyaRequest): Promise<void> {
-    this.setStatus(`${r.title}: the download link expired. Asking Sugamya Pustakalaya again…`);
+    this.setStatus(t('{title}: the download link expired. Asking Sugamya Pustakalaya again…', { title: r.title }));
     try {
       const id = await this.bookIdFor(r);
-      if (!id) return this.setStatus(`${r.title}: the download link expired. Search for the book and choose Ask for this book again.`);
+      if (!id) return this.setStatus(t('{title}: the download link expired. Search for the book and choose Ask for this book again.', { title: r.title }));
       const reply = await this.api.sugamya.request(id, r.format, r.title);
       this.setStatus(
         isSugamyaRequestAccepted(reply)
-          ? `${r.title}: the download link expired, so AbleRead asked for the book again. Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.`
-          : `${r.title}: Sugamya Pustakalaya says: ${reply}`,
+          ? t(
+              '{title}: the download link expired, so AbleRead asked for the book again. Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.',
+              { title: r.title },
+            )
+          : t('{title}: Sugamya Pustakalaya says: {reply}', { title: r.title, reply }),
       );
     } catch (err) {
-      this.setStatus(`${r.title}: ${errorMessage(err)}`);
+      this.setStatus(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
     }
   }
 
   private async download(url: string, title: string): Promise<void> {
-    if (this.downloading) return this.setStatus(`Still downloading ${this.downloading}.`);
+    if (this.downloading) return this.setStatus(t('Still downloading {title}.', { title: this.downloading }));
     this.downloading = title;
     this.progress.start(title, (message) => this.setStatus(message));
     try {
@@ -625,11 +659,13 @@ export class SugamyaBrowser {
       this.downloading = '';
       this.el.dialog.close();
       const got = info.metadata.title;
-      await this.onBook(info, got && sugamyaTitlesDiffer(title, got) ? sugamyaWrongBookNote(title, got) : undefined);
+      await this.onBook(info, got && sugamyaTitlesDiffer(title, got)
+          ? t('Sugamya Pustakalaya sent "{got}", not "{asked}", which you asked for. You may want to tell the library.', { got, asked: title })
+          : undefined);
     } catch (err) {
       this.progress.finish();
       this.downloading = '';
-      this.setStatus(`Download failed. ${errorMessage(err)}`);
+      this.setStatus(t('Download failed. {reason}', { reason: errorMessage(err) }));
     }
   }
 
@@ -655,7 +691,7 @@ export class SugamyaBrowser {
         try {
           const [book] = parseSugamyaBooks(browserPlatform, await this.fetch(sugamyaPath({ kind: 'book', id: next.id }))).items;
           const detail = next.li.querySelector('.catalog-entry-detail');
-          if (book && detail) detail.textContent = sugamyaBookSummary(book);
+          if (book && detail) detail.textContent = bookSummary(book);
         } catch {
           // The entry keeps what the search gave; the book's page still has every detail.
         }
@@ -669,11 +705,11 @@ export class SugamyaBrowser {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'catalog-entry';
-    const t = document.createElement('span');
-    t.className = 'catalog-entry-title';
-    t.textContent = title;
-    t.dir = 'auto';
-    button.append(t);
+    const name = document.createElement('span');
+    name.className = 'catalog-entry-title';
+    name.textContent = title;
+    name.dir = 'auto';
+    button.append(name);
     const d = document.createElement('span');
     d.className = 'catalog-entry-detail';
     d.textContent = detail;
@@ -699,15 +735,15 @@ function paragraph(text: string): HTMLParagraphElement {
 function requestDetail(r: SugamyaRequest): string {
   switch (r.state) {
     case 'ready':
-      return 'Ready to download';
+      return t('Ready to download');
     case 'renew':
-      return 'Download link expired. Choose it to download again';
+      return t('Download link expired. Choose it to download again');
     case 'preparing':
-      return r.status && !/^available/i.test(r.status) ? `Being prepared (${r.status})` : 'Being prepared';
+      return r.status && !/^available/i.test(r.status) ? t('Being prepared ({status})', { status: r.status }) : t('Being prepared');
     case 'expired':
-      return `Download link expired (links last ${SUGAMYA_LINK_DAYS} days). Choose it to ask again`;
+      return t('Download link expired (links last {days} days). Choose it to ask again', { days: SUGAMYA_LINK_DAYS });
     default:
-      return r.ready ? 'Ready to download' : r.status || 'No download link yet';
+      return r.ready ? t('Ready to download') : r.status || t('No download link yet');
   }
 }
 
@@ -715,3 +751,68 @@ const norm = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
 /** The library's replies sometimes lack a full stop ("…available for download"). */
 const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 const sameRequest = (a: { title: string; format: string }, b: { title: string; format: string }) => norm(a.title) === norm(b.title) && norm(a.format) === norm(b.format);
+
+/** A browse format's name in the app's language (the engine's labels are English). */
+function formatLabel(format: BrowseFormat): string {
+  switch (format.name) {
+    case 'DAISY Audio Only':
+      return t('DAISY audio');
+    case 'EPUB Text Only':
+      return t('EPUB text');
+    case 'Structured Epub without proofreading':
+      return t('Structured EPUB');
+    case 'DAISY Text Only':
+      return t('DAISY text');
+    case 'DAISY Multimedia':
+      return t('DAISY text and audio');
+    case 'EPUB Audio':
+      return t('EPUB audio');
+    case 'EPUB with Media Overlay':
+      return t('EPUB text and audio');
+    case 'Formatted Braille':
+      return t('Formatted braille');
+    case 'Braille with tactile':
+      return t('Braille with tactile graphics');
+    default:
+      return format.label;
+  }
+}
+
+/** What a browse format holds, in the app's language. */
+function formatAbout(format: BrowseFormat): string {
+  switch (format.name) {
+    case 'DAISY Audio Only':
+      return t('Recorded audio, about 19,000 books');
+    case 'EPUB Text Only':
+      return t('Text, ready in seconds, about 8,000 books');
+    case 'Structured Epub without proofreading':
+      return t('Text with headings, ready in seconds, about 1,700 books');
+    case 'DAISY Text Only':
+      return t('Text, about 800 books');
+    case 'DAISY Multimedia':
+      return t('Text with recorded audio, about 350 books');
+    case 'EPUB Audio':
+      return t('About 20 books');
+    case 'EPUB with Media Overlay':
+      return t('Text with recorded audio, about 10 books');
+    case 'Formatted Braille':
+      return t("About 1,200 books, for a braille display or embosser. AbleRead can't open braille files");
+    case 'Braille with tactile':
+      return t("About 2 books. AbleRead can't open braille files");
+    default:
+      return format.about ?? '';
+  }
+}
+
+/** A book's author, language and format, as the engine's sugamyaBookSummary says them, in the app's language. */
+function bookSummary(book: SugamyaBook): string {
+  const na = SUGAMYA_NOT_AVAILABLE;
+  return [
+    book.author === na ? t('Author not available') : book.author,
+    book.language === na ? t('Language not available') : book.language,
+    book.format === na ? t('Format not available') : book.format && sugamyaFormatLabel(book.format),
+  ]
+    .map((part) => part.replace(/\.+$/, ''))
+    .filter(Boolean)
+    .join('. ');
+}

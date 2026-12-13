@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:xml/xml.dart';
 
 import 'app_log.dart';
+import 'i18n.dart';
 import 'opds.dart';
 import 'sugamya.dart';
 
@@ -71,8 +72,8 @@ bool isSugamyaDownloadUrl(String url) {
   return uri != null && uri.scheme == 'https' && sugamyaHosts.contains(uri.host.toLowerCase()) && uri.userInfo.isEmpty;
 }
 
-const _linkProblem = "This download link isn't on Sugamya Pustakalaya's own website, so AbleRead won't send your password to it. "
-    'Download the book on the Sugamya Pustakalaya website, then open it in AbleRead.';
+String get _linkProblem => t("This download link isn't on Sugamya Pustakalaya's own website, so AbleRead won't send your password to it. "
+    'Download the book on the Sugamya Pustakalaya website, then open it in AbleRead.');
 
 /// A download link as the app will use it ([url]), or why it can't ([problem]); [shape] is the
 /// link without its file name (scheme, host, the first part of the path), safe for the log.
@@ -90,14 +91,14 @@ class SugamyaDownloadLink {
 SugamyaDownloadLink sugamyaDownloadLink(String raw) {
   final text = raw.trim();
   if (text.isEmpty) {
-    return const SugamyaDownloadLink(
-        problem: 'Sugamya Pustakalaya has not given a download link for this book yet. Try again later.', shape: '(none)');
+    return SugamyaDownloadLink(
+        problem: t('Sugamya Pustakalaya has not given a download link for this book yet. Try again later.'), shape: '(none)');
   }
   Uri uri;
   try {
     uri = Uri.parse('$sugamyaSite/').resolveUri(Uri.parse(Uri.encodeFull(text)));
   } on FormatException {
-    return const SugamyaDownloadLink(problem: _linkProblem, shape: '(not a link)');
+    return SugamyaDownloadLink(problem: _linkProblem, shape: '(not a link)');
   }
   final host = uri.host.toLowerCase();
   final shape = '${uri.scheme}://${uri.hasPort ? '${uri.host}:${uri.port}' : uri.host}'
@@ -106,8 +107,8 @@ SugamyaDownloadLink sugamyaDownloadLink(String raw) {
   if (uri.scheme == 'http' && sugamyaHosts.contains(host)) uri = uri.replace(scheme: 'https');
   if (uri.scheme == 'ftp') {
     return SugamyaDownloadLink(
-        problem: "Sugamya Pustakalaya gave an FTP link for this book, which AbleRead can't download. "
-            'Download it on the Sugamya Pustakalaya website, then open it in AbleRead.',
+        problem: t("Sugamya Pustakalaya gave an FTP link for this book, which AbleRead can't download. "
+            'Download it on the Sugamya Pustakalaya website, then open it in AbleRead.'),
         shape: shape);
   }
   if (!isSugamyaDownloadUrl(uri.toString())) return SugamyaDownloadLink(problem: _linkProblem, shape: shape);
@@ -282,7 +283,7 @@ List<SugamyaRequest> parseSugamyaRequests(String body) {
         final link = RegExp(r'^https?://', caseSensitive: false).hasMatch(url);
         final format = _text(r, 'download-format');
         return SugamyaRequest(
-          title: _text(r, 'title').isEmpty ? 'Untitled' : _text(r, 'title'),
+          title: _text(r, 'title').isEmpty ? t('Untitled') : _text(r, 'title'),
           format: RegExp(r'^N/?A$', caseSensitive: false).hasMatch(format) ? sugamyaNotAvailable : format,
           status: status,
           // The app checks the link is the library's own before sending the password with it.
@@ -297,12 +298,12 @@ List<SugamyaRequest> parseSugamyaRequests(String body) {
 bool isSugamyaRequestAccepted(String message) => RegExp('registered successfully', caseSensitive: false).hasMatch(message);
 
 /// What Reader adds when the library won't take a request for a copy (its own reply comes first).
-const sugamyaRequestRefused =
-    "AbleRead can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then add it with Add book.";
+String get sugamyaRequestRefused =>
+    t("AbleRead can't get this copy from Sugamya Pustakalaya yet. You can download it on the Sugamya Pustakalaya website, then add it with Add book.");
 
 /// What Reader says when the library doesn't accept the user ID or password.
-const sugamyaWrongPassword =
-    "Sugamya Pustakalaya didn't accept this user ID or password. Check them, or reset your password on the Sugamya Pustakalaya website.";
+String get sugamyaWrongPassword =>
+    t("Sugamya Pustakalaya didn't accept this user ID or password. Check them, or reset your password on the Sugamya Pustakalaya website.");
 
 /// Whether the library's message means the user ID or password was wrong ("Security Autentication Failed").
 bool isSugamyaAuthFailure(String? message) =>
@@ -315,14 +316,14 @@ String sugamyaAccountProblem(String call, int status) {
   if (status == 401 || status == 403) return sugamyaWrongPassword;
   if (call == 'getUserInfo') {
     return status == 404
-        ? "Sugamya Pustakalaya didn't recognise this user ID or email. Check it and try again."
-        : "Sugamya Pustakalaya couldn't sign you in right now (error $status). Try again later.";
+        ? t("Sugamya Pustakalaya didn't recognise this user ID or email. Check it and try again.")
+        : t("Sugamya Pustakalaya couldn't sign you in right now (error {status}). Try again later.", {'status': status});
   }
   if (call == 'raiseBookDownloadRequest') {
-    return "Sugamya Pustakalaya couldn't take the request for this book (error $status). "
-        'Try again later, or ask for it on the Sugamya Pustakalaya website.';
+    return t("Sugamya Pustakalaya couldn't take the request for this book (error {status}). "
+        'Try again later, or ask for it on the Sugamya Pustakalaya website.', {'status': status});
   }
-  return "Sugamya Pustakalaya couldn't do this right now (error $status). Try again later.";
+  return t("Sugamya Pustakalaya couldn't do this right now (error {status}). Try again later.", {'status': status});
 }
 
 /// Where the account is kept: the Android Keystore in the app, memory in tests.
@@ -418,7 +419,7 @@ class SugamyaAccount {
   /// Checks the user ID and password with the library and keeps them.
   Future<SugamyaAccountInfo> signIn(String user, String password) async {
     user = user.trim();
-    if (user.isEmpty || password.isEmpty) throw const CatalogException('Enter your user ID or email, and your password.');
+    if (user.isEmpty || password.isEmpty) throw CatalogException(t('Enter your user ID or email, and your password.'));
     final body = await _post('getUserInfo', user: user, password: password);
     final reader = parseSugamyaUser(body);
     if (reader == null) throw CatalogException(parseSugamyaMessage(body) ?? sugamyaAccountProblem('getUserInfo', 404));
@@ -444,13 +445,13 @@ class SugamyaAccount {
   Future<String> requestBook(String bookId, String format, {String title = ''}) async {
     final formatId = sugamyaFormatId(format);
     if (formatId == null) {
-      throw CatalogException("AbleRead doesn't know Sugamya Pustakalaya's format \"$format\", so it can't ask for this book.");
+      throw CatalogException(t("AbleRead doesn't know Sugamya Pustakalaya's format \"{format}\", so it can't ask for this book.", {'format': format}));
     }
     final body = await _post('raiseBookDownloadRequest', fields: {'bookId': bookId, 'formatId': '$formatId'});
     final message = parseSugamyaMessage(body);
     AppLog.info('sugamya', 'Requested book $bookId (format $formatId): ${message ?? 'no message'}');
     if (message == null) {
-      throw const CatalogException("Sugamya Pustakalaya didn't confirm the request. Check My download requests, or try again later.");
+      throw CatalogException(t("Sugamya Pustakalaya didn't confirm the request. Check My download requests, or try again later."));
     }
     if (title.isNotEmpty && _info != null && isSugamyaRequestAccepted(message)) {
       final now = DateTime.now();
@@ -512,13 +513,13 @@ class SugamyaAccount {
     try {
       response = await request.close().timeout(const Duration(seconds: 60));
     } on Object {
-      throw const CatalogException('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.');
+      throw CatalogException(t('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.'));
     }
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>();
       AppLog.info('sugamya', 'Download failed: HTTP ${response.statusCode}.');
       throw CatalogException(response.statusCode == 404 || response.statusCode == 410
-          ? 'This download link has expired (links last 7 days). Ask for the book again.'
+          ? t('This download link has expired (links last 7 days). Ask for the book again.')
           : sugamyaAccountProblem('download', response.statusCode));
     }
     final total = response.contentLength;
@@ -535,7 +536,7 @@ class SugamyaAccount {
       await sink.close();
       if (await file.exists()) await file.delete();
       AppLog.info('sugamya', 'Download interrupted after $received bytes.');
-      throw const CatalogException('The download was interrupted. Check the internet connection and try again.');
+      throw CatalogException(t('The download was interrupted. Check the internet connection and try again.'));
     }
     AppLog.info('sugamya', 'Downloaded $received bytes.');
   }
@@ -543,7 +544,7 @@ class SugamyaAccount {
   String _authorization([String? user, String? password]) {
     user ??= _info?.user ?? '';
     password ??= _password;
-    if (user.isEmpty || password.isEmpty) throw const CatalogException('Sign in to Sugamya Pustakalaya first.');
+    if (user.isEmpty || password.isEmpty) throw CatalogException(t('Sign in to Sugamya Pustakalaya first.'));
     return sugamyaAuthorization(user, password);
   }
 
@@ -552,7 +553,7 @@ class SugamyaAccount {
   /// like the Authorization header, without saying where they go; the key works either way, but
   /// asking for a book with them in the form only gave the library's error page.
   Future<String> _post(String call, {String? user, String? password, Map<String, String> fields = const {}}) async {
-    if (sugamyaApiKey.isEmpty) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
+    if (sugamyaApiKey.isEmpty) throw CatalogException(t("Sugamya Pustakalaya isn't set up in this copy of AbleRead."));
     final auth = _authorization(user, password);
     final HttpClientResponse response;
     try {
@@ -566,7 +567,7 @@ class SugamyaAccount {
       request.write(Uri(queryParameters: {...fields, 'strapikey': sugamyaApiKey}).query);
       response = await request.close().timeout(const Duration(seconds: 30));
     } on Object {
-      throw const CatalogException('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.');
+      throw CatalogException(t('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.'));
     }
     final body = await response.transform(utf8.decoder).join();
     // The library's replies are new to Reader: record what came back (never the request).
@@ -574,7 +575,7 @@ class SugamyaAccount {
     final sent = fields.entries.map((e) => '${e.key}=${e.value}').join(' ');
     AppLog.info('sugamya',
         '$call${sent.isEmpty ? '' : ' ($sent)'}: HTTP ${response.statusCode}, ${_isNalp(body) ? 'XML' : 'not XML'}${message == null ? '' : ', "$message"'}.');
-    if (isSugamyaAuthFailure(message)) throw const CatalogException(sugamyaWrongPassword);
+    if (isSugamyaAuthFailure(message)) throw CatalogException(sugamyaWrongPassword);
     if (response.statusCode != HttpStatus.ok || !_isNalp(body)) throw CatalogException(sugamyaAccountProblem(call, response.statusCode));
     return body;
   }
@@ -595,4 +596,4 @@ bool sugamyaTitlesDiffer(String asked, String got) {
 
 /// What Reader says when the library sent a different book.
 String sugamyaWrongBookNote(String asked, String got) =>
-    'Sugamya Pustakalaya sent "$got", not "$asked", which you asked for. You may want to tell the library.';
+    t('Sugamya Pustakalaya sent "{got}", not "{asked}", which you asked for. You may want to tell the library.', {'got': got, 'asked': asked});

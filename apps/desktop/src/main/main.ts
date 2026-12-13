@@ -2,11 +2,12 @@ import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ab
 import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { BookInfo, Command, MenuEntry, ModeState } from '../shared/api';
+import type { BookInfo, Command, LanguageInfo, MenuEntry, ModeState } from '../shared/api';
+import { availableLanguages, language, resolveLanguage, setLanguage, t } from '../shared/i18n';
 import { FileCache, mimeType, openContainer } from './book-files';
 import { Library } from './library';
 import { AppLog, isPreRelease } from './log';
@@ -58,11 +59,11 @@ async function loadBook(file: string): Promise<BookInfo> {
 ipcMain.handle('library-list', () => library?.list() ?? []);
 ipcMain.handle('library-open', async (_event, id: string) => {
   const file = await library?.fileFor(id);
-  if (!file) throw new Error('This book is no longer in My books.');
+  if (!file) throw new Error(t('This book is no longer in My books.'));
   try {
     return await loadBook(file);
   } catch {
-    throw new Error('The book file could not be opened. It may have been moved or deleted.');
+    throw new Error(t('The book file could not be opened. It may have been moved or deleted.'));
   }
 });
 ipcMain.handle('library-remove', (_event, id: string) => library?.remove(id));
@@ -74,22 +75,25 @@ const USER_AGENT = `AccessibleReader/${app.getVersion()} (desktop)`;
 /** "Busy" answers that are usually gone a moment later. */
 const BUSY = new Set([502, 503, 504]);
 
+/** The library's own error answer: not tried again. */
+class CatalogError extends Error {}
+
 /**
  * Catalogue traffic is HTTPS only and happens only when the reader asks for it. Busy
  * answers and network failures are tried twice more, waiting 2 then 4 seconds.
  */
 async function catalogFetch(url: string, accept: string): Promise<globalThis.Response> {
-  if (new URL(url).protocol !== 'https:') throw new Error('Only secure (HTTPS) catalogues can be used.');
+  if (new URL(url).protocol !== 'https:') throw new Error(t('Only secure (HTTPS) catalogues can be used.'));
   for (let attempt = 0; ; attempt++) {
     let failure: string;
     try {
       const response = await net.fetch(url, { headers: { 'user-agent': USER_AGENT, accept }, signal: AbortSignal.timeout(30000) });
       if (response.ok) return response;
-      if (!BUSY.has(response.status)) throw new Error(`The library answered with an error (${response.status}).`);
-      failure = `The library is busy right now (error ${response.status}). Please try again in a minute.`;
+      if (!BUSY.has(response.status)) throw new CatalogError(t('The library answered with an error ({status}).', { status: response.status }));
+      failure = t('The library is busy right now (error {status}). Please try again in a minute.', { status: response.status });
     } catch (err) {
-      if (err instanceof Error && err.message.startsWith('The library answered')) throw err;
-      failure = 'Could not reach the library. Check the internet connection and try again.';
+      if (err instanceof CatalogError) throw err;
+      failure = t('Could not reach the library. Check the internet connection and try again.');
     }
     log.info('network', `Catalogue request failed (attempt ${attempt + 1}): ${failure}`);
     if (attempt === 2) throw new Error(failure);
@@ -106,11 +110,11 @@ ipcMain.handle('catalog-fetch', async (_event, url: string) =>
 declare const __SUGAMYA_API_KEY__: string;
 
 ipcMain.handle('sugamya-fetch', async (_event, path: string) => {
-  if (!__SUGAMYA_API_KEY__) throw new Error("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
-  if (!isSugamyaPath(path)) throw new Error('That is not a Sugamya Pustakalaya request.');
+  if (!__SUGAMYA_API_KEY__) throw new Error(t("Sugamya Pustakalaya isn't set up in this copy of AbleRead."));
+  if (!isSugamyaPath(path)) throw new Error(t('That is not a Sugamya Pustakalaya request.'));
   const url = `${SUGAMYA_API}/${path}?API_key=${encodeURIComponent(__SUGAMYA_API_KEY__)}`;
   const body = await (await catalogFetch(url, 'application/xml')).text();
-  if (/Don't have access/i.test(body)) throw new Error("Sugamya Pustakalaya didn't allow this request.");
+  if (/Don't have access/i.test(body)) throw new Error(t("Sugamya Pustakalaya didn't allow this request."));
   return body;
 });
 
@@ -251,109 +255,117 @@ function buildMenu(): void {
 
   const template: MenuItemConstructorOptions[] = [
     {
-      label: '&File',
+      label: t('&File'),
       submenu: [
-        item('&My books…', 'library', 'CmdOrCtrl+B'),
-        item('&Open book…', 'open', 'CmdOrCtrl+O'),
-        item('Online &libraries…', 'catalogs', 'CmdOrCtrl+L'),
-        item('&Close book', 'close-book', 'CmdOrCtrl+W'),
-        item('Book &information…', 'book-info', 'CmdOrCtrl+Shift+I'),
+        item(t('&My books…'), 'library', 'CmdOrCtrl+B'),
+        item(t('&Open book…'), 'open', 'CmdOrCtrl+O'),
+        item(t('Online &libraries…'), 'catalogs', 'CmdOrCtrl+L'),
+        item(t('&Close book'), 'close-book', 'CmdOrCtrl+W'),
+        item(t('Book &information…'), 'book-info', 'CmdOrCtrl+Shift+I'),
         { type: 'separator' },
-        item('&Settings…', 'settings', 'CmdOrCtrl+,'),
+        item(t('&Settings…'), 'settings', 'CmdOrCtrl+,'),
         { type: 'separator' },
-        { role: 'quit', label: 'E&xit' },
+        { role: 'quit', label: t('E&xit') },
       ],
     },
     {
-      label: '&Reading',
+      label: t('&Reading'),
       submenu: [
-        radio('mode-text', '&Text only', 'mode-text', 'CmdOrCtrl+1'),
-        radio('mode-audio', '&Audio only', 'mode-audio', 'CmdOrCtrl+2'),
-        radio('mode-textAudio', 'Text &and audio', 'mode-textAudio', 'CmdOrCtrl+3'),
+        radio('mode-text', t('&Text only'), 'mode-text', 'CmdOrCtrl+1'),
+        radio('mode-audio', t('&Audio only'), 'mode-audio', 'CmdOrCtrl+2'),
+        radio('mode-textAudio', t('Text &and audio'), 'mode-textAudio', 'CmdOrCtrl+3'),
         { type: 'separator' },
-        item('&Faster', 'faster', 'CmdOrCtrl+]'),
-        item('&Slower', 'slower', 'CmdOrCtrl+['),
+        item(t('&Faster'), 'faster', 'CmdOrCtrl+]'),
+        item(t('&Slower'), 'slower', 'CmdOrCtrl+['),
       ],
     },
     {
-      label: '&Playback',
+      label: t('&Playback'),
       submenu: [
-        item('&Play or pause', 'toggle-play', 'CmdOrCtrl+Space'),
+        item(t('&Play or pause'), 'toggle-play', 'CmdOrCtrl+Space'),
         { type: 'separator' },
-        item('&Next phrase', 'next-phrase', 'Alt+Right'),
-        item('P&revious phrase', 'prev-phrase', 'Alt+Left'),
+        item(t('&Next phrase'), 'next-phrase', 'Alt+Right'),
+        item(t('P&revious phrase'), 'prev-phrase', 'Alt+Left'),
         // Shown here but handled by the page (see renderer.ts), so in the book's text box in
         // screen reader mode they are left to the screen reader's own sentence commands.
         // Alt+Down and Alt+Up work too, when the screen reader leaves them (see renderer.ts).
-        { ...item('Next &heading', 'next-heading', 'Alt+Shift+Down'), registerAccelerator: false },
-        { ...item('Previous h&eading', 'prev-heading', 'Alt+Shift+Up'), registerAccelerator: false },
-        item('Next pa&ge', 'next-page', 'Alt+PageDown'),
-        item('Previous pag&e', 'prev-page', 'Alt+PageUp'),
-        item('Next se&ction', 'next-section', 'CmdOrCtrl+PageDown'),
-        item('Previous sec&tion', 'prev-section', 'CmdOrCtrl+PageUp'),
-        item('&Go to page…', 'goto-page', 'CmdOrCtrl+G'),
+        { ...item(t('Next &heading'), 'next-heading', 'Alt+Shift+Down'), registerAccelerator: false },
+        { ...item(t('Previous h&eading'), 'prev-heading', 'Alt+Shift+Up'), registerAccelerator: false },
+        item(t('Next pa&ge'), 'next-page', 'Alt+PageDown'),
+        item(t('Previous pag&e'), 'prev-page', 'Alt+PageUp'),
+        item(t('Next se&ction'), 'next-section', 'CmdOrCtrl+PageDown'),
+        item(t('Previous sec&tion'), 'prev-section', 'CmdOrCtrl+PageUp'),
+        item(t('&Go to page…'), 'goto-page', 'CmdOrCtrl+G'),
         { type: 'separator' },
-        item('Skip &back', 'skip-back', 'Alt+Shift+Left'),
-        item('Skip &forward', 'skip-forward', 'Alt+Shift+Right'),
-        item('Go to t&ime or percentage…', 'goto-time', 'CmdOrCtrl+Shift+G'),
-        item('Step &out of table, list or note', 'step-out', 'CmdOrCtrl+Shift+E'),
-        item('Read &selected text', 'read-selection', 'CmdOrCtrl+Shift+Space'),
+        item(t('Skip &back'), 'skip-back', 'Alt+Shift+Left'),
+        item(t('Skip &forward'), 'skip-forward', 'Alt+Shift+Right'),
+        item(t('Go to t&ime or percentage…'), 'goto-time', 'CmdOrCtrl+Shift+G'),
+        item(t('Step &out of table, list or note'), 'step-out', 'CmdOrCtrl+Shift+E'),
+        item(t('Read &selected text'), 'read-selection', 'CmdOrCtrl+Shift+Space'),
         { type: 'separator' },
-        item('Sleep ti&mer…', 'sleep-timer', 'CmdOrCtrl+Shift+S'),
+        item(t('Sleep ti&mer…'), 'sleep-timer', 'CmdOrCtrl+Shift+S'),
       ],
     },
     {
-      label: '&Navigate',
+      label: t('&Navigate'),
       submenu: [
-        item('&Table of contents', 'focus-toc', 'CmdOrCtrl+T'),
-        item('Book &text', 'focus-text', 'CmdOrCtrl+E'),
-        item('&Where am I?…', 'where-am-i', 'CmdOrCtrl+I'),
+        item(t('&Table of contents'), 'focus-toc', 'CmdOrCtrl+T'),
+        item(t('Book &text'), 'focus-text', 'CmdOrCtrl+E'),
+        item(t('&Where am I?…'), 'where-am-i', 'CmdOrCtrl+I'),
         { type: 'separator' },
         // Handled by the page (see renderer.ts), so Backspace still deletes in search boxes.
-        { ...item('Go &back', 'go-back', 'Backspace'), registerAccelerator: false },
-        { ...item('Go &forward', 'go-forward', 'Shift+Backspace'), registerAccelerator: false },
-        item('&Add bookmark…', 'add-bookmark', 'CmdOrCtrl+D'),
-        item('Book&marks…', 'bookmarks', 'CmdOrCtrl+Shift+B'),
+        { ...item(t('Go &back'), 'go-back', 'Backspace'), registerAccelerator: false },
+        { ...item(t('Go &forward'), 'go-forward', 'Shift+Backspace'), registerAccelerator: false },
+        item(t('&Add bookmark…'), 'add-bookmark', 'CmdOrCtrl+D'),
+        item(t('Book&marks…'), 'bookmarks', 'CmdOrCtrl+Shift+B'),
         { type: 'separator' },
-        item('Add highlight or &note…', 'add-highlight', 'CmdOrCtrl+H'),
-        item('Highlights and n&otes…', 'highlights', 'CmdOrCtrl+Shift+H'),
-        item('Ne&xt highlight', 'next-highlight', 'F8'),
-        item('Previo&us highlight', 'prev-highlight', 'Shift+F8'),
+        item(t('Add highlight or &note…'), 'add-highlight', 'CmdOrCtrl+H'),
+        item(t('Highlights and n&otes…'), 'highlights', 'CmdOrCtrl+Shift+H'),
+        item(t('Ne&xt highlight'), 'next-highlight', 'F8'),
+        item(t('Previo&us highlight'), 'prev-highlight', 'Shift+F8'),
         { type: 'separator' },
         {
-          label: 'Heading &depth',
+          label: t('Heading &depth'),
           submenu: [
-            radio('level-0', '&All levels', 'level-0'),
-            radio('level-1', 'Level &1 only', 'level-1'),
-            ...[2, 3, 4, 5, 6].map((n) => radio(`level-${n}`, `Levels 1 to &${n}`, `level-${n}` as Command)),
+            radio('level-0', t('&All levels'), 'level-0'),
+            radio('level-1', t('Level &1 only'), 'level-1'),
+            ...[2, 3, 4, 5, 6].map((n) => radio(`level-${n}`, t('Levels 1 to &{n}', { n }), `level-${n}` as Command)),
           ],
         },
       ],
     },
     {
-      label: '&View',
+      label: t('&View'),
       submenu: [
-        { id: 'sr-mode', type: 'checkbox', label: '&Screen reader mode', accelerator: 'CmdOrCtrl+Shift+R', click: send('sr-mode') },
-        item('eBraille: switch &braille or print text', 'braille-print', 'CmdOrCtrl+Shift+T'),
-        { id: 'show-highlights', type: 'checkbox', label: 'Show &highlights', checked: true, click: send('show-highlights') },
+        { id: 'sr-mode', type: 'checkbox', label: t('&Screen reader mode'), accelerator: 'CmdOrCtrl+Shift+R', click: send('sr-mode') },
+        item(t('eBraille: switch &braille or print text'), 'braille-print', 'CmdOrCtrl+Shift+T'),
+        { id: 'show-highlights', type: 'checkbox', label: t('Show &highlights'), checked: true, click: send('show-highlights') },
         { type: 'separator' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'resetZoom' },
+        { role: 'zoomIn', label: t('Zoom &in') },
+        { role: 'zoomOut', label: t('Zoom &out') },
+        { role: 'resetZoom', label: t('&Actual size') },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as MenuItemConstructorOptions]),
       ],
     },
     {
-      label: '&Help',
+      label: t('&Help'),
       submenu: [
-        item('&Reading commands', 'help', 'F1'),
+        item(t('&Reading commands'), 'help', 'F1'),
         { type: 'separator' },
-        { label: 'Report a &problem…', click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/issues/new/choose') },
-        { label: 'Pri&vacy policy', click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md') },
+        { label: t('Report a &problem…'), click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/issues/new/choose') },
+        { label: t('Pri&vacy policy'), click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md') },
         ...(log.enabled
-          ? [{ label: 'Open &log folder', click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
+          ? [{ label: t('Open &log folder'), click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
           : []),
-        { label: '&About AbleRead', click: () => void dialog.showMessageBox({ title: 'About AbleRead', message: `AbleRead version ${app.getVersion()}`, detail: 'An accessible reader for DAISY and EPUB books.' }) },
+        {
+          label: t('&About AbleRead'),
+          click: () =>
+            void dialog.showMessageBox({
+              title: t('About AbleRead'),
+              message: t('AbleRead version {version}', { version: app.getVersion() }),
+              detail: t('An accessible reader for DAISY and EPUB books.'),
+            }),
+        },
       ],
     },
   ];
@@ -568,11 +580,11 @@ function createWindow(): void {
 
 ipcMain.handle('open-book-dialog', async () => {
   const result = await dialog.showOpenDialog(window!, {
-    title: 'Open book',
+    title: t('Open book'),
     properties: ['openFile'],
     filters: [
-      { name: 'Books (EPUB, DAISY, eBraille)', extensions: ['epub', 'ebrl', 'zip', 'html', 'htm', 'opf'] },
-      { name: 'All files', extensions: ['*'] },
+      { name: t('Books (EPUB, DAISY, eBraille)'), extensions: ['epub', 'ebrl', 'zip', 'html', 'htm', 'opf'] },
+      { name: t('All files'), extensions: ['*'] },
     ],
   });
   const file = result.filePaths[0];
@@ -581,7 +593,7 @@ ipcMain.handle('open-book-dialog', async () => {
     return await loadBook(file);
   } catch (err) {
     log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
-    dialog.showErrorBox('Could not open book', err instanceof Error ? err.message : String(err));
+    dialog.showErrorBox(t('Could not open book'), err instanceof Error ? err.message : String(err));
     return null;
   }
 });
@@ -595,6 +607,33 @@ ipcMain.handle('open-sample-book', () =>
 );
 
 ipcMain.handle('app-version', () => app.getVersion());
+
+// The app's language (issue #27): "auto" follows Windows' display language. Kept by the main
+// process, which needs it for the menus before the window has loaded.
+const languageFile = () => path.join(app.getPath('userData'), 'language.json');
+let languageChoice = 'auto';
+function loadLanguage(): void {
+  try {
+    languageChoice = String(JSON.parse(readFileSync(languageFile(), 'utf8')).choice ?? 'auto');
+  } catch {
+    languageChoice = 'auto';
+  }
+  setLanguage(resolveLanguage(languageChoice, app.getPreferredSystemLanguages()));
+}
+const languageInfo = (): LanguageInfo => ({ choice: languageChoice, language: language(), available: availableLanguages() });
+ipcMain.handle('language-get', () => languageInfo());
+ipcMain.handle('language-set', (_event, choice: string) => {
+  languageChoice = String(choice || 'auto');
+  try {
+    writeFileSync(languageFile(), JSON.stringify({ choice: languageChoice }));
+  } catch (err) {
+    log.write('warn', 'app', `Language not saved: ${err}`);
+  }
+  setLanguage(resolveLanguage(languageChoice, app.getPreferredSystemLanguages()));
+  log.info('app', `Language: ${languageChoice} (${language()})`);
+  buildMenu();
+  return languageInfo();
+});
 
 ipcMain.handle('initial-book', async () => {
   if (!initialPath) return null;
@@ -634,11 +673,11 @@ ipcMain.on('highlights-shown-changed', (_event, on: boolean) => {
 
 ipcMain.handle('save-export', async (_event, name: string, html: string, text: string) => {
   const result = await dialog.showSaveDialog(window!, {
-    title: 'Export highlights and notes',
-    defaultPath: path.join(app.getPath('documents'), `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Highlights'}.html`),
+    title: t('Export highlights and notes'),
+    defaultPath: path.join(app.getPath('documents'), `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || t('Highlights')}.html`),
     filters: [
-      { name: 'Web page (opens in a browser or Word)', extensions: ['html'] },
-      { name: 'Text file', extensions: ['txt'] },
+      { name: t('Web page (opens in a browser or Word)'), extensions: ['html'] },
+      { name: t('Text file'), extensions: ['txt'] },
     ],
   });
   if (result.canceled || !result.filePath) return null;
@@ -703,6 +742,7 @@ app.whenReady().then(() => {
   watchNarrator();
   library = new Library(path.join(app.getPath('userData'), 'library.json'), booksDir());
   registerProtocol();
+  loadLanguage();
   buildMenu();
   createWindow();
 });

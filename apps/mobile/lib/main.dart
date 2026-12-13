@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -14,6 +15,7 @@ import 'app_version.dart';
 import 'book_store.dart';
 import 'catalog_screen.dart';
 import 'help_screen.dart';
+import 'i18n.dart';
 import 'opds.dart';
 import 'playback_service.dart';
 import 'reader_screen.dart';
@@ -44,6 +46,8 @@ Future<void> main() async {
     loadAsset: (asset) async => (await rootBundle.load(asset)).buffer.asUint8List(),
   );
   await server.start();
+  // The language first, so the notification channel is named in it.
+  await initLanguage();
   await startPlaybackService();
   runApp(ReaderApp(store: store, server: server));
 }
@@ -60,11 +64,27 @@ class ReaderApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AbleRead',
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
-      home: LibraryScreen(store: store, server: server),
+    // Rebuilt when the app's language changes (Settings, App language; issue #27).
+    return ValueListenableBuilder<String>(
+      valueListenable: appLanguage,
+      builder: (context, code, _) {
+        // Material's own words (Back, OK) in the language if Flutter has them, else English.
+        final locale = Locale.fromSubtags(languageCode: code.split('-').first);
+        final material = GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en');
+        return MaterialApp(
+          key: ValueKey(code),
+          title: t('AbleRead'),
+          theme: appTheme(Brightness.light),
+          darkTheme: appTheme(Brightness.dark),
+          locale: material,
+          supportedLocales: {const Locale('en'), material}.toList(),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          // Right-to-left app languages (Urdu, Arabic) even where Material has no words for them.
+          builder: (context, child) =>
+              Directionality(textDirection: isRtlLanguage ? TextDirection.rtl : TextDirection.ltr, child: child!),
+          home: LibraryScreen(store: store, server: server),
+        );
+      },
     );
   }
 }
@@ -115,19 +135,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final catalog = builtInCatalogs.first;
     void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     open(Scaffold(
-      appBar: AppBar(title: const Text('Online libraries')),
+      appBar: AppBar(title: Text(t('Online libraries'))),
       body: ListView(
         children: [
           ListTile(
             title: const Text(sugamyaName),
-            subtitle: const Text("India's accessible library, from DAISY Forum of India"),
+            subtitle: Text(t("India's accessible library, from DAISY Forum of India")),
             onTap: () => open(SugamyaStartScreen(
                 services: SugamyaServices(
                     client: SugamyaClient(_catalogClient), account: _sugamyaAccount, store: widget.store, onBook: _open))),
           ),
           ListTile(
             title: Text(catalog.name),
-            subtitle: const Text('Free classics; download and open in one step'),
+            subtitle: Text(t('Free classics; download and open in one step')),
             onTap: () => open(CatalogScreen(
               catalog: catalog,
               url: catalog.url,
@@ -155,7 +175,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       await _open(book);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not add the sample book: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Could not add the sample book: {error}', {'error': e}))));
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -172,28 +192,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('Start reading', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+                  child: Text(t('Start reading'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
                 ),
                 const SizedBox(height: 8),
-                const Text('You have no books yet. Choose where your book comes from.', textAlign: TextAlign.center),
+                Text(t('You have no books yet. Choose where your book comes from.'), textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _importing ? null : _addBook,
                   icon: const Icon(Icons.file_open_outlined),
-                  label: const Text('Add a book from this phone'),
+                  label: Text(t('Add a book from this phone')),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: _browseOnline,
                   icon: const Icon(Icons.travel_explore),
-                  label: const Text('Find a book in an online library'),
+                  label: Text(t('Find a book in an online library')),
                 ),
                 if (_hasSample) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _importing ? null : _addSample,
                     icon: const Icon(Icons.auto_stories_outlined),
-                    label: const Text('Try a sample book'),
+                    label: Text(t('Try a sample book')),
                   ),
                 ],
               ],
@@ -203,7 +223,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
 
   Future<void> _addBook() async {
-    final file = await FilePicker.pickFile(dialogTitle: 'Choose an EPUB, eBraille or zipped DAISY book');
+    final file = await FilePicker.pickFile(dialogTitle: t('Choose an EPUB, eBraille or zipped DAISY book'));
     if (file?.path == null) return;
     setState(() => _importing = true);
     try {
@@ -213,7 +233,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       await _open(book);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not add the book: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Could not add the book: {error}', {'error': e}))));
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -233,11 +253,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove book?'),
+        title: Text(t('Remove book?')),
         content: Text('"${book.title}" will be deleted from this phone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('Remove'))),
         ],
       ),
     );
@@ -251,11 +271,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final books = widget.store.books;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My books'),
+        title: Text(t('My books')),
         actions: [
-          IconButton(tooltip: 'Online libraries', icon: const Icon(Icons.travel_explore), onPressed: _browseOnline),
+          IconButton(tooltip: t('Online libraries'), icon: const Icon(Icons.travel_explore), onPressed: _browseOnline),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: t('Settings'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: () async {
               final settings = await AppSettings.load();
@@ -264,7 +284,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             },
           ),
           IconButton(
-            tooltip: 'Help: reading commands',
+            tooltip: t('Help: reading commands'),
             icon: const Icon(Icons.help_outline),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
           ),
@@ -281,9 +301,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   subtitle: book.authors.isEmpty ? null : Text(book.authors.join(', ')),
                   onTap: () => _open(book),
                   trailing: PopupMenuButton<String>(
-                    tooltip: 'More options for ${book.title}',
+                    tooltip: t('More options for {title}', {'title': book.title}),
                     onSelected: (_) => _remove(book),
-                    itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove from phone'))],
+                    itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(t('Remove from phone')))],
                   ),
                 );
               },
@@ -297,7 +317,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           : FloatingActionButton.extended(
               onPressed: _importing ? null : _addBook,
               icon: _importing ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator()) : const Icon(Icons.add),
-              label: Text(_importing ? 'Adding book…' : 'Add book'),
+              label: Text(_importing ? t('Adding book…') : t('Add book')),
             ),
     );
   }

@@ -1,11 +1,20 @@
 import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
-import { cp, mkdir } from 'node:fs/promises';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { buildLocales } from '../../../scripts/locales.mjs';
 
 // Output goes into the Flutter app's assets, which the app serves to its WebView.
 const out = '../assets/web';
 await mkdir(`${out}/mathmaps`, { recursive: true });
 await mkdir(`${out}/samples`, { recursive: true });
+await mkdir(`${out}/locales`, { recursive: true });
+// Translations (issue #27): locales/ at the repository root, shared with the Windows app; the app
+// reads index.json for the languages and their names (lib/i18n.dart).
+{
+  const { messages, languages } = await buildLocales();
+  await Promise.all(Object.entries(messages).map(([code, m]) => writeFile(`${out}/locales/${code}.json`, JSON.stringify(m))));
+  await writeFile(`${out}/locales/index.json`, JSON.stringify(languages.map(({ code, name }) => ({ code, name }))));
+}
 await Promise.all([
   build({
     entryPoints: ['src/reader.ts'],

@@ -1,4 +1,47 @@
 import { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayCss, normalizeDisplay, type DisplaySettings } from '@ableread/web-view';
+import { t } from '../shared/i18n';
+
+/**
+ * A shared display choice's words (web-view's DISPLAY_CHOICES are in English) in the app's
+ * language. Listed here as literals so scripts/i18n.mjs extract finds them.
+ */
+function choiceLabel(text: string): string {
+  const percent = /^(\d+) percent$/.exec(text);
+  if (percent) return t('{percent} percent', { percent: percent[1]! });
+  const words: Record<string, string> = {
+    "The book's own": t("The book's own"),
+    'Sans serif (plain)': t('Sans serif (plain)'),
+    Serif: t('Serif'),
+    'Wide and readable (Verdana)': t('Wide and readable (Verdana)'),
+    'Even width (monospace)': t('Even width (monospace)'),
+    Normal: t('Normal'),
+    'Tight (1.2)': t('Tight (1.2)'),
+    'Double (2)': t('Double (2)'),
+    'Triple (3)': t('Triple (3)'),
+    Wider: t('Wider'),
+    Widest: t('Widest'),
+    'Full width (narrow margins)': t('Full width (narrow margins)'),
+    'Narrow column (wide margins)': t('Narrow column (wide margins)'),
+    'Follow the app (light or dark)': t('Follow the app (light or dark)'),
+    'White on black': t('White on black'),
+    'Black on white': t('Black on white'),
+    'Yellow on black': t('Yellow on black'),
+    'White on dark blue': t('White on dark blue'),
+    'Black on yellow': t('Black on yellow'),
+    'Dark brown on cream (sepia)': t('Dark brown on cream (sepia)'),
+    'Your own colours': t('Your own colours'),
+    'By phrase (the paragraph or line being read)': t('By phrase (the paragraph or line being read)'),
+    'By sentence': t('By sentence'),
+    'By word': t('By word'),
+    Off: t('Off'),
+    Yellow: t('Yellow'),
+    Green: t('Green'),
+    'Light blue': t('Light blue'),
+    Pink: t('Pink'),
+    'Underline only': t('Underline only'),
+  };
+  return words[text] ?? text;
+}
 
 /** The book text's normal size in px (1.15rem), side margin and line length, as in styles.css. */
 const BASE_PX = 18.4;
@@ -23,26 +66,26 @@ export class DisplaySettingsView {
     this.style.id = 'ui-display-style';
     document.head.append(this.style);
 
-    this.select('font', 'Typeface', DISPLAY_CHOICES.font);
-    this.select('size', 'Text size', DISPLAY_CHOICES.size);
-    this.check('bold', 'Bold text');
-    this.select('line', 'Line spacing', DISPLAY_CHOICES.line);
-    this.select('word', 'Space between words', DISPLAY_CHOICES.word);
-    this.select('letter', 'Space between letters', DISPLAY_CHOICES.letter);
-    this.select('width', 'Line length and margins', DISPLAY_CHOICES.width);
-    this.check('justify', "Keep the book's justified text (lines spread to both edges)");
-    this.select('colours', 'Text and background colours', DISPLAY_CHOICES.colours);
+    this.select('font', t('Typeface'), DISPLAY_CHOICES.font);
+    this.select('size', t('Text size'), DISPLAY_CHOICES.size);
+    this.check('bold', t('Bold text'));
+    this.select('line', t('Line spacing'), DISPLAY_CHOICES.line);
+    this.select('word', t('Space between words'), DISPLAY_CHOICES.word);
+    this.select('letter', t('Space between letters'), DISPLAY_CHOICES.letter);
+    this.select('width', t('Line length and margins'), DISPLAY_CHOICES.width);
+    this.check('justify', t("Keep the book's justified text (lines spread to both edges)"));
+    this.select('colours', t('Text and background colours'), DISPLAY_CHOICES.colours);
     this.custom = document.createElement('div');
     this.custom.className = 'ui-display-custom';
-    this.colour('fg', 'Text colour');
-    this.colour('bg', 'Background colour');
+    this.colour('fg', t('Text colour'));
+    this.colour('bg', t('Background colour'));
     this.fieldset.append(this.custom);
-    this.check('hidePages', 'Hide printed page numbers in the text');
-    this.select('highlight', 'Highlight while reading aloud', DISPLAY_CHOICES.highlight);
-    this.select('highlightColour', 'Highlight colour', DISPLAY_CHOICES.highlightColour);
+    this.check('hidePages', t('Hide printed page numbers in the text'));
+    this.select('highlight', t('Highlight while reading aloud'), DISPLAY_CHOICES.highlight);
+    this.select('highlightColour', t('Highlight colour'), DISPLAY_CHOICES.highlightColour);
     const reset = document.createElement('button');
     reset.type = 'button';
-    reset.textContent = 'Reset display settings';
+    reset.textContent = t('Reset display settings');
     reset.addEventListener('click', () => {
       this.settings = { ...DEFAULT_DISPLAY };
       this.changed();
@@ -83,7 +126,7 @@ export class DisplaySettingsView {
     l.textContent = label;
     const s = document.createElement('select');
     s.id = id;
-    for (const [value, text] of choices) s.append(new Option(text, String(value)));
+    for (const [value, text] of choices) s.append(new Option(choiceLabel(text), String(value)));
     s.value = String(this.settings[key]);
     s.addEventListener('change', () => {
       const raw = s.value;

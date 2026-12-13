@@ -1,13 +1,11 @@
 import {
   SUGAMYA_ACCOUNT_API,
-  SUGAMYA_WRONG_PASSWORD,
   isSugamyaAuthFailure,
   sugamyaDownloadLink,
   parseSugamyaMessage,
   parseSugamyaRequests,
   parseSugamyaUser,
   sugamyaAccountFields,
-  sugamyaAccountProblem,
   sugamyaAuthorization,
   sugamyaFormatId,
   isSugamyaRequestAccepted,
@@ -18,6 +16,7 @@ import {
   type SugamyaRequest,
 } from '@ableread/engine';
 import { xmldomPlatform } from '@ableread/engine/xmldom';
+import { t } from '../shared/i18n';
 import { net, safeStorage } from 'electron';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -86,10 +85,10 @@ export class SugamyaAccount {
   /** Checks the user ID and password with the library and keeps them. Returns the reader's name. */
   async signIn(user: string, password: string): Promise<SugamyaAccountInfo> {
     user = user.trim();
-    if (!user || !password) throw new Error('Enter your user ID or email, and your password.');
+    if (!user || !password) throw new Error(t('Enter your user ID or email, and your password.'));
     const body = await this.post('getUserInfo', user, password);
     const reader = parseSugamyaUser(xmldomPlatform, body);
-    if (!reader) throw new Error(parseSugamyaMessage(xmldomPlatform, body) ?? sugamyaAccountProblem('getUserInfo', 404));
+    if (!reader) throw new Error(parseSugamyaMessage(xmldomPlatform, body) ?? accountProblem('getUserInfo', 404));
     this.password = password;
     this.saved = {
       user,
@@ -113,11 +112,11 @@ export class SugamyaAccount {
   /** Asks the library for a book; returns the library's reply, to show the reader. */
   async requestBook(bookId: string, format: string, title = ''): Promise<string> {
     const formatId = sugamyaFormatId(format);
-    if (!formatId) throw new Error(`AbleRead doesn't know Sugamya Pustakalaya's format "${format}", so it can't ask for this book.`);
+    if (!formatId) throw new Error(t("AbleRead doesn't know Sugamya Pustakalaya's format \"{format}\", so it can't ask for this book.", { format }));
     const body = await this.post('raiseBookDownloadRequest', undefined, undefined, sugamyaAccountFields('raiseBookDownloadRequest', { bookId, formatId }));
     const message = parseSugamyaMessage(xmldomPlatform, body);
     this.log.info('sugamya', `Requested book ${bookId} (format ${formatId}): ${message ?? 'no message'}`);
-    if (!message) throw new Error("Sugamya Pustakalaya didn't confirm the request. Check My download requests, or try again later.");
+    if (!message) throw new Error(t("Sugamya Pustakalaya didn't confirm the request. Check My download requests, or try again later."));
     if (title && this.saved && isSugamyaRequestAccepted(message)) {
       const now = Date.now();
       this.saved.asked = sugamyaAskedToKeep([...(this.saved.asked ?? []), { title, format, bookId, at: now }], now);
@@ -162,7 +161,7 @@ export class SugamyaAccount {
     const link = local ? { url: new URL(url).href, shape: 'test server' } : sugamyaDownloadLink(url);
     if ('problem' in link) {
       this.log.write('warn', 'sugamya', `Download link refused: ${link.shape}`);
-      throw new Error(link.problem);
+      throw new Error(linkProblem(link.problem));
     }
     this.log.info('sugamya', `Download link: ${link.shape}`);
     url = link.url;
@@ -178,7 +177,7 @@ export class SugamyaAccount {
       const why = err instanceof Error ? err.message : String(err);
       if (!/ERR_RESPONSE_HEADERS_MULTIPLE/i.test(why)) {
         this.log.write('warn', 'sugamya', `Download failed: ${why}`);
-        throw new Error('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.');
+        throw new Error(t('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.'));
       }
       this.log.info('sugamya', `Download: ${why.replace(/^.*?(net::\S+).*$/s, '$1')}; trying again without Chromium.`);
       response = await fetch(url, init);
@@ -187,8 +186,8 @@ export class SugamyaAccount {
       this.log.write('warn', 'sugamya', `Download failed: HTTP ${response.status}.`);
       throw new Error(
         response.status === 404 || response.status === 410
-          ? 'This download link has expired (links last 7 days). Ask for the book again.'
-          : sugamyaAccountProblem('fetchUserDownloadRequests', response.status),
+          ? t('This download link has expired (links last 7 days). Ask for the book again.')
+          : accountProblem('fetchUserDownloadRequests', response.status),
       );
     }
     const total = Number(response.headers.get('content-length')) || 0;
@@ -208,14 +207,14 @@ export class SugamyaAccount {
     } catch (err) {
       await rm(file, { force: true });
       this.log.write('warn', 'sugamya', `Download interrupted after ${received} bytes: ${err instanceof Error ? err.message : String(err)}`);
-      throw new Error('The download was interrupted. Check the internet connection and try again.');
+      throw new Error(t('The download was interrupted. Check the internet connection and try again.'));
     }
     this.log.info('sugamya', `Downloaded ${received} bytes (${ext}).`);
     return file;
   }
 
   private authorization(user = this.saved?.user ?? '', password = this.password): string {
-    if (!user || !password) throw new Error('Sign in to Sugamya Pustakalaya first.');
+    if (!user || !password) throw new Error(t('Sign in to Sugamya Pustakalaya first.'));
     return sugamyaAuthorization(user, password);
   }
 
@@ -226,7 +225,7 @@ export class SugamyaAccount {
    * either way, but asking for a book with them in the form only gave the library's error page.
    */
   private async post(call: SugamyaAccountCall, user?: string, password?: string, fields: Record<string, string> = {}): Promise<string> {
-    if (!this.key) throw new Error("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
+    if (!this.key) throw new Error(t("Sugamya Pustakalaya isn't set up in this copy of AbleRead."));
     const form = new URLSearchParams({ ...fields, strapikey: this.key });
     let response: globalThis.Response;
     try {
@@ -244,15 +243,54 @@ export class SugamyaAccount {
         signal: AbortSignal.timeout(30000),
       });
     } catch {
-      throw new Error('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.');
+      throw new Error(t('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.'));
     }
     const body = await response.text();
     // The library's replies are new to Reader: record what came back (never the request).
     const message = parseSugamyaMessage(xmldomPlatform, body);
     const sent = Object.entries(fields).map(([k, v]) => `${k}=${v}`).join(' ');
     this.log.info('sugamya', `${call}${sent ? ` (${sent})` : ''}: HTTP ${response.status}, ${/<nalp[\s>]/.test(body) ? 'XML' : 'not XML'}${message ? `, "${message}"` : ''}.`);
-    if (isSugamyaAuthFailure(message)) throw new Error(SUGAMYA_WRONG_PASSWORD);
-    if (!response.ok || !/<nalp[\s>]/.test(body)) throw new Error(sugamyaAccountProblem(call, response.status));
+    if (isSugamyaAuthFailure(message)) throw new Error(wrongPassword());
+    if (!response.ok || !/<nalp[\s>]/.test(body)) throw new Error(accountProblem(call, response.status));
     return body;
   }
+}
+
+/** The engine's SUGAMYA_WRONG_PASSWORD, in the app's language. */
+function wrongPassword(): string {
+  return t("Sugamya Pustakalaya didn't accept this user ID or password. Check them, or reset your password on the Sugamya Pustakalaya website.");
+}
+
+/** What to tell the reader when an account call fails (the engine's sugamyaAccountProblem), in the app's language. */
+function accountProblem(call: SugamyaAccountCall, status: number): string {
+  if (status === 401 || status === 403) return wrongPassword();
+  if (call === 'getUserInfo') {
+    return status === 404
+      ? t("Sugamya Pustakalaya didn't recognise this user ID or email. Check it and try again.")
+      : t("Sugamya Pustakalaya couldn't sign you in right now (error {status}). Try again later.", { status });
+  }
+  if (call === 'raiseBookDownloadRequest') {
+    return t("Sugamya Pustakalaya couldn't take the request for this book (error {status}). Try again later, or ask for it on the Sugamya Pustakalaya website.", {
+      status,
+    });
+  }
+  return t("Sugamya Pustakalaya couldn't do this right now (error {status}). Try again later.", { status });
+}
+
+/** A download link's problem (the engine's sugamyaDownloadLink words), in the app's language. */
+function linkProblem(problem: string): string {
+  if (problem.startsWith('Sugamya Pustakalaya has not given a download link')) {
+    return t('Sugamya Pustakalaya has not given a download link for this book yet. Try again later.');
+  }
+  if (problem.startsWith('Sugamya Pustakalaya gave an FTP link')) {
+    return t(
+      "Sugamya Pustakalaya gave an FTP link for this book, which AbleRead can't download. Download it on the Sugamya Pustakalaya website, then open it in AbleRead.",
+    );
+  }
+  if (problem.startsWith("This download link isn't on Sugamya Pustakalaya's own website")) {
+    return t(
+      "This download link isn't on Sugamya Pustakalaya's own website, so AbleRead won't send your password to it. Download the book on the Sugamya Pustakalaya website, then open it in AbleRead.",
+    );
+  }
+  return problem;
 }

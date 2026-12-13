@@ -1,5 +1,6 @@
 import 'package:xml/xml.dart';
 
+import 'i18n.dart';
 import 'opds.dart';
 
 // Sugamya Pustakalaya, India's accessible online library (DAISY Forum of India), through its
@@ -9,8 +10,11 @@ const sugamyaName = 'Sugamya Pustakalaya';
 const sugamyaApi = 'https://sugamyapustakalaya.org.in/rest/NALPAPIService/getNALPData';
 const sugamyaPageSize = 20;
 
-/// Shown for a detail the library marks as not available (NA or N/A).
+/// Kept for a detail the library marks as not available (NA or N/A); shown as [sugamyaValue] says.
 const sugamyaNotAvailable = 'Not available';
+
+/// A detail as shown: "Not available" in the reader's language, else the library's value.
+String sugamyaValue(String value) => value == sugamyaNotAvailable ? t('Not available') : value;
 
 /// Built in at build time: `flutter build apk --dart-define-from-file=../../config.local.json`.
 /// config.local.json stays on the build PC; git ignores it.
@@ -43,13 +47,13 @@ class SugamyaBook {
 
   /// "Author. Language. Format" for a list entry, saying which of them are not available.
   String get detail => [
-        author == sugamyaNotAvailable ? 'Author not available' : author,
-        language == sugamyaNotAvailable ? 'Language not available' : language,
-        format == sugamyaNotAvailable ? 'Format not available' : (format.isEmpty ? '' : sugamyaFormatLabel(format)),
+        author == sugamyaNotAvailable ? t('Author not available') : author,
+        language == sugamyaNotAvailable ? t('Language not available') : language,
+        format == sugamyaNotAvailable ? t('Format not available') : (format.isEmpty ? '' : sugamyaFormatLabel(format)),
       ].map((s) => s.replaceAll(RegExp(r'\.+$'), '')).where((s) => s.isNotEmpty).join('. ');
 
   /// The author line of the book's details.
-  String get byLine => author == sugamyaNotAvailable ? 'Author: $sugamyaNotAvailable' : 'By $author';
+  String get byLine => author == sugamyaNotAvailable ? t('Author: {author}', {'author': t('Not available')}) : t('By {authors}', {'authors': author});
 }
 
 class SugamyaPage<T> {
@@ -158,17 +162,18 @@ bool isInSugamyaFormat(SugamyaBook book, String format) {
 /// that name, not by format ID or short name): every one, the formats Reader can open first, most
 /// books first, then braille, which Reader lists but can't open. The counts are from November 2026. As in the engine's
 /// SUGAMYA_BROWSE_FORMATS (desktop).
-const sugamyaBrowseFormats = [
-  (name: 'DAISY Audio Only', label: 'DAISY audio', about: 'Recorded audio, about 19,000 books'),
-  (name: 'EPUB Text Only', label: 'EPUB text', about: 'Text, ready in seconds, about 8,000 books'),
-  (name: 'Structured Epub without proofreading', label: 'Structured EPUB', about: 'Text with headings, ready in seconds, about 1,700 books'),
-  (name: 'DAISY Text Only', label: 'DAISY text', about: 'Text, about 800 books'),
-  (name: 'DAISY Multimedia', label: 'DAISY text and audio', about: 'Text with recorded audio, about 350 books'),
-  (name: 'EPUB Audio', label: 'EPUB audio', about: 'About 20 books'),
-  (name: 'EPUB with Media Overlay', label: 'EPUB text and audio', about: 'Text with recorded audio, about 10 books'),
-  (name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. AbleRead can't open braille files"),
-  (name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. AbleRead can't open braille files"),
-];
+/// A getter, so the labels are in the reader's language (name is the library's own, never translated).
+List<({String name, String label, String about})> get sugamyaBrowseFormats => [
+      (name: 'DAISY Audio Only', label: t('DAISY audio'), about: t('Recorded audio, about 19,000 books')),
+      (name: 'EPUB Text Only', label: t('EPUB text'), about: t('Text, ready in seconds, about 8,000 books')),
+      (name: 'Structured Epub without proofreading', label: t('Structured EPUB'), about: t('Text with headings, ready in seconds, about 1,700 books')),
+      (name: 'DAISY Text Only', label: t('DAISY text'), about: t('Text, about 800 books')),
+      (name: 'DAISY Multimedia', label: t('DAISY text and audio'), about: t('Text with recorded audio, about 350 books')),
+      (name: 'EPUB Audio', label: t('EPUB audio'), about: t('About 20 books')),
+      (name: 'EPUB with Media Overlay', label: t('EPUB text and audio'), about: t('Text with recorded audio, about 10 books')),
+      (name: 'Formatted Braille', label: t('Formatted braille'), about: t("About 1,200 books, for a braille display or embosser. AbleRead can't open braille files")),
+      (name: 'Braille with tactile', label: t('Braille with tactile graphics'), about: t("About 2 books. AbleRead can't open braille files")),
+    ];
 
 String _tail(int page) => 'page/$page/limit/$sugamyaPageSize/format/xml';
 
@@ -196,7 +201,7 @@ SugamyaPage<SugamyaBook> parseSugamyaBooks(String body) {
       if (_text(e, 'id').isNotEmpty)
         SugamyaBook(
           id: _text(e, 'id'),
-          title: _text(e, 'title').isEmpty ? 'Untitled' : _text(e, 'title'),
+          title: _text(e, 'title').isEmpty ? t('Untitled') : _text(e, 'title'),
           author: _detail(e, 'author'),
           publisher: _detail(e, 'publisher'),
           synopsis: _detail(e, 'brief-synopsis'),
@@ -232,11 +237,11 @@ class SugamyaClient {
   bool get available => sugamyaApiKey.isNotEmpty;
 
   Future<String> _get(String path) async {
-    if (!available) throw const CatalogException("Sugamya Pustakalaya isn't set up in this copy of AbleRead.");
+    if (!available) throw CatalogException(t("Sugamya Pustakalaya isn't set up in this copy of AbleRead."));
     final body = await _client.text('$sugamyaApi/$path?API_key=${Uri.encodeQueryComponent(sugamyaApiKey)}',
         'application/xml');
     if (body.contains("Don't have access")) {
-      throw const CatalogException("Sugamya Pustakalaya didn't allow this request.");
+      throw CatalogException(t("Sugamya Pustakalaya didn't allow this request."));
     }
     return body;
   }

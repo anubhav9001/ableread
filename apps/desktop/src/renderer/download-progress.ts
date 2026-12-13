@@ -1,5 +1,18 @@
-import { downloadProgressText, downloadStep } from '@ableread/engine';
+import { downloadStep, sizeText } from '@ableread/engine';
 import type { ReaderApi } from '../shared/api';
+import { t } from '../shared/i18n';
+
+/** How far a download is, as the engine's downloadProgressText says it, in the app's language. */
+function downloadProgressText(received: number, total: number): string {
+  if (total > 0) {
+    return t('{percent} percent, {received} of {total}', {
+      percent: Math.min(100, Math.floor((received * 100) / total)),
+      received: sizeText(received),
+      total: sizeText(total),
+    });
+  }
+  return t('{received} so far', { received: sizeText(received) });
+}
 
 /** The least time between spoken progress messages, long enough for one to be heard in full. */
 const SAY_EVERY_MS = 3000;
@@ -39,12 +52,12 @@ export class DownloadProgress {
     this.title = title;
     this.step = 0;
     this.say = say;
-    this.el.label.textContent = `Downloading ${title}`;
+    this.el.label.textContent = t('Downloading {title}', { title });
     this.el.bar.removeAttribute('value');
-    this.el.bar.setAttribute('aria-valuetext', 'Starting');
+    this.el.bar.setAttribute('aria-valuetext', t('Starting'));
     this.el.box.hidden = false;
     this.saidAt = Date.now();
-    say(`Downloading ${title}. AbleRead will say how it's going.`);
+    say(t("Downloading {title}. AbleRead will say how it's going.", { title }));
     if (this.narrator) {
       this.before = document.activeElement as HTMLElement | null;
       this.el.bar.tabIndex = -1;
@@ -67,7 +80,7 @@ export class DownloadProgress {
       this.step = step;
       this.saidAt = Date.now();
       // The title was said at the start; the progress alone is quicker to hear.
-      this.say(done ? `${this.title}: downloaded. Opening it…` : text);
+      this.say(done ? t('{title}: downloaded. Opening it…', { title: this.title }) : text);
     }
   }
 
@@ -81,7 +94,7 @@ export class DownloadProgress {
     this.el.bar.setAttribute('aria-valuetext', text);
     // The label is the bar's name: with Narrator reading the focused bar it stays the same, or
     // each step would be read twice (the name, then the value).
-    if (!this.narrator) this.el.label.textContent = `Downloading ${this.title}: ${text}`;
+    if (!this.narrator) this.el.label.textContent = t('Downloading {title}: {progress}', { title: this.title, progress: text });
   }
 
   /** When progress was last said, so messages don't come too close to be heard. */

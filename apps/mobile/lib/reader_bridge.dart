@@ -8,7 +8,7 @@ import 'models.dart';
 
 /// Request/reply link to the reader page in the WebView (web/src/reader.ts).
 class ReaderBridge {
-  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture, this.onAnswers}) {
+  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture, this.onAnswers, this.onGesture}) {
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('ReaderChannel', onMessageReceived: _onMessage)
@@ -31,6 +31,10 @@ class ReaderBridge {
 
   /// The reader answered in the book's exercises: field keys to their new answers (lib/answers.dart).
   final void Function(Map<String, Object?> changes)? onAnswers;
+
+  /// A swipe or two-finger tap on the text (issue #33): swipe-left, swipe-right,
+  /// two-swipe-left, two-swipe-right or two-tap.
+  final void Function(String gesture)? onGesture;
   final _pending = <int, Completer<Object?>>{};
   Completer<void> _ready = Completer<void>();
   int _nextId = 0;
@@ -75,6 +79,8 @@ class ReaderBridge {
         onPicture?.call(msg['src'] as String, msg['alt'] as String? ?? '');
       case 'answers':
         onAnswers?.call((msg['changes'] as Map).cast<String, Object?>());
+      case 'gesture':
+        onGesture?.call(msg['gesture'] as String);
     }
   }
 }

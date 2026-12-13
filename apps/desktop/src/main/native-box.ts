@@ -1,6 +1,7 @@
 import { mainDirection, rtlParagraphs } from '@ableread/engine';
 import type { BrowserWindow } from 'electron';
 import type { AppLog } from './log';
+import { t } from '../shared/i18n';
 
 /**
  * Screen reader mode's text box as a native Windows rich edit control, placed over the page
@@ -182,7 +183,7 @@ export class NativeBox {
     const parent = (this.parent = k.decode(this.window.getNativeWindowHandle(), 'void*'));
     // Layered (WS_EX_LAYERED): Chromium's window has no drawing surface of its own for child
     // windows (WS_EX_NOREDIRECTIONBITMAP), so an ordinary child window would never show its text.
-    this.hwnd = api.CreateWindowExW(0x80000, 'RICHEDIT50W', 'Book text',
+    this.hwnd = api.CreateWindowExW(0x80000, 'RICHEDIT50W', t('Book text'),
       // Not read-only: Narrator keeps scan mode on in read-only text, catching the arrow keys,
       // and turns it off in editable text, as in Word. Every change is refused in onMessage.
       WS_CHILD | WS_VSCROLL | WS_TABSTOP | WS_CLIPSIBLINGS | ES_MULTILINE | ES_NOOLEDRAGDROP | ES_AUTOVSCROLL | ES_NOHIDESEL,
@@ -192,7 +193,7 @@ export class NativeBox {
     api.SendMessageW(this.hwnd, EM_EXLIMITTEXT, 0, 0x7fffffff);
     this.subclass = k.register((hwnd: unknown, msg: number, w: number | bigint, l: number | bigint) => this.onMessage(hwnd, msg, Number(w), l), k.pointer(api.SUBCLASSPROC));
     api.SetWindowSubclass(this.hwnd, this.subclass, 1, 0);
-    this.nameBox('Book text');
+    this.nameBox(t('Book text'));
     this.log.info('native', 'Native text box ready.');
   }
 

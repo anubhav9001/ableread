@@ -79,6 +79,13 @@ export class MenuBar {
     return !!node && (this.bar.contains(node) || this.menus.some((m) => m.contains(node)));
   }
 
+  /** Builds the menu bar afresh: after the app's language changes. */
+  async reload(): Promise<void> {
+    this.close(false);
+    this.tops = [];
+    await this.refresh();
+  }
+
   /** Reads the app's menu again, so ticks and greyed items are current. */
   private async refresh(): Promise<void> {
     this.entries = await this.api.menuEntries();

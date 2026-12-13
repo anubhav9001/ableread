@@ -1,5 +1,7 @@
 // Dart views of the data the WebView reader sends back (see web/src/reader.ts).
 
+import 'i18n.dart';
+
 class TextRef {
   const TextRef(this.path, [this.fragment]);
 
@@ -74,14 +76,22 @@ class NavEntry {
 }
 
 enum ReadingMode {
-  text('Text only', 'Text'),
-  audio('Audio only', 'Audio'),
-  textAudio('Text and audio', 'Both');
+  text,
+  audio,
+  textAudio;
 
-  const ReadingMode(this.label, this.shortLabel);
+  /// In the reader's language, so not stored in the enum (which is made once, in English).
+  String get label => switch (this) {
+        text => t('Text only'),
+        audio => t('Audio only'),
+        textAudio => t('Text and audio'),
+      };
 
-  final String label;
-  final String shortLabel;
+  String get shortLabel => switch (this) {
+        text => t('Text'),
+        audio => t('Audio'),
+        textAudio => t('Both'),
+      };
 }
 
 class ModeOption {
@@ -122,6 +132,7 @@ class OpenedBook {
         brailleAsPrint = json['brailleAsPrint'] == true,
         narrators = [for (final a in (json['publication']['metadata']['narrators'] as List?) ?? const []) a as String],
         language = json['publication']['metadata']['language'] as String?,
+        direction = json['publication']['metadata']['direction'] as String?,
         publisher = json['publication']['metadata']['publisher'] as String?,
         declaredDuration = (json['publication']['metadata']['duration'] as num?)?.toDouble(),
         multimediaType = json['publication']['metadata']['multimediaType'] as String?,
@@ -152,6 +163,15 @@ class OpenedBook {
   final bool brailleAsPrint;
   final List<String> narrators;
   final String? language;
+
+  /// The direction the book reads in, as its spine says ('ltr' or 'rtl'), or null.
+  final String? direction;
+
+  /// The book reads right to left: as its spine says, else from its language (Urdu, Arabic).
+  bool get rtl =>
+      direction == 'rtl' ||
+      (direction == null &&
+          const {'ar', 'fa', 'he', 'ur', 'ps', 'sd', 'ks', 'ug', 'yi', 'dv'}.contains(language?.split(RegExp('[-_]')).first.toLowerCase()));
   final String? publisher;
   /// The narration length the book declares, in seconds.
   final double? declaredDuration;

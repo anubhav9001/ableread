@@ -1,4 +1,5 @@
 import type { BookInfo, LibraryEntry, ReaderApi } from '../shared/api';
+import { language, t } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 import { sayStatus } from './status-speech';
 
@@ -10,7 +11,8 @@ interface Elements {
 }
 
 const FORMAT_LABELS: Record<LibraryEntry['format'], string> = { epub: 'EPUB', daisy3: 'DAISY 3', daisy202: 'DAISY 2.02', ebraille: 'eBraille' };
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+/** Dates in the app's language (made when needed: the language is set after this module loads). */
+const dateFormat = () => new Intl.DateTimeFormat(language(), { dateStyle: 'medium' });
 
 /** "My books": every book opened or downloaded, most recently read first. */
 export class LibraryView {
@@ -30,11 +32,11 @@ export class LibraryView {
   }
 
   private render(entries: LibraryEntry[]): void {
-    this.el.heading.textContent = `My books (${entries.length})`;
+    this.el.heading.textContent = t('My books ({count})', { count: entries.length });
     this.el.status.textContent = '';
     if (!entries.length) {
       const p = document.createElement('p');
-      p.textContent = 'No books yet. Use Open book (Control O) or Online libraries (Control L) to add one.';
+      p.textContent = t('No books yet. Use Open book (Control O) or Online libraries (Control L) to add one.');
       this.el.list.replaceChildren(p);
       return;
     }
@@ -58,10 +60,10 @@ export class LibraryView {
     const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
     detail.textContent = [
-      entry.authors.length ? `By ${entry.authors.join(', ')}` : '',
+      entry.authors.length ? t('By {authors}', { authors: entry.authors.join(', ') }) : '',
       FORMAT_LABELS[entry.format],
-      `last read ${dateFormat.format(entry.lastOpened)}`,
-      entry.missing ? 'file not found' : '',
+      t('last read {date}', { date: dateFormat().format(entry.lastOpened) }),
+      entry.missing ? t('file not found') : '',
     ]
       .filter(Boolean)
       .join('. ');
@@ -70,8 +72,8 @@ export class LibraryView {
 
     const remove = document.createElement('button');
     remove.type = 'button';
-    remove.textContent = 'Remove';
-    remove.setAttribute('aria-label', `Remove ${entry.title}`);
+    remove.textContent = t('Remove');
+    remove.setAttribute('aria-label', t('Remove {title}', { title: entry.title }));
     remove.addEventListener('click', () => void this.removeEntry(entry, li));
 
     li.append(open, remove);
@@ -79,7 +81,7 @@ export class LibraryView {
   }
 
   private async openEntry(entry: LibraryEntry): Promise<void> {
-    sayStatus(this.el.status, `Opening ${entry.title}…`);
+    sayStatus(this.el.status, t('Opening {title}…', { title: entry.title }));
     try {
       const info = await this.api.openFromLibrary(entry.id);
       this.el.dialog.close();
@@ -91,15 +93,15 @@ export class LibraryView {
 
   private async removeEntry(entry: LibraryEntry, li: HTMLLIElement): Promise<void> {
     const question = entry.downloaded
-      ? `Remove "${entry.title}" from My books and delete the downloaded copy?`
-      : `Remove "${entry.title}" from My books? The book file itself is not deleted.`;
+      ? t('Remove "{title}" from My books and delete the downloaded copy?', { title: entry.title })
+      : t('Remove "{title}" from My books? The book file itself is not deleted.', { title: entry.title });
     if (!confirm(question)) return;
     await this.api.removeFromLibrary(entry.id);
     // Keep the keyboard near where it was: the next book's button, or the previous one's.
     const neighbour = (li.nextElementSibling ?? li.previousElementSibling)?.querySelector<HTMLButtonElement>('.catalog-entry');
     const entries = await this.api.listLibrary();
     this.render(entries);
-    sayStatus(this.el.status, `Removed ${entry.title}.`);
+    sayStatus(this.el.status, t('Removed {title}.', { title: entry.title }));
     const title = neighbour?.querySelector('.catalog-entry-title')?.textContent;
     const again = [...this.el.list.querySelectorAll<HTMLButtonElement>('.catalog-entry')].find(
       (b) => b.querySelector('.catalog-entry-title')?.textContent === title,

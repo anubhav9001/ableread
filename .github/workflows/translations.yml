@@ -1,0 +1,19 @@
+# Checks translations (issue #27) on every push and pull request, including those Weblate opens:
+# valid JSON, the same {placeholders} as the English, and locales/en.json up to date with the code.
+name: Translations
+on:
+  push:
+    paths: ['locales/**', 'scripts/i18n.mjs', 'apps/desktop/src/**', 'apps/mobile/lib/**', 'apps/mobile/web/src/**']
+  pull_request:
+    paths: ['locales/**', 'scripts/i18n.mjs', 'apps/desktop/src/**', 'apps/mobile/lib/**', 'apps/mobile/web/src/**']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/i18n.mjs check --strict

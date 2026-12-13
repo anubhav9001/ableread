@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
 import 'models.dart';
 
 /// One part of an information screen: a heading and its rows of label and value.
@@ -36,7 +37,7 @@ class InfoScreen extends StatelessWidget {
                   // One item for TalkBack, label then value ("Author: DAISY Consortium").
                   Semantics(
                     container: true,
-                    label: '$label: ${value!.trim()}',
+                    label: t('{label}: {value}', {'label': label, 'value': value!.trim()}),
                     child: ExcludeSemantics(
                       child: ListTile(
                         title: Text(label, style: theme.textTheme.bodySmall),
@@ -51,27 +52,29 @@ class InfoScreen extends StatelessWidget {
   }
 }
 
-const _formats = {'epub': 'EPUB', 'daisy202': 'DAISY 2.02', 'daisy3': 'DAISY 3', 'ebraille': 'eBraille (braille, already formatted)'};
+// Getters, so they are in the reader's language each time.
+Map<String, String> get _formats =>
+    {'epub': 'EPUB', 'daisy202': 'DAISY 2.02', 'daisy3': 'DAISY 3', 'ebraille': t('eBraille (braille, already formatted)')};
 
 /// What a DAISY multimedia type means, in words.
-const _multimedia = {
-  'audiofulltext': 'audio and full text',
-  'audioparttext': 'audio and part of the text',
-  'audioonly': 'audio only',
-  'audioncc': 'audio, with headings only',
-  'audionctext': 'audio with headings, and text',
-  'textpartaudio': 'text, with audio for part of it',
-  'textncc': 'text, with headings only',
-  'textonly': 'text only',
-  'textnctext': 'text only',
-};
+Map<String, String> get _multimedia => {
+      'audiofulltext': t('audio and full text'),
+      'audioparttext': t('audio and part of the text'),
+      'audioonly': t('audio only'),
+      'audioncc': t('audio, with headings only'),
+      'audionctext': t('audio with headings, and text'),
+      'textpartaudio': t('text, with audio for part of it'),
+      'textncc': t('text, with headings only'),
+      'textonly': t('text only'),
+      'textnctext': t('text only'),
+    };
 
 /// "1 hour 20 minutes", "less than a minute".
 String spokenDuration(num seconds) {
-  if (seconds < 60) return 'less than a minute';
+  if (seconds < 60) return t('less than a minute');
   final h = seconds ~/ 3600;
   final m = ((seconds % 3600) / 60).round();
-  return [if (h > 0) '$h hour${h == 1 ? '' : 's'}', '$m minute${m == 1 ? '' : 's'}'].join(' ');
+  return [if (h > 0) tp('{count} hour', '{count} hours', h), tp('{count} minute', '{count} minutes', m)].join(' ');
 }
 
 /// Book information: what the book says about itself, what it holds, then every metadata entry.
@@ -82,32 +85,42 @@ List<InfoSection> bookInfoSections(OpenedBook book) {
   final contents = book.toc.expand((n) => n.flatten()).length;
   final pages = book.pageLabels;
   return [
-    InfoSection('About this book', [
-      ('Title', book.title),
-      (book.authors.length > 1 ? 'Authors' : 'Author', book.authors.join(', ')),
-      (book.narrators.length > 1 ? 'Narrators' : 'Narrator', book.narrators.join(', ')),
-      ('Publisher', book.publisher),
-      ('Date', many('dc:date').firstOrNull),
-      ('Language', book.language),
-      ('Subject', many('dc:subject').join('; ')),
-      ('Description', many('dc:description').join(' ')),
-      ('Rights', many('dc:rights').join(' ')),
-      ('Identifier', book.identifier),
+    InfoSection(t('About this book'), [
+      (t('Title'), book.title),
+      (book.authors.length > 1 ? t('Authors') : t('Author'), book.authors.join(', ')),
+      (book.narrators.length > 1 ? t('Narrators') : t('Narrator'), book.narrators.join(', ')),
+      (t('Publisher'), book.publisher),
+      (t('Date'), many('dc:date').firstOrNull),
+      (t('Language'), book.language),
+      (t('Subject'), many('dc:subject').join('; ')),
+      (t('Description'), many('dc:description').join(' ')),
+      (t('Rights'), many('dc:rights').join(' ')),
+      (t('Identifier'), book.identifier),
     ]),
-    InfoSection('What the book holds', [
-      ('Format', [_formats[book.format] ?? book.format, ?type].join(', ')),
+    InfoSection(t('What the book holds'), [
+      (t('Format'), [_formats[book.format] ?? book.format, ?type].join(', ')),
       (
-        'Recorded narration',
-        book.narration.isEmpty ? 'No' : 'Yes${book.declaredDuration != null ? ', ${spokenDuration(book.declaredDuration!)}' : ''}'
+        t('Recorded narration'),
+        book.narration.isEmpty
+            ? t('No')
+            : book.declaredDuration != null
+                ? t('Yes, {duration}', {'duration': spokenDuration(book.declaredDuration!)})
+                : t('Yes')
       ),
-      ('Text', book.readingOrder.isEmpty ? 'None (audio only)' : '${book.readingOrder.length} section${book.readingOrder.length == 1 ? '' : 's'}'),
-      ('Contents', contents == 0 ? 'None' : '$contents ${contents == 1 ? 'entry' : 'entries'}'),
-      ('Printed pages', pages.isEmpty ? 'Not marked' : '${pages.length}, from ${pages.first} to ${pages.last}'),
+      (
+        t('Text'),
+        book.readingOrder.isEmpty ? t('None (audio only)') : tp('{count} section', '{count} sections', book.readingOrder.length)
+      ),
+      (t('Contents'), contents == 0 ? t('None') : tp('{count} entry', '{count} entries', contents)),
+      (
+        t('Printed pages'),
+        pages.isEmpty ? t('Not marked') : t('{count}, from {first} to {last}', {'count': pages.length, 'first': pages.first, 'last': pages.last})
+      ),
     ]),
-    InfoSection('Accessibility, as the book declares it', [
+    InfoSection(t('Accessibility, as the book declares it'), [
       for (final e in book.entries)
         if (RegExp(r'^(schema:)?access|^a11y:|conformsto', caseSensitive: false).hasMatch(e.name)) (e.name, e.value),
     ]),
-    InfoSection('All metadata in the book', [for (final e in book.entries) (e.name, e.value)]),
+    InfoSection(t('All metadata in the book'), [for (final e in book.entries) (e.name, e.value)]),
   ];
 }

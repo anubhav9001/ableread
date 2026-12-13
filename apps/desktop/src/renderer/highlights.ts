@@ -1,6 +1,5 @@
 import {
   HIGHLIGHT_COLOURS,
-  colourName,
   exportHighlights,
   highlightSnippet,
   sortHighlights,
@@ -8,6 +7,7 @@ import {
   type HighlightColour,
   type TextAnchor,
 } from '@ableread/web-view';
+import { language, t, tp } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 import { sayStatus } from './status-speech';
 
@@ -41,6 +41,25 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 const LAST_COLOUR = 'highlightColour';
 
+/** A highlight colour's name in the app's language (web-view's colourName is English). */
+export function colourName(id: string): string {
+  switch (id) {
+    case 'green':
+      return t('Green');
+    case 'blue':
+      return t('Blue');
+    case 'pink':
+      return t('Pink');
+    case 'orange':
+      return t('Orange');
+    default:
+      return t('Yellow');
+  }
+}
+
+/** A colour's name inside a sentence ("yellow highlight"). */
+const colourWord = (id: string) => colourName(id).toLocaleLowerCase(language());
+
 /** Parts joined as sentences, without a second full stop after one that ends in its own. */
 export function sentences(...parts: (string | undefined | false)[]): string {
   return parts
@@ -51,7 +70,10 @@ export function sentences(...parts: (string | undefined | false)[]): string {
 
 /** "Yellow: the words. Note: …" as said in the list and on arriving at a highlight. */
 export function describeHighlight(h: Highlight, max = 80): string {
-  return sentences(`${colourName(h.colour)}: ${highlightSnippet(h, max)}`, h.note && `Note: ${h.note}`);
+  return sentences(
+    t('{colour}: {words}', { colour: colourName(h.colour), words: highlightSnippet(h, max) }),
+    h.note && t('Note: {note}', { note: h.note }),
+  );
 }
 
 /**
@@ -74,9 +96,9 @@ export class Highlights {
   private editing: Highlight | undefined;
 
   constructor(private readonly host: HighlightHost) {
-    const options = HIGHLIGHT_COLOURS.map((c) => new Option(c.name, c.id));
+    const options = HIGHLIGHT_COLOURS.map((c) => new Option(colourName(c.id), c.id));
     this.colour.replaceChildren(...options);
-    this.filter.replaceChildren(new Option('All colours', ''), ...HIGHLIGHT_COLOURS.map((c) => new Option(c.name, c.id)));
+    this.filter.replaceChildren(new Option(t('All colours'), ''), ...HIGHLIGHT_COLOURS.map((c) => new Option(colourName(c.id), c.id)));
     this.editDialog.addEventListener('close', () => this.onEditClosed());
     // Enter in the note adds the highlight; Shift Enter starts a new line.
     this.note.addEventListener('keydown', (e) => {
@@ -129,16 +151,18 @@ export class Highlights {
   /** Control H: highlights the selection (or the place), asking for a colour and note. */
   async add(): Promise<void> {
     const target = await this.host.target();
-    if (!target) return this.host.announce('No book open.');
+    if (!target) return this.host.announce(t('No book open.'));
     // The same words highlighted again: change that highlight instead.
     const same = target.anchor && this.all().find((h) => sameAnchor(h.anchor, target.anchor));
-    if (same) return this.edit(same, 'This is already highlighted. ');
+    if (same) return this.edit(same, true);
     this.adding = target;
     this.editing = undefined;
-    this.editTitle.textContent = 'Add highlight';
-    this.editOk.textContent = 'Add';
+    this.editTitle.textContent = t('Add highlight');
+    this.editOk.textContent = t('Add');
     const words = highlightSnippet(target, 160);
-    this.editWords.textContent = `${target.wholePlace ? 'Nothing was selected, so this is highlighted' : 'Words'}: ${words}`;
+    this.editWords.textContent = target.wholePlace
+      ? t('Nothing was selected, so this is highlighted: {words}', { words })
+      : t('Words: {words}', { words });
     this.colour.value = (localStorage.getItem(LAST_COLOUR) as HighlightColour | null) ?? 'yellow';
     if (!this.colour.value) this.colour.value = 'yellow';
     this.note.value = '';
@@ -146,12 +170,20 @@ export class Highlights {
     openDialog(this.editDialog, () => this.colour);
   }
 
-  private edit(h: Highlight, lead = ''): void {
+  private edit(h: Highlight, already = false): void {
     this.adding = undefined;
     this.editing = h;
-    this.editTitle.textContent = 'Edit highlight';
-    this.editOk.textContent = 'Save';
-    this.editWords.textContent = `${lead}Words: ${highlightSnippet(h, 160)}${h.where ? `. At: ${h.where}` : ''}`;
+    this.editTitle.textContent = t('Edit highlight');
+    this.editOk.textContent = t('Save');
+    const words = highlightSnippet(h, 160);
+    const where = h.where;
+    this.editWords.textContent = already
+      ? where
+        ? t('This is already highlighted. Words: {words}. At: {where}', { words, where })
+        : t('This is already highlighted. Words: {words}', { words })
+      : where
+        ? t('Words: {words}. At: {where}', { words, where })
+        : t('Words: {words}', { words });
     this.colour.value = h.colour;
     this.note.value = h.note;
     this.editDialog.returnValue = '';
@@ -176,7 +208,7 @@ export class Highlights {
         }
         this.save(list);
         this.fill(editing.id);
-        this.say(`Saved: ${colourName(colour)}${note ? ', with a note' : ''}`);
+        this.say(note ? t('Saved: {colour}, with a note', { colour: colourName(colour) }) : t('Saved: {colour}', { colour: colourName(colour) }));
       }
       if (this.listDialog.open) setTimeout(() => this.list.focus(), 0);
       return;
@@ -196,13 +228,17 @@ export class Highlights {
       ...(adding.times ? { times: adding.times } : {}),
     };
     list.push(h);
-    if (!this.save(list)) return this.host.announce('The highlight could not be saved.');
-    this.host.announce(`${colourName(colour)} highlight added${note ? ', with a note' : ''}.`);
+    if (!this.save(list)) return this.host.announce(t('The highlight could not be saved.'));
+    this.host.announce(
+      note
+        ? t('{colour} highlight added, with a note.', { colour: colourName(colour) })
+        : t('{colour} highlight added.', { colour: colourName(colour) }),
+    );
   }
 
   /** Control Shift H: the book's highlights and notes, in book order. */
   open(): void {
-    if (!this.host.storageKey()) return this.host.announce('No book open.');
+    if (!this.host.storageKey()) return this.host.announce(t('No book open.'));
     this.filter.value = '';
     this.fill();
     openDialog(this.listDialog, () => (this.list.options.length ? this.list : $('ui-highlights-title')));
@@ -221,14 +257,27 @@ export class Highlights {
     this.list.hidden = !list.length;
     for (const id of ['ui-highlights-go', 'ui-highlights-edit', 'ui-highlights-delete']) $<HTMLButtonElement>(id).disabled = !list.length;
     $<HTMLButtonElement>('ui-highlights-export').disabled = !all.length;
-    const colour = this.filter.value ? `${colourName(this.filter.value).toLowerCase()} ` : '';
+    const colour = this.filter.value ? colourWord(this.filter.value) : '';
     sayStatus(
       this.listStatus,
       list.length
-        ? `${list.length} ${colour}highlight${list.length === 1 ? '' : 's'}, in book order. Enter goes to one, F2 changes its colour or note, Delete removes it.`
+        ? colour
+          ? tp(
+              '{count} {colour} highlight, in book order. Enter goes to one, F2 changes its colour or note, Delete removes it.',
+              '{count} {colour} highlights, in book order. Enter goes to one, F2 changes its colour or note, Delete removes it.',
+              list.length,
+              { colour },
+            )
+          : tp(
+              '{count} highlight, in book order. Enter goes to one, F2 changes its colour or note, Delete removes it.',
+              '{count} highlights, in book order. Enter goes to one, F2 changes its colour or note, Delete removes it.',
+              list.length,
+            )
         : all.length
-          ? `No ${colour}highlights. Choose All colours to see the others.`
-          : 'No highlights in this book yet. While reading, select some text and press Control H, or press Control H to highlight the paragraph you are at.',
+          ? t('No {colour} highlights. Choose All colours to see the others.', { colour })
+          : t(
+              'No highlights in this book yet. While reading, select some text and press Control H, or press Control H to highlight the paragraph you are at.',
+            ),
     );
     if (list.length) this.list.selectedIndex = Math.max(0, list.findIndex((h) => h.id === keep));
   }
@@ -252,7 +301,7 @@ export class Highlights {
 
   private editSelected(): void {
     const h = this.selected();
-    if (!h) return this.say('No highlight chosen.');
+    if (!h) return this.say(t('No highlight chosen.'));
     this.edit(h);
   }
 
@@ -269,7 +318,11 @@ export class Highlights {
     this.save(list);
     const left = this.shown();
     this.fill(left[Math.min(at, left.length - 1)]?.id);
-    this.say(`Deleted ${colourName(h.colour).toLowerCase()} highlight. ${left.length ? `${left.length} left.` : 'None left.'}`);
+    this.say(
+      left.length
+        ? tp('Deleted {colour} highlight. {count} left.', 'Deleted {colour} highlight. {count} left.', left.length, { colour: colourWord(h.colour) })
+        : t('Deleted {colour} highlight. None left.', { colour: colourWord(h.colour) }),
+    );
     (left.length ? this.list : $<HTMLButtonElement>('ui-highlights-close')).focus();
   }
 
@@ -278,9 +331,10 @@ export class Highlights {
     const book = this.host.book();
     const list = this.shown().length ? this.shown() : this.all();
     if (!book || !list.length) return;
-    const name = `${book.title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Book'} - highlights`;
+    const title = book.title.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || t('Book');
+    const name = t('{title} - highlights', { title });
     const path = await this.host.save(name, exportHighlights(book, list, 'html'), exportHighlights(book, list, 'text'));
-    if (path) this.say(`Saved ${list.length} highlight${list.length === 1 ? '' : 's'} to ${path}`);
+    if (path) this.say(tp('Saved {count} highlight to {path}', 'Saved {count} highlights to {path}', list.length, { path }));
   }
 
   /** The highlight with this id. */

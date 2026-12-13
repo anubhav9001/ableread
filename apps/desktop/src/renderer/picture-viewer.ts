@@ -1,3 +1,4 @@
+import { t } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 
 const STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
@@ -38,7 +39,7 @@ export function usePictureViewer(text: HTMLElement): void {
     img.src = src;
     const alt = picture.getAttribute('alt')?.trim() || picture.getAttribute('aria-label')?.trim() || '';
     img.alt = alt;
-    caption.textContent = alt || 'This picture has no description.';
+    caption.textContent = alt || t('This picture has no description.');
     zoom = 0;
     show();
     openDialog(dialog, () => document.getElementById('ui-picture-title'));
@@ -62,5 +63,5 @@ export function usePictureViewer(text: HTMLElement): void {
   });
   frame.tabIndex = 0;
   frame.setAttribute('role', 'region');
-  frame.setAttribute('aria-label', 'Picture; scroll with the arrow keys');
+  frame.setAttribute('aria-label', t('Picture; scroll with the arrow keys'));
 }

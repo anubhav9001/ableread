@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'announcer.dart';
+import 'i18n.dart';
 import 'text_direction.dart';
 
 /// A place in a book, as Go back and bookmarks keep it: the narration clip, and the block
@@ -112,17 +113,17 @@ Future<String?> askBookmarkName(BuildContext context,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (where.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('At: $where')),
+          if (where.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(t('At: {where}', {'where': where}))),
           TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(labelText: t('Name')),
             onSubmitted: (v) => Navigator.pop(context, v),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
         TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(action)),
       ],
     ),
@@ -158,12 +159,12 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
   }
 
   Future<void> _rename(Bookmark b) async {
-    final name = await askBookmarkName(context, title: 'Rename bookmark', action: 'Rename', initial: b.name, where: b.where);
+    final name = await askBookmarkName(context, title: t('Rename bookmark'), action: t('Rename'), initial: b.name, where: b.where);
     final clean = name?.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
     if (clean.isEmpty || !mounted) return;
     setState(() => b.name = clean);
     await widget.store.save(_list!);
-    if (mounted) _announcer.say(context, 'Renamed to $clean');
+    if (mounted) _announcer.say(context, t('Renamed to {name}', {'name': clean}));
   }
 
   Future<void> _delete(Bookmark b) async {
@@ -171,26 +172,32 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
     await widget.store.save(_list!);
     if (!mounted) return;
     final left = _list!.length;
-    _announcer.say(context, 'Deleted ${b.name}. ${left == 0 ? 'No bookmarks left.' : '$left left.'}');
+    _announcer.say(
+        context,
+        left == 0
+            ? t('Deleted {name}. No bookmarks left.', {'name': b.name})
+            : t('Deleted {name}. {count} left.', {'name': b.name, 'count': left}));
   }
 
   @override
   Widget build(BuildContext context) {
     final list = _list;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bookmarks')),
+      appBar: AppBar(title: Text(t('Bookmarks'))),
       body: Column(
         children: [
           AnnouncementRegion(announcer: _announcer),
           Expanded(
             child: list == null
-                ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading bookmarks'))
+                ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading bookmarks')))
                 : list.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text('No bookmarks in this book yet. While reading, choose the Add bookmark button '
-                              'at the top of the screen.', textAlign: TextAlign.center),
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                              t('No bookmarks in this book yet. While reading, choose the Add bookmark button '
+                                  'at the top of the screen.'),
+                              textAlign: TextAlign.center),
                         ),
                       )
                     : ListView.builder(
@@ -202,11 +209,11 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
                             subtitle: b.where.isEmpty ? null : Text(b.where),
                             onTap: () => Navigator.pop(context, b),
                             trailing: PopupMenuButton<String>(
-                              tooltip: 'Options for ${b.name}',
+                              tooltip: t('Options for {name}', {'name': b.name}),
                               onSelected: (choice) => choice == 'rename' ? _rename(b) : _delete(b),
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'rename', child: Text('Rename')),
-                                PopupMenuItem(value: 'delete', child: Text('Delete')),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(value: 'rename', child: Text(t('Rename'))),
+                                PopupMenuItem(value: 'delete', child: Text(t('Delete'))),
                               ],
                             ),
                           );

@@ -1,5 +1,6 @@
 import type { NativeHost } from './native-host';
 import { log } from './log';
+import { t, tp } from '../shared/i18n';
 import type { TextRef } from '@ableread/engine';
 import { blockAt, buildPlainBook, findItem, itemAt, type PlainBlock, type PlainBook, type PlainItem, type PlainKind } from '@ableread/web-view';
 
@@ -39,6 +40,44 @@ const KEYS: Record<string, { kind: PlainKind; name: string; plural?: string }> =
   m: { kind: 'math', name: 'equation' },
   e: { kind: 'field', name: 'answer box' },
 };
+
+/** "No next heading", "No previous table at level 2"…: nothing more of a kind, as one whole sentence each. */
+function nothingMore(kind: PlainKind, next: boolean, level?: number, maxLevel?: number): string {
+  if (kind === 'heading' && level) {
+    return next ? t('No next heading at level {level}', { level }) : t('No previous heading at level {level}', { level });
+  }
+  if (kind === 'heading' && maxLevel) {
+    return next
+      ? t('No next heading at level {level} or above', { level: maxLevel })
+      : t('No previous heading at level {level} or above', { level: maxLevel });
+  }
+  switch (kind) {
+    case 'heading':
+      return next ? t('No next heading') : t('No previous heading');
+    case 'page':
+      return next ? t('No next page') : t('No previous page');
+    case 'link':
+      return next ? t('No next link') : t('No previous link');
+    case 'table':
+      return next ? t('No next table') : t('No previous table');
+    case 'list':
+      return next ? t('No next list') : t('No previous list');
+    case 'item':
+      return next ? t('No next list item') : t('No previous list item');
+    case 'image':
+      return next ? t('No next image') : t('No previous image');
+    case 'figure':
+      return next ? t('No next figure') : t('No previous figure');
+    case 'separator':
+      return next ? t('No next separator') : t('No previous separator');
+    case 'math':
+      return next ? t('No next equation') : t('No previous equation');
+    case 'field':
+      return next ? t('No next answer box') : t('No previous answer box');
+    case 'section':
+      return next ? t('No next section') : t('No previous section');
+  }
+}
 
 // Box sizes, in characters, and how close to an end the cursor gets before the box moves on.
 // The box never holds the whole book: NVDA reads the whole of a text field when it gets focus,
@@ -93,7 +132,7 @@ export class PlainReader {
       this.place(at);
     });
     // Back to its own name once focus leaves, so coming back says "Book text" (see say()).
-    area.addEventListener('blur', () => area.setAttribute('aria-label', 'Book text'));
+    area.addEventListener('blur', () => area.setAttribute('aria-label', t('Book text')));
     for (const type of ['keyup', 'mouseup', 'focus', 'select', 'selectionchange'] as const) {
       area.addEventListener(type, () => this.watchCaret());
     }
@@ -201,7 +240,7 @@ export class PlainReader {
     if (this.book) return Promise.resolve(this.book);
     if (this.building) return this.building;
     const generation = this.generation;
-    this.area.value = 'Preparing the text of this book…';
+    this.area.value = t('Preparing the text of this book…');
     this.building = buildPlainBook(documents, url).then((book) => {
       if (generation !== this.generation) return undefined;
       const equations = book.items.filter((i) => i.kind === 'math').length;
@@ -345,8 +384,7 @@ export class PlainReader {
     log(`Screen reader mode key: ${direction > 0 ? 'next' : 'previous'} ${name}${level ? ` ${level}` : ''} from ${this.caret}`);
     if (!this.book) return;
     const item = findItem(this.book, this.caret, kind, direction, level, maxLevel);
-    const what = level ? `${name} at level ${level}` : maxLevel ? `${name} at level ${maxLevel} or above` : name;
-    if (!item) return this.events.announce(`No ${direction > 0 ? 'next' : 'previous'} ${what}`);
+    if (!item) return this.events.announce(nothingMore(kind, direction > 0, level, maxLevel));
     this.moveTo(item.start);
     this.events.announce(this.describe(item));
   }
@@ -354,30 +392,37 @@ export class PlainReader {
   /** Where the cursor is, as a percentage of the book and the printed page. */
   whereAmI(): string {
     if (!this.book) return '';
-    const percent = Math.round((this.caret / Math.max(1, this.book.text.length)) * 100);
+    const percent = this.percentThrough();
     const page = findItem(this.book, this.caret + 1, 'page', -1);
-    return [`${percent} percent`, page?.label].filter(Boolean).join(', ');
+    return page?.label ? t('{percent} percent, {page}', { percent, page: page.label }) : t('{percent} percent', { percent });
+  }
+
+  /** How far through the book the cursor is, in whole percent. */
+  percentThrough(): number {
+    return Math.round((this.caret / Math.max(1, this.book?.text.length ?? 1)) * 100);
   }
 
   private describe(item: PlainItem): string {
     const line = this.lineAt(item.start);
     switch (item.kind) {
       case 'heading':
-        return `Heading level ${item.level}, ${item.label || line}`;
+        return t('Heading level {level}, {text}', { level: item.level ?? '', text: item.label || line });
       case 'page':
         return [item.label, this.textFrom(item.start)].filter(Boolean).join('. ');
       case 'link':
-        return `Link, ${item.label}`;
+        return t('Link, {text}', { text: item.label });
       case 'table':
-        return [`Table with ${item.count} row${item.count === 1 ? '' : 's'}`, item.label].filter(Boolean).join(', ');
+        return item.label
+          ? tp('Table with {count} row, {label}', 'Table with {count} rows, {label}', item.count ?? 0, { label: item.label })
+          : tp('Table with {count} row', 'Table with {count} rows', item.count ?? 0);
       case 'list':
-        return `List with ${item.count} item${item.count === 1 ? '' : 's'}`;
+        return tp('List with {count} item', 'List with {count} items', item.count ?? 0);
       case 'figure':
-        return ['Figure', item.label].filter(Boolean).join(', ');
+        return item.label ? t('Figure, {label}', { label: item.label }) : t('Figure');
       case 'section':
-        return `Section, ${line}`;
+        return t('Section, {text}', { text: line });
       case 'math':
-        return `Equation, ${item.label}`;
+        return t('Equation, {text}', { text: item.label });
       case 'field':
         return this.events.fieldWords(item);
       default:
@@ -466,7 +511,7 @@ export class PlainReader {
     const target =
       direction > 0 ? text.indexOf('\n', caret) + 1 : text.lastIndexOf('\n', text.lastIndexOf('\n', caret - 1) - 1) + 1;
     this.moveTo(target);
-    this.events.announce(this.lineAt(target) || 'Blank');
+    this.events.announce(this.lineAt(target) || t('Blank'));
     return true;
   }
 
@@ -497,12 +542,12 @@ export class PlainReader {
       const current = before.at(-1);
       target = current === undefined || current === caret || this.blankBetween(current, caret) ? before.at(-2) : current;
     }
-    if (target === undefined) return this.events.announce(direction > 0 ? 'No next sentence' : 'No previous sentence');
+    if (target === undefined) return this.events.announce(direction > 0 ? t('No next sentence') : t('No previous sentence'));
     this.moveTo(target);
     SENTENCE_START.lastIndex = target;
     const end = SENTENCE_START.exec(text);
     const sentence = text.slice(target, end ? end.index + end[0].length : text.length).trim();
-    this.events.announce(sentence.length > 600 ? `${sentence.slice(0, 600)}…` : sentence || 'Blank');
+    this.events.announce(sentence.length > 600 ? `${sentence.slice(0, 600)}…` : sentence || t('Blank'));
   }
 
   private blankBetween(from: number, to: number): boolean {
@@ -519,14 +564,14 @@ export class PlainReader {
       if (math?.html) return this.events.math(math);
       const table = itemAt(this.book, this.caret, 'table');
       if (table?.html) return this.events.table(table);
-      return this.events.announce('No link, table, equation or answer box here');
+      return this.events.announce(t('No link, table, equation or answer box here'));
     }
-    if (!link.target) return this.events.announce(`${link.label}. This link goes outside the book.`);
+    if (!link.target) return this.events.announce(t('{label}. This link goes outside the book.', { label: link.label }));
     const offset = this.anchorOffset(link.target);
-    if (offset === undefined) return this.events.announce('That part of the book could not be found.');
+    if (offset === undefined) return this.events.announce(t('That part of the book could not be found.'));
     this.events.leaving();
     this.moveTo(offset);
-    this.events.announce(this.textFrom(offset) || 'Blank');
+    this.events.announce(this.textFrom(offset) || t('Blank'));
   }
 
   private watchCaret(): void {

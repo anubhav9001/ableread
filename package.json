@@ -1,5 +1,6 @@
 {
   "name": "ableread",
+  "license": "Apache-2.0",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -8,7 +9,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm test --workspaces --if-present"
+    "test": "npm test --workspaces --if-present",
+    "i18n:extract": "node scripts/i18n.mjs extract",
+    "i18n:check": "node scripts/i18n.mjs check --strict",
+    "i18n:pseudo": "node scripts/i18n.mjs pseudo"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

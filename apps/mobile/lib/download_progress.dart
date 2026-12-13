@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
+
 // Download progress for both libraries. Mirrors packages/engine/src/progress.ts, so the two apps
 // say the same words.
 
@@ -13,8 +15,11 @@ String sizeText(int bytes) {
 
 /// How far a download is: "40 percent, 12 MB of 30 MB", or "12 MB so far" when the size isn't known.
 String downloadProgressText(int received, int total) {
-  if (total > 0) return '${(received * 100 ~/ total).clamp(0, 100)} percent, ${sizeText(received)} of ${sizeText(total)}';
-  return '${sizeText(received)} so far';
+  if (total > 0) {
+    return t('{percent} percent, {received} of {total}',
+        {'percent': (received * 100 ~/ total).clamp(0, 100), 'received': sizeText(received), 'total': sizeText(total)});
+  }
+  return t('{received} so far', {'received': sizeText(received)});
 }
 
 /// The least time between spoken progress messages, long enough for one to be heard in full: on a
@@ -38,7 +43,7 @@ class DownloadProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = received == 0 ? 'Starting' : downloadProgressText(received, total);
+    final text = received == 0 ? t('Starting') : downloadProgressText(received, total);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
@@ -46,12 +51,12 @@ class DownloadProgressBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // The bar carries these words for TalkBack; shown here for everyone else.
-          ExcludeSemantics(child: Text('Downloading $title: $text')),
+          ExcludeSemantics(child: Text(t('Downloading {title}: {progress}', {'title': title, 'progress': text}))),
           const SizedBox(height: 6),
           LinearProgressIndicator(
             value: total > 0 ? (received / total).clamp(0.0, 1.0) : null,
             minHeight: 8,
-            semanticsLabel: 'Downloading $title',
+            semanticsLabel: t('Downloading {title}', {'title': title}),
             semanticsValue: text,
           ),
         ],

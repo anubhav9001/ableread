@@ -8,6 +8,7 @@ import {
   type OpdsFeed,
 } from '@ableread/engine';
 import { browserPlatform } from '@ableread/engine/browser';
+import { t, tp } from '../shared/i18n';
 import { sayAfterFocus, sayStatus } from './status-speech';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
@@ -58,7 +59,7 @@ export class CatalogBrowser {
   }
 
   open(): void {
-    this.el.searchLabel.textContent = `Search ${this.catalog.name}`;
+    this.el.searchLabel.textContent = t('Search {library}', { library: this.catalog.name });
     openDialog(this.el.dialog, () => null);
     // Show the page again: another library may have used the window since.
     void this.load(this.current ?? this.catalog.url, false).then(() => this.el.searchInput.focus());
@@ -69,7 +70,7 @@ export class CatalogBrowser {
   }
 
   private async load(url: string, remember = true): Promise<void> {
-    this.setStatus('Loading…');
+    this.setStatus(t('Loading…'));
     try {
       const feed = readOpdsFeed(browserPlatform, await this.api.fetchCatalog(url), url);
       if (remember && this.current) this.history.push(this.current);
@@ -79,7 +80,7 @@ export class CatalogBrowser {
       this.setStatus(errorMessage(err));
       const retry = document.createElement('button');
       retry.type = 'button';
-      retry.textContent = 'Try again';
+      retry.textContent = t('Try again');
       retry.addEventListener('click', () => void this.load(url, remember));
       this.el.results.replaceChildren(retry);
       retry.focus();
@@ -94,7 +95,7 @@ export class CatalogBrowser {
 
     if (download) {
       this.renderBook(download.entry, download.link.href, download.link.length);
-      this.setStatus(`Book details: ${download.entry.title}`);
+      this.setStatus(t('Book details: {title}', { title: download.entry.title }));
     } else {
       const list = document.createElement('ul');
       list.className = 'catalog-list';
@@ -104,11 +105,13 @@ export class CatalogBrowser {
       if (feed.next) {
         const more = document.createElement('button');
         more.type = 'button';
-        more.textContent = 'More results';
+        more.textContent = t('More results');
         more.addEventListener('click', () => void this.load(feed.next!));
         this.el.results.append(more);
       }
-      this.setStatus(feed.entries.length ? `${feed.title}: ${list.children.length} items` : 'Nothing found.');
+      this.setStatus(
+        feed.entries.length ? tp('{title}: {count} item', '{title}: {count} items', list.children.length, { title: feed.title }) : t('Nothing found.'),
+      );
     }
     // Put the screen reader at the top of the new page, then say the status after it.
     this.el.heading.focus();
@@ -140,14 +143,16 @@ export class CatalogBrowser {
   private renderBook(entry: OpdsEntry, href: string, length: number | undefined): void {
     const details = document.createElement('div');
     details.className = 'catalog-book';
-    if (entry.authors.length) details.append(paragraph(`By ${entry.authors.join(', ')}`));
-    if (entry.language) details.append(paragraph(`Language: ${entry.language}`));
+    if (entry.authors.length) details.append(paragraph(t('By {authors}', { authors: entry.authors.join(', ') })));
+    if (entry.language) details.append(paragraph(t('Language: {language}', { language: entry.language })));
     if (entry.summary) details.append(paragraph(entry.summary));
 
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'catalog-download';
-    button.textContent = `Download and open${length ? ` (${Math.max(1, Math.round(length / 1024))} KB)` : ''}`;
+    button.textContent = length
+      ? t('Download and open ({size} KB)', { size: Math.max(1, Math.round(length / 1024)) })
+      : t('Download and open');
     button.addEventListener('click', async () => {
       button.disabled = true;
       this.progress.start(entry.title, (message) => this.setStatus(message));
@@ -158,7 +163,7 @@ export class CatalogBrowser {
         await this.onBook(info);
       } catch (err) {
         this.progress.finish();
-        this.setStatus(`Download failed. ${errorMessage(err)}`);
+        this.setStatus(t('Download failed. {reason}', { reason: errorMessage(err) }));
         button.disabled = false;
       }
     });

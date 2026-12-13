@@ -1,0 +1,11 @@
+AbleRead
+Copyright 2026 Saksham Trust, New Delhi, India
+
+This product includes software developed by Saksham Trust (https://saksham.org).
+
+AbleRead uses third-party libraries, each under its own licence, including
+Speech Rule Engine (Apache License 2.0) and liblouis (GNU LGPL 2.1 or later).
+
+"AbleRead" and "Saksham" are names of Saksham Trust. The Apache License does not
+grant permission to use them, except as needed to describe where the work comes
+from (section 6 of the licence).

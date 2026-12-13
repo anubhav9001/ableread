@@ -2,13 +2,18 @@
 
 import 'dart:math' as math;
 
+import 'i18n.dart';
+
 /// A place in recorded audio as spoken: "1 hour 2 minutes 5 seconds" (the engine's spokenTime).
 String spokenTime(double seconds) {
   final total = math.max(0, seconds.floor());
   final h = total ~/ 3600, m = (total % 3600) ~/ 60, s = total % 60;
-  String part(int n, String unit) => n == 0 ? '' : '$n $unit${n == 1 ? '' : 's'}';
-  final said = [part(h, 'hour'), part(m, 'minute'), part(s, 'second')].where((p) => p.isNotEmpty).join(' ');
-  return said.isEmpty ? '0 seconds' : said;
+  final said = [
+    if (h > 0) tp('{count} hour', '{count} hours', h),
+    if (m > 0) tp('{count} minute', '{count} minutes', m),
+    if (s > 0) tp('{count} second', '{count} seconds', s),
+  ].join(' ');
+  return said.isEmpty ? tp('{count} second', '{count} seconds', 0) : said;
 }
 
 /// "50", "50%" or "50 percent" of the book; "12:30" or "1:12:30" into it (the engine's parseGoTo).

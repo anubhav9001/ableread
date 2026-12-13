@@ -1,4 +1,5 @@
 import type { BookInfo } from '../shared/api';
+import { t, tp } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 
 /** One part of an information dialog: a heading and a table of label and value. */
@@ -42,64 +43,92 @@ export function showInfo(dialog: HTMLDialogElement, title: string, sections: Inf
   openDialog(dialog, () => heading);
 }
 
-const FORMATS: Record<BookInfo['format'], string> = { epub: 'EPUB', daisy202: 'DAISY 2.02', daisy3: 'DAISY 3', ebraille: 'eBraille (braille, already formatted)' };
+/** A book format's name (a function: the words are in the app's language, set after this module loads). */
+function formatName(format: BookInfo['format']): string {
+  switch (format) {
+    case 'epub':
+      return 'EPUB';
+    case 'daisy202':
+      return 'DAISY 2.02';
+    case 'daisy3':
+      return 'DAISY 3';
+    case 'ebraille':
+      return t('eBraille (braille, already formatted)');
+  }
+}
 
 /** What a DAISY multimedia type means, in words. */
-const MULTIMEDIA: Record<string, string> = {
-  audiofulltext: 'audio and full text',
-  audioparttext: 'audio and part of the text',
-  audioonly: 'audio only',
-  audioncc: 'audio, with headings only',
-  audionctext: 'audio with headings, and text',
-  textpartaudio: 'text, with audio for part of it',
-  textncc: 'text, with headings only',
-  textonly: 'text only',
-  textnctext: 'text only',
-};
-
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+function multimediaName(type: string): string | undefined {
+  switch (type) {
+    case 'audiofulltext':
+      return t('audio and full text');
+    case 'audioparttext':
+      return t('audio and part of the text');
+    case 'audioonly':
+      return t('audio only');
+    case 'audioncc':
+      return t('audio, with headings only');
+    case 'audionctext':
+      return t('audio with headings, and text');
+    case 'textpartaudio':
+      return t('text, with audio for part of it');
+    case 'textncc':
+      return t('text, with headings only');
+    case 'textonly':
+    case 'textnctext':
+      return t('text only');
+    default:
+      return undefined;
+  }
+}
 
 /** Book information: what the book says about itself, what it holds, then every metadata entry. */
 export function bookInfoSections(book: BookInfo, spokenDuration: (seconds: number) => string): InfoSection[] {
   const m = book.metadata;
-  const type = m.multimediaType ? MULTIMEDIA[m.multimediaType.toLowerCase()] ?? m.multimediaType : undefined;
+  const type = m.multimediaType ? multimediaName(m.multimediaType.toLowerCase()) ?? m.multimediaType : undefined;
   const contents = countToc(book.toc);
   const pages = book.pageList;
   const many = (name: string) => (m.entries ?? []).filter((e) => e.name.toLowerCase() === name).map((e) => e.value);
   return [
     {
-      heading: 'About this book',
+      heading: t('About this book'),
       rows: [
-        ['Title', m.title],
-        [m.authors.length > 1 ? 'Authors' : 'Author', m.authors.join(', ')],
-        [m.narrators.length > 1 ? 'Narrators' : 'Narrator', m.narrators.join(', ')],
-        ['Publisher', m.publisher],
-        ['Date', many('dc:date')[0]],
-        ['Language', m.language],
-        ['Subject', many('dc:subject').join('; ')],
-        ['Description', many('dc:description').join(' ')],
-        ['Rights', many('dc:rights').join(' ')],
-        ['Identifier', m.identifier],
+        [t('Title'), m.title],
+        [m.authors.length > 1 ? t('Authors') : t('Author'), m.authors.join(', ')],
+        [m.narrators.length > 1 ? t('Narrators') : t('Narrator'), m.narrators.join(', ')],
+        [t('Publisher'), m.publisher],
+        [t('Date'), many('dc:date')[0]],
+        [t('Language'), m.language],
+        [t('Subject'), many('dc:subject').join('; ')],
+        [t('Description'), many('dc:description').join(' ')],
+        [t('Rights'), many('dc:rights').join(' ')],
+        [t('Identifier'), m.identifier],
       ],
     },
     {
-      heading: 'What the book holds',
+      heading: t('What the book holds'),
       rows: [
-        ['Format', [FORMATS[book.format], type].filter(Boolean).join(', ')],
-        ['Recorded narration', book.narration.length ? `Yes${m.duration ? `, ${spokenDuration(m.duration)}` : ''}` : 'No'],
-        ['Text', book.readingOrder.length ? plural(book.readingOrder.length, 'section') : 'None (audio only)'],
-        ['Contents', contents ? (contents === 1 ? '1 entry' : `${contents} entries`) : 'None'],
-        ['Printed pages', pages.length ? `${pages.length}, from ${pages[0]!.label} to ${pages.at(-1)!.label}` : 'Not marked'],
+        [t('Format'), [formatName(book.format), type].filter(Boolean).join(', ')],
+        [
+          t('Recorded narration'),
+          book.narration.length ? (m.duration ? t('Yes, {duration}', { duration: spokenDuration(m.duration) }) : t('Yes')) : t('No'),
+        ],
+        [t('Text'), book.readingOrder.length ? tp('{count} section', '{count} sections', book.readingOrder.length) : t('None (audio only)')],
+        [t('Contents'), contents ? tp('{count} entry', '{count} entries', contents) : t('None')],
+        [
+          t('Printed pages'),
+          pages.length ? t('{count}, from {first} to {last}', { count: pages.length, first: pages[0]!.label, last: pages.at(-1)!.label }) : t('Not marked'),
+        ],
       ],
     },
     {
-      heading: 'Accessibility, as the book declares it',
+      heading: t('Accessibility, as the book declares it'),
       rows: (m.entries ?? [])
         .filter((e) => /^(schema:)?access|^a11y:|conformsto|dcterms:conformsto/i.test(e.name))
         .map((e) => [e.name, e.value] as [string, string]),
     },
     {
-      heading: 'All metadata in the book',
+      heading: t('All metadata in the book'),
       rows: (m.entries ?? []).map((e) => [e.name, e.value] as [string, string]),
     },
   ];

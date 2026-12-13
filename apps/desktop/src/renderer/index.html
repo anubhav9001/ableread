@@ -159,6 +159,15 @@
         </tbody>
       </table>
       <table>
+        <caption>Touch screen and touchpad</caption>
+        <thead><tr><th scope="col">Gesture</th><th scope="col">What it does</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Swipe left or right on the book text (two fingers on a touchpad)</th><td>Next or previous phrase. Settings, Navigation can make it move by page or heading instead. In a right-to-left book, swipe right to move on.</td></tr>
+          <tr><th scope="row">Swipe left or right with two fingers (touch screen)</th><td>Next or previous heading.</td></tr>
+          <tr><th scope="row">Tap with two fingers (touch screen)</th><td>Play or pause.</td></tr>
+        </tbody>
+      </table>
+      <table>
         <caption>Moving around the window</caption>
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
@@ -253,6 +262,16 @@
             <option value="3">Levels 1 to 3</option>
           </select>
         </fieldset>
+        <fieldset>
+          <legend>Touch gestures</legend>
+          <label class="ui-check"><input id="ui-set-gestures" type="checkbox" /> Swipe gestures on the book text (touch screen and touchpad, when Narrator is off)</label>
+          <label for="ui-set-swipe-by">Swipe left or right with one finger (two on a touchpad) moves by</label>
+          <select id="ui-set-swipe-by">
+            <option value="phrase">Phrase</option>
+            <option value="page">Page</option>
+            <option value="heading">Heading</option>
+          </select>
+        </fieldset>
       </div>
       <div id="ui-settings-panel-screen-reader" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-screen-reader" hidden>
         <fieldset>
@@ -262,6 +281,11 @@
         </fieldset>
       </div>
       <div id="ui-settings-panel-general" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-general" hidden>
+        <fieldset>
+          <legend>Language</legend>
+          <label for="ui-set-language">App language</label>
+          <select id="ui-set-language"></select>
+        </fieldset>
         <fieldset>
           <legend>Starting up</legend>
           <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>

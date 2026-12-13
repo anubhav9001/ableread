@@ -4,6 +4,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 
 import 'app_log.dart';
+import 'i18n.dart';
 
 /// What the open book does when reading is controlled from outside the app: the lock screen,
 /// the notification, headphones, a Bluetooth device or a car.
@@ -126,12 +127,15 @@ class ReaderAudioHandler extends BaseAudioHandler {
         current.duration != item.duration) {
       mediaItem.add(item);
     }
-    final back = now.recorded ? 'Skip back ${now.skipSeconds} seconds' : 'Previous phrase';
-    final forward = now.recorded ? 'Skip forward ${now.skipSeconds} seconds' : 'Next phrase';
+    final back = now.recorded ? t('Skip back {seconds} seconds', {'seconds': now.skipSeconds}) : t('Previous phrase');
+    final forward = now.recorded ? t('Skip forward {seconds} seconds', {'seconds': now.skipSeconds}) : t('Next phrase');
     playbackState.add(PlaybackState(
       controls: [
         MediaControl(androidIcon: 'drawable/audio_service_skip_previous', label: back, action: MediaAction.skipToPrevious),
-        now.playing ? MediaControl.pause : MediaControl.play,
+        // As MediaControl.pause and .play, with their words in the reader's language.
+        now.playing
+            ? MediaControl(androidIcon: 'drawable/audio_service_pause', label: t('Pause'), action: MediaAction.pause)
+            : MediaControl(androidIcon: 'drawable/audio_service_play_arrow', label: t('Play'), action: MediaAction.play),
         MediaControl(androidIcon: 'drawable/audio_service_skip_next', label: forward, action: MediaAction.skipToNext),
       ],
       systemActions: {
@@ -203,10 +207,10 @@ Future<void> startPlaybackService() async {
   try {
     playback = await AudioService.init(
       builder: ReaderAudioHandler.new,
-      config: const AudioServiceConfig(
+      config: AudioServiceConfig(
         androidNotificationChannelId: 'org.saksham.ableread.reading',
-        androidNotificationChannelName: 'Reading aloud',
-        androidNotificationChannelDescription: 'Controls for the book being read aloud',
+        androidNotificationChannelName: t('Reading aloud'),
+        androidNotificationChannelDescription: t('Controls for the book being read aloud'),
         androidNotificationIcon: 'drawable/ic_notification',
         androidStopForegroundOnPause: true,
       ),

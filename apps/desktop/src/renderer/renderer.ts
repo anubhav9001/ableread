@@ -3,7 +3,6 @@ import {
   NarrationTimeline,
   SKIP_SECONDS,
   SLEEP_TIMER_MINUTES,
-  spokenTime,
   currentHeading,
   currentPage,
   defaultReadingMode,
@@ -22,8 +21,11 @@ import {
   type ReadingMode,
   type Resource,
   type TextRef,
+  languageDirection,
 } from '@ableread/engine';
-import type { BookInfo, Command, ReaderApi } from '../shared/api';
+import type { BookInfo, Command, LanguageInfo, ReaderApi } from '../shared/api';
+import { language, setLanguage, t, tp } from '../shared/i18n';
+import { translateDom } from './translate-dom';
 import {
   blockAt,
   clearBrailleToPrint,
@@ -54,6 +56,8 @@ import {
   plainAnchor,
   plainRangeOf,
   showHighlights,
+  watchGestures,
+  type Gesture,
   type Highlight,
 } from '@ableread/web-view';
 import { Bookmarks, type Spot } from './bookmarks';
@@ -76,6 +80,11 @@ import { keepSaved } from './keep-saved';
 import { usePictureViewer } from './picture-viewer';
 import { ReadingStats } from './reading-stats';
 import { sayStatus, useSpeech } from './status-speech';
+
+// The app's language first (issue #27), so everything below is built in it; then the window's
+// own HTML is translated.
+if (window.reader) setLanguage((await window.reader.getLanguage()).language);
+translateDom();
 
 declare global {
   interface Window {
@@ -131,8 +140,11 @@ const ui = {
 };
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-const MODE_LABELS: Record<ReadingMode, string> = { text: 'Text only', audio: 'Audio only', textAudio: 'Text and audio' };
-const FORMAT_LABELS = { epub: 'EPUB', daisy3: 'DAISY 3', daisy202: 'DAISY 2.02', ebraille: 'eBraille' };
+/** A reading mode's name, in the app's language (a function: words are looked up when said). */
+function modeLabel(m: ReadingMode): string {
+  return m === 'audio' ? t('Audio only') : m === 'textAudio' ? t('Text and audio') : t('Text only');
+}
+const FORMAT_LABELS = { epub: 'EPUB', daisy3: 'DAISY 3', daisy202: 'DAISY 2.02', ebraille: 'eBraille' }; // Format names: not translated.
 
 const bookUrl = (path: string) => `reader://book/${path.split('/').map(encodeURIComponent).join('/')}`;
 
@@ -160,6 +172,10 @@ interface Settings {
   skipSeconds: number;
   /** What is read aloud: page numbers, notes, sidebars, picture descriptions (speech-text.ts). */
   readAloud: ReadAloudOptions;
+  /** Swipes on the book text, by touch screen or touchpad (issue #33). */
+  gestures: boolean;
+  /** What a swipe left or right moves by. */
+  swipeBy: 'phrase' | 'page' | 'heading';
 }
 const settings: Settings = (() => {
   const defaults: Settings = {
@@ -173,6 +189,8 @@ const settings: Settings = (() => {
     nativeBox: true,
     skipSeconds: 10,
     readAloud: DEFAULT_READ_ALOUD,
+    gestures: true,
+    swipeBy: 'phrase',
   };
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
@@ -206,8 +224,12 @@ const speech = new SpeechPlayer({
   finished: () => void onSpeechFinished(),
   word: onSpeechWord,
   missingVoice: (lang) => {
-    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang.split('-')[0]!) ?? lang;
-    announce(`No Windows voice for ${name}, so ${name} passages may be skipped. To hear them, add ${name} with Speech in Windows Settings, Time and language.`);
+    const name = new Intl.DisplayNames([language()], { type: 'language' }).of(lang.split('-')[0]!) ?? lang;
+    announce(
+      t('No Windows voice for {language}, so {language} passages may be skipped. To hear them, add {language} with Speech in Windows Settings, Time and language.', {
+        language: name,
+      }),
+    );
   },
 });
 const library = new LibraryView(
@@ -357,8 +379,15 @@ if (window.reader) {
 }
 
 // A smaller text box while Narrator runs (see PlainReader.setSmall).
-window.reader?.onNarrator((running) => plain.setSmall(running));
-void window.reader?.narratorRunning().then((running) => plain.setSmall(running));
+let narratorOn = false;
+window.reader?.onNarrator((running) => {
+  narratorOn = running;
+  plain.setSmall(running);
+});
+void window.reader?.narratorRunning().then((running) => {
+  narratorOn = running;
+  plain.setSmall(running);
+});
 
 /**
  * Shows an equation from screen reader mode on its own, in the table window: its words first
@@ -368,7 +397,7 @@ void window.reader?.narratorRunning().then((running) => plain.setSmall(running))
 function showMath(html: string, words: string): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
   const body = $('ui-table-body');
-  body.setAttribute('aria-roledescription', 'equation window');
+  body.setAttribute('aria-roledescription', t('equation window'));
   const said = document.createElement('p');
   said.className = 'ui-math-words';
   said.tabIndex = 0;
@@ -379,7 +408,7 @@ function showMath(html: string, words: string): void {
   template.innerHTML = html;
   drawn.append(template.content);
   body.replaceChildren(said, drawn);
-  $('ui-table-title').textContent = 'Equation';
+  $('ui-table-title').textContent = t('Equation');
   if (!dialog.open) {
     tableReturn = document.activeElement as HTMLElement | null;
     dialog.show();
@@ -390,12 +419,12 @@ function showMath(html: string, words: string): void {
 /** Shows a table from screen reader mode as a real table, so table commands work in it. */
 function showTable(html: string, caption: string, rows: number): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
-  $('ui-table-body').setAttribute('aria-roledescription', 'table window');
+  $('ui-table-body').setAttribute('aria-roledescription', t('table window'));
   const template = document.createElement('template');
   template.innerHTML = html;
   const body = $('ui-table-body');
   body.replaceChildren(template.content);
-  $('ui-table-title').textContent = caption ? `Table: ${caption}` : `Table with ${rows} row${rows === 1 ? '' : 's'}`;
+  $('ui-table-title').textContent = caption ? t('Table: {caption}', { caption }) : tp('Table with {count} row', 'Table with {count} rows', rows);
   // Not modal (aria-modal instead, and Tab kept inside; see closeTable): closing a modal dialog
   // makes Chromium tell screen readers the whole page has focus, and NVDA followed that into browse
   // mode, announcing a menu bar item and taking the arrow keys from the book text.
@@ -459,7 +488,7 @@ function makeGrid(table: HTMLTableElement | null, label: string): HTMLElement | 
       : undefined;
     if (!target) return;
     e.preventDefault();
-    if (target === cell) return announce(e.key === 'ArrowDown' || e.key === 'ArrowUp' ? 'Edge of the table' : 'Edge of the row');
+    if (target === cell) return announce(e.key === 'ArrowDown' || e.key === 'ArrowUp' ? t('Edge of the table') : t('Edge of the row'));
     cell.tabIndex = -1;
     target.tabIndex = 0;
     target.focus();
@@ -519,10 +548,60 @@ function formatTime(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 }
 
+/** A time in words ("1 hour 2 minutes 5 seconds"), as the engine's spokenTime, in the app's language. */
+function spokenTime(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const parts = [
+    h ? tp('{count} hour', '{count} hours', h) : '',
+    m ? tp('{count} minute', '{count} minutes', m) : '',
+    s ? tp('{count} second', '{count} seconds', s) : '',
+  ].filter(Boolean);
+  return parts.join(' ') || tp('{count} second', '{count} seconds', 0);
+}
+
+/** A mode's reason for being unavailable (the engine's words), in the app's language. */
+function modeReason(reason: string): string {
+  switch (reason) {
+    case 'This book has no text.':
+      return t('This book has no text.');
+    case 'This book has no full text, only audio.':
+      return t('This book has no full text, only audio.');
+    case 'This book has no audio or text to read aloud.':
+      return t('This book has no audio or text to read aloud.');
+    case BRAILLE_NOT_SPOKEN:
+      return brailleNotSpoken();
+    default:
+      return reason;
+  }
+}
+
+/** The engine's BRAILLE_NOT_SPOKEN, in the app's language. */
+function brailleNotSpoken(): string {
+  return t(
+    "This is a braille book (eBraille): its text is braille cells, which the device voice can't read aloud. Read it on screen or on a braille display.",
+  );
+}
+
+/** A page marker's words (web-view's pageMarkerLabel says "Page 12"), in the app's language. */
+function pageMarkerSaid(marker: Element): string {
+  const label = pageMarkerLabel(marker);
+  const number = /^Page (.+)$/.exec(label);
+  return number ? t('Page {page}', { page: number[1]! }) : label === 'Page' ? t('Page') : label;
+}
+
+/** The time at the reader's place in recorded narration ("1:02:03"), or undefined. */
+function timeNow(): string | undefined {
+  return usesClips() && timeline.duration > 0 ? formatTime(timeline.startOf(clipIndex)) : undefined;
+}
+
 function spokenDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600);
   const m = Math.round((seconds % 3600) / 60);
-  return [h && `${h} hour${h === 1 ? '' : 's'}`, `${m} minute${m === 1 ? '' : 's'}`].filter(Boolean).join(' ');
+  const minutes = tp('{count} minute', '{count} minutes', m);
+  return h ? t('{hours} {minutes}', { hours: tp('{count} hour', '{count} hours', h), minutes }) : minutes;
 }
 
 // ---- helpers ------------------------------------------------------------------------
@@ -611,8 +690,8 @@ function savePosition(): void {
 
 /** Closes the book, keeping its place, and goes back to My books. */
 async function closeBook(): Promise<void> {
-  if (!book) return announce('No book open.');
-  const title = book.metadata.title || 'the book';
+  if (!book) return announce(t('No book open.'));
+  const title = book.metadata.title;
   flushPosition();
   recorded?.stop();
   recorded = undefined;
@@ -629,8 +708,8 @@ async function closeBook(): Promise<void> {
   place = undefined;
   blocksCache = undefined;
   clearHistory();
-  ui.title.textContent = 'No book open';
-  ui.meta.textContent = 'Open a book to start: the buttons below, or Control O to open a book, Control B for My books.';
+  ui.title.textContent = t('No book open');
+  ui.meta.textContent = t('Open a book to start: the buttons below, or Control O to open a book, Control B for My books.');
   updateTitle();
   tocItems = [];
   ui.tocTree.replaceChildren();
@@ -639,7 +718,7 @@ async function closeBook(): Promise<void> {
   ui.nowTime.textContent = '';
   applyView();
   await library.open();
-  announce(`Closed ${title}.`);
+  announce(title ? t('Closed {title}.', { title }) : t('Closed the book.'));
 }
 
 /** Opens a book; `note` is said after "Opened …" (e.g. the library sent a different book). */
@@ -670,7 +749,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   recorded = new RecordedPlayer(info.narration, timeline, bookUrl, {
     clip: onClip,
     state: onPlayState,
-    ended: () => announce('End of book'),
+    ended: () => announce(t('End of book')),
   });
   recorded.setRate(rate);
   recorded.skip = settings.readAloud;
@@ -679,10 +758,10 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   clipIndex = saved?.clipIndex ?? 0;
 
   const { metadata } = info;
-  ui.title.textContent = metadata.title || 'Untitled book';
+  ui.title.textContent = metadata.title || t('Untitled book');
   ui.meta.textContent = [
-    metadata.authors.length ? `By ${metadata.authors.join(', ')}.` : '',
-    metadata.narrators.length ? `Narrated by ${metadata.narrators.join(', ')}.` : '',
+    metadata.authors.length ? t('By {authors}.', { authors: metadata.authors.join(', ') }) : '',
+    metadata.narrators.length ? t('Narrated by {narrators}.', { narrators: metadata.narrators.join(', ') }) : '',
     `${FORMAT_LABELS[info.format]}.`,
     metadata.duration ? `${spokenDuration(metadata.duration)}.` : '',
   ]
@@ -710,7 +789,8 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   }
   if (srMode) await showPlain(saved?.plainOffset);
   updateNow();
-  announce(`Opened ${ui.title.textContent}. ${MODE_LABELS[mode]} mode.${note ? ` ${note}` : ''}`);
+  const opened = t('Opened {title}. {mode} mode.', { title: ui.title.textContent ?? '', mode: modeLabel(mode) });
+  announce(note ? `${opened} ${note}` : opened);
   // Straight into the book, at the saved place, so the screen reader starts reading there.
   if (mode !== 'audio') focusPlace();
   window.reader.bookReady();
@@ -725,7 +805,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
 function renderToc(): void {
   tocItems = [];
   if (!book?.toc.length) {
-    ui.tocTree.replaceChildren(document.createTextNode('This book has no table of contents.'));
+    ui.tocTree.replaceChildren(document.createTextNode(t('This book has no table of contents.')));
     return;
   }
   const tree = document.createElement('div');
@@ -741,7 +821,7 @@ function renderToc(): void {
       el.setAttribute('aria-posinset', String(i + 1));
       if (item.children.length) el.setAttribute('aria-expanded', String(!settings.tocDepth || level < settings.tocDepth));
       el.tabIndex = -1;
-      el.textContent = item.label || 'Untitled';
+      el.textContent = item.label || t('Untitled');
       // An Urdu or Arabic heading lines up on the right, by its own letters.
       el.dir = 'auto';
       el.style.paddingInlineStart = `${(level - 1) * 1.1 + 0.4}em`;
@@ -898,7 +978,7 @@ async function setMode(next: ReadingMode, quiet = false): Promise<void> {
   const option = modes.find((m) => m.mode === next);
   if (!book || !option) return;
   if (!option.available) {
-    announce(option.reason ?? `${MODE_LABELS[next]} is not available for this book.`);
+    announce(option.reason ? modeReason(option.reason) : t('{mode} is not available for this book.', { mode: modeLabel(next) }));
     syncModeUi();
     return;
   }
@@ -920,7 +1000,7 @@ async function setMode(next: ReadingMode, quiet = false): Promise<void> {
   }
   syncModeUi();
   updateNow();
-  if (!quiet) announce(`${MODE_LABELS[mode]} mode`);
+  if (!quiet) announce(t('{mode} mode', { mode: modeLabel(mode) }));
   if (wasPlaying) await play();
 }
 
@@ -1027,11 +1107,11 @@ async function toggleScreenReaderMode(): Promise<void> {
   showScreenReaderMode();
   applyView();
   if (!book) {
-    announce(srMode ? 'Screen reader mode on. Books will open as plain text.' : 'Screen reader mode off.');
+    announce(srMode ? t('Screen reader mode on. Books will open as plain text.') : t('Screen reader mode off.'));
     return;
   }
   if (srMode) {
-    announce('Preparing the text of the book');
+    announce(t('Preparing the text of the book'));
     // The box keeps its cursor while hidden: go back to that exact spot if it is still the place.
     await showPlain(plain.ready ? plain.caret : undefined);
   }
@@ -1042,8 +1122,8 @@ async function toggleScreenReaderMode(): Promise<void> {
     () =>
       announce(
         srMode
-          ? 'Screen reader mode on. The book is plain text. Read with the arrow keys; press H for the next heading, or F1 for all keys.'
-          : 'Screen reader mode off. The book is shown formatted, one chapter at a time.',
+          ? t('Screen reader mode on. The book is plain text. Read with the arrow keys; press H for the next heading, or F1 for all keys.')
+          : t('Screen reader mode off. The book is shown formatted, one chapter at a time.'),
       ),
     400,
   );
@@ -1281,7 +1361,7 @@ async function play(): Promise<void> {
     speech.jump(blockIndexFor(speech.elements, place ?? view.current));
     speech.play();
   } else {
-    announce(book.format === 'ebraille' ? BRAILLE_NOT_SPOKEN : 'There is nothing to play in this mode.');
+    announce(book.format === 'ebraille' ? brailleNotSpoken() : t('There is nothing to play in this mode.'));
   }
 }
 
@@ -1304,7 +1384,7 @@ function onPlayState(playing: boolean): void {
     const active = document.activeElement;
     if (!srMode && place?.isConnected && active !== place && (active === document.body || ui.text.contains(active))) view.focus(place);
   }
-  setButton(ui.play, playing ? 'Pause' : 'Play', playing ? 'pause' : 'play');
+  setButton(ui.play, playing ? t('Pause') : t('Play'), playing ? 'pause' : 'play');
 }
 
 function onClip(index: number): void {
@@ -1348,7 +1428,7 @@ async function onSpeechFinished(): Promise<void> {
   const next = order[i + 1];
   if (!next) {
     speech.pause();
-    announce('End of book');
+    announce(t('End of book'));
     return;
   }
   await view.show(next.path, next.mediaType);
@@ -1380,14 +1460,14 @@ function stepPhrase(direction: 1 | -1): void {
   if (!book) return;
   if (usesClips()) {
     const next = timeline.nextAudible(clipIndex, direction, settings.readAloud);
-    if (next === undefined) return announce(direction > 0 ? 'End of book' : 'Start of book');
+    if (next === undefined) return announce(direction > 0 ? t('End of book') : t('Start of book'));
     recorded?.seek(next);
     return;
   }
   syncSpeech();
   const target = speech.position + direction;
   if (target < 0 || target >= speech.elements.length) {
-    announce(direction > 0 ? 'End of section' : 'Start of section');
+    announce(direction > 0 ? t('End of section') : t('Start of section'));
     return;
   }
   speech.jump(target);
@@ -1403,7 +1483,7 @@ async function stepHeading(direction: 1 | -1): Promise<void> {
   const level = headingLevel || undefined;
   if (usesClips()) {
     const item = direction > 0 ? nextHeading(book, clipIndex, level) : previousHeading(book, clipIndex, level);
-    if (!item) return announce(direction > 0 ? 'No next heading' : 'No previous heading');
+    if (!item) return announce(direction > 0 ? t('No next heading') : t('No previous heading'));
     await goToNav(item);
     return;
   }
@@ -1445,13 +1525,13 @@ async function stepHeading(direction: 1 | -1): Promise<void> {
       setPlace(el);
     }
   }
-  announce(direction > 0 ? 'No next heading' : 'No previous heading');
+  announce(direction > 0 ? t('No next heading') : t('No previous heading'));
 }
 
 /** Moves to the next or previous table of contents entry at the same level or higher. */
 async function stepSection(direction: 1 | -1): Promise<void> {
   if (!book) return;
-  if (!tocItems.length) return announce('This book has no table of contents.');
+  if (!tocItems.length) return announce(t('This book has no table of contents.'));
   const current = currentTocItem();
   const here = current ? tocItems.findIndex((t) => t.item === current) : -1;
   // A section's own sub-sections are skipped: the next section is the next entry at the same
@@ -1460,19 +1540,19 @@ async function stepSection(direction: 1 | -1): Promise<void> {
   const later = tocItems.slice(here + 1).find((t) => t.item.level <= level);
   const earlier = tocItems.slice(0, Math.max(0, here)).reverse().find((t) => t.item.level <= level);
   const target = here < 0 ? tocItems.at(direction > 0 ? 0 : -1) : direction > 0 ? later : earlier;
-  if (!target) return announce(direction > 0 ? 'No next section' : 'No previous section');
+  if (!target) return announce(direction > 0 ? t('No next section') : t('No previous section'));
   const quietNav = usesClips() && !isPlaying();
   await goToNav(target.item);
   // goToNav already says the name when it moves through narration without playing.
-  if (!quietNav) announce(target.item.label || 'Untitled');
+  if (!quietNav) announce(target.item.label || t('Untitled'));
 }
 
 async function stepPage(direction: 1 | -1): Promise<void> {
   if (!book) return;
   if (usesClips()) {
     const page = direction > 0 ? nextPage(book, clipIndex) : previousPage(book, clipIndex);
-    if (!page) return announce(direction > 0 ? 'No next page' : 'No previous page');
-    await goToNav({ ...page, label: `Page ${page.label}` });
+    if (!page) return announce(direction > 0 ? t('No next page') : t('No previous page'));
+    await goToNav({ ...page, label: t('Page {page}', { page: page.label }) });
     return;
   }
   syncSpeech();
@@ -1480,10 +1560,10 @@ async function stepPage(direction: 1 | -1): Promise<void> {
   const markers = view.pageMarkers();
   const isAfter = (m: Element) => !!here && !!(here.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) && !here.contains(m);
   const marker = direction > 0 ? markers.find(isAfter) : [...markers].reverse().find((m) => !isAfter(m) && !here?.contains(m));
-  if (!marker) return announce(direction > 0 ? 'No next page in this section' : 'No previous page in this section');
+  if (!marker) return announce(direction > 0 ? t('No next page in this section') : t('No previous page in this section'));
   speech.jump(blockIndexFor(speech.elements, marker));
   placeCaret();
-  announce(pageMarkerLabel(marker));
+  announce(pageMarkerSaid(marker));
 }
 
 // ---- read-aloud controls: skip by seconds, go to a time, step out, selected text, sleep timer ----
@@ -1492,28 +1572,39 @@ async function stepPage(direction: 1 | -1): Promise<void> {
 function skipBySeconds(direction: 1 | -1): void {
   if (!book) return;
   if (!usesClips() || !recorded) {
-    return announce('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.');
+    return announce(t('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.'));
   }
   const amount = settings.skipSeconds;
   const now = recorded.time;
-  if (direction > 0 && now + amount >= timeline.duration) return announce('End of book');
+  if (direction > 0 && now + amount >= timeline.duration) return announce(t('End of book'));
   const to = Math.max(0, now + direction * amount);
   recorded.seekTime(to);
-  if (!isPlaying()) announce(`${direction > 0 ? 'Forward' : 'Back'} ${amount} seconds, at ${spokenTime(to)}`);
+  if (!isPlaying()) {
+    const at = spokenTime(to);
+    announce(
+      direction > 0
+        ? tp('Forward {count} second, at {time}', 'Forward {count} seconds, at {time}', amount, { time: at })
+        : tp('Back {count} second, at {time}', 'Back {count} seconds, at {time}', amount, { time: at }),
+    );
+  }
 }
 
 function goToTimePrompt(): void {
   if (!book) return;
   ui.gotoTimeInput.value = '';
   const { time } = location();
-  ui.gotoTimeWhere.textContent = usesClips() && time ? `Now at ${time}.` : 'This mode moves by percentage of the book.';
+  ui.gotoTimeWhere.textContent = usesClips() && time ? t('Now at {time}.', { time }) : t('This mode moves by percentage of the book.');
   openDialog(ui.gotoTimeDialog, () => ui.gotoTimeInput);
 }
 
 ui.gotoTimeDialog.addEventListener('close', () => {
   if (ui.gotoTimeDialog.returnValue !== 'go' || !book) return;
   const place = parseGoTo(ui.gotoTimeInput.value);
-  if (!place) return announce(`${ui.gotoTimeInput.value} is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.`);
+  if (!place) {
+    return announce(
+      t('{typed} is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.', { typed: ui.gotoTimeInput.value }),
+    );
+  }
   rememberSpot();
   void goToTimeOrPercent(place);
 });
@@ -1522,14 +1613,18 @@ async function goToTimeOrPercent(place: GoToPlace): Promise<void> {
   if (!book) return;
   if (usesClips() && recorded && timeline.duration > 0) {
     const seconds = 'seconds' in place ? place.seconds : (place.percent / 100) * timeline.duration;
-    if (seconds >= timeline.duration) return announce(`The book is ${spokenDuration(timeline.duration)} long.`);
+    if (seconds >= timeline.duration) return announce(t('The book is {duration} long.', { duration: spokenDuration(timeline.duration) }));
     recorded.seekTime(seconds);
-    if (!isPlaying()) announce([`At ${spokenTime(seconds)}`, location().heading].filter(Boolean).join(', '));
+    if (!isPlaying()) {
+      const heading = location().heading;
+      const time = spokenTime(seconds);
+      announce(heading ? t('At {time}, {heading}', { time, heading }) : t('At {time}', { time }));
+    }
     return;
   }
-  if ('seconds' in place) return announce('This book or mode has no recorded audio. Type a percentage, such as 50.');
+  if ('seconds' in place) return announce(t('This book or mode has no recorded audio. Type a percentage, such as 50.'));
   const fraction = Math.min(place.percent / 100, 0.9999);
-  const said = `${place.percent} percent`;
+  const said = t('{percent} percent', { percent: place.percent });
   if (showingPlain() && plain.book) {
     return goToSpot({ clipIndex, plainOffset: Math.floor(fraction * plain.book.text.length) }, said);
   }
@@ -1547,7 +1642,7 @@ async function goToTimeOrPercent(place: GoToPlace): Promise<void> {
 function languageName(lang: string): string | undefined {
   if (!lang) return undefined;
   try {
-    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(lang);
+    const name = new Intl.DisplayNames([language()], { type: 'language' }).of(lang);
     return name && name !== lang ? `${name} (${lang})` : lang;
   } catch {
     return lang;
@@ -1563,16 +1658,25 @@ async function stepOut(): Promise<void> {
   if (showingPlain() && plain.book && !isPlaying()) {
     const offset = plain.caret;
     const item = (['table', 'list', 'figure'] as const).map((k) => itemAt(plain.book!, offset, k)).find((i) => i && i.end > offset);
-    if (!item) return announce('Not in a table, list or figure.');
-    return goToSpot({ clipIndex, plainOffset: Math.min(item.end + 1, plain.book.text.length) }, `Out of ${item.kind}`);
+    if (!item) return announce(t('Not in a table, list or figure.'));
+    const out = item.kind === 'table' ? t('Out of table') : item.kind === 'list' ? t('Out of list') : t('Out of figure');
+    return goToSpot({ clipIndex, plainOffset: Math.min(item.end + 1, plain.book.text.length) }, out);
   }
   const blocks = docBlocks();
   const here = usesClips() ? (view.current ?? place) : place;
   const structure = here?.closest(STRUCTURES);
-  if (!here || !structure || !ui.text.contains(structure)) return announce('Not in a table, list or note.');
+  if (!here || !structure || !ui.text.contains(structure)) return announce(t('Not in a table, list or note.'));
   const after = blocks.find((b) => !structure.contains(b) && !!(structure.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
   const name = structure.localName === 'table' ? 'table' : /^(ul|ol|dl)$/.test(structure.localName) ? 'list' : 'note';
-  if (!after) return announce(`The ${name} goes on to the end of this section.`);
+  if (!after) {
+    return announce(
+      name === 'table'
+        ? t('The table goes on to the end of this section.')
+        : name === 'list'
+          ? t('The list goes on to the end of this section.')
+          : t('The note goes on to the end of this section.'),
+    );
+  }
   if (usesClips()) {
     const clip = clipFor(after);
     if (clip !== undefined) recorded?.seek(clip);
@@ -1581,7 +1685,7 @@ async function stepOut(): Promise<void> {
     speech.jump(blockIndexFor(speech.elements, after));
   }
   if (!isPlaying()) {
-    announce(`Out of ${name}`);
+    announce(name === 'table' ? t('Out of table') : name === 'list' ? t('Out of list') : t('Out of note'));
     focusPlace();
   }
 }
@@ -1590,7 +1694,7 @@ async function stepOut(): Promise<void> {
 async function readSelection(): Promise<void> {
   if (!book) return;
   const text = (showingPlain() ? await plain.selectedText() : (window.getSelection()?.toString() ?? '')).replace(/\s+/g, ' ').trim();
-  if (!text) return announce('No text selected. Select text with Shift and the arrow keys, or the mouse, first.');
+  if (!text) return announce(t('No text selected. Select text with Shift and the arrow keys, or the mouse, first.'));
   recorded?.pause();
   speech.speakText(text, view.lang);
 }
@@ -1602,26 +1706,31 @@ let sleepEnds = 0;
 function sleepTimerLeft(): string | undefined {
   if (!sleepTimer) return undefined;
   const minutes = Math.max(1, Math.round((sleepEnds - Date.now()) / 60000));
-  return `${minutes} minute${minutes === 1 ? '' : 's'} left`;
+  return tp('{count} minute left', '{count} minutes left', minutes);
 }
 
 function setSleepTimer(minutes: number): void {
   clearTimeout(sleepTimer);
   sleepTimer = undefined;
-  if (!minutes) return announce('Sleep timer off');
+  if (!minutes) return announce(t('Sleep timer off'));
   sleepEnds = Date.now() + minutes * 60000;
   sleepTimer = setTimeout(() => {
     sleepTimer = undefined;
     if (isPlaying()) {
       togglePlay();
-      announce('Sleep timer: reading stopped');
+      announce(t('Sleep timer: reading stopped'));
     }
   }, minutes * 60000);
-  announce(`Sleep timer: reading stops in ${minutes} minutes${isPlaying() ? '' : ', once you press Play'}`);
+  announce(
+    isPlaying()
+      ? tp('Sleep timer: reading stops in {count} minute', 'Sleep timer: reading stops in {count} minutes', minutes)
+      : tp('Sleep timer: reading stops in {count} minute, once you press Play', 'Sleep timer: reading stops in {count} minutes, once you press Play', minutes),
+  );
 }
 
 function sleepTimerPrompt(): void {
-  ui.sleepStatus.textContent = sleepTimerLeft() ? `Now: ${sleepTimerLeft()}.` : 'The sleep timer is off.';
+  const left = sleepTimerLeft();
+  ui.sleepStatus.textContent = left ? t('Now: {left}.', { left }) : t('The sleep timer is off.');
   // Running: Off first, to turn it off; otherwise half an hour.
   ui.sleepMinutes.value = sleepTimer ? '0' : '30';
   openDialog(ui.sleepDialog, () => ui.sleepMinutes);
@@ -1633,7 +1742,7 @@ ui.sleepDialog.addEventListener('close', () => {
 
 function goToPagePrompt(): void {
   if (!book) return;
-  if (!book.pageList.length) return announce('This book has no page numbers.');
+  if (!book.pageList.length) return announce(t('This book has no page numbers.'));
   ui.gotoInput.value = '';
   openDialog(ui.gotoDialog, () => ui.gotoInput);
 }
@@ -1679,9 +1788,9 @@ function closeTable(): void {
 ui.gotoDialog.addEventListener('close', () => {
   if (ui.gotoDialog.returnValue !== 'go' || !book) return;
   const page = findPage(book, ui.gotoInput.value);
-  if (!page) return announce(`Page ${ui.gotoInput.value} not found`);
+  if (!page) return announce(t('Page {page} not found', { page: ui.gotoInput.value }));
   rememberSpot();
-  void goToNav({ ...page, label: `Page ${page.label}` });
+  void goToNav({ ...page, label: t('Page {page}', { page: page.label }) });
 });
 
 // ---- Go back, and bookmarks --------------------------------------------------------
@@ -1716,13 +1825,13 @@ async function goToSpot(spot: Spot, said?: string): Promise<void> {
       // A jump: while reading aloud the voice goes there too (onPlainCaret).
       plain.jumpTo(offset);
       plain.focus();
-      announce([said, plain.textFrom(offset) || 'Blank'].filter(Boolean).join('. '));
+      announce([said, plain.textFrom(offset) || t('Blank')].filter(Boolean).join('. '));
       return;
     }
   }
   if (usesClips() || !spot.docPath || !textResource(spot.docPath)) {
     recorded?.seek(spot.clipIndex);
-    if (!isPlaying()) announce([said, location().heading, location().page].filter(Boolean).join('. ') || 'Moved');
+    if (!isPlaying()) announce([said, location().heading, location().page].filter(Boolean).join('. ') || t('Moved'));
     return;
   }
   await showText({ path: spot.docPath }, false);
@@ -1754,11 +1863,11 @@ function rememberSpot(): void {
 
 /** Go back (-1) to the place before the last jump, or forward (1) again. */
 async function stepHistory(direction: 1 | -1): Promise<void> {
-  if (!book) return announce('No book open.');
+  if (!book) return announce(t('No book open.'));
   const from = direction < 0 ? backStack : forwardStack;
   const to = direction < 0 ? forwardStack : backStack;
   const spot = from.pop();
-  if (!spot) return announce(direction < 0 ? 'Nothing to go back to' : 'Nothing to go forward to');
+  if (!spot) return announce(direction < 0 ? t('Nothing to go back to') : t('Nothing to go forward to'));
   const now = currentSpot();
   if (now) to.push(now);
   log(`${direction < 0 ? 'Go back' : 'Go forward'} to ${JSON.stringify(spot)}`);
@@ -1783,14 +1892,14 @@ const bookmarks = new Bookmarks({
     let text = '';
     if (spot.plainOffset !== undefined) text = plain.lineAt(spot.plainOffset);
     else if (!usesClips()) text = place?.textContent ?? '';
-    const percent = showingPlain() && plain.ready ? plain.whereAmI().split(',')[0] : '';
-    const where = [heading, page, usesClips() ? time?.split(' of ')[0] : percent].filter(Boolean).join(', ');
+    const percent = showingPlain() && plain.ready ? t('{percent} percent', { percent: plain.percentThrough() }) : '';
+    const where = [heading, page, usesClips() ? timeNow() : percent].filter(Boolean).join(', ');
     return { spot, name: shortText(text) || heading || where, where, order: spotOrder(spot) };
   },
   go: (bookmark) => {
     rememberSpot();
     log(`Bookmark: ${JSON.stringify(bookmark.spot)}`);
-    void goToSpot(bookmark.spot, `Bookmark ${bookmark.name}`);
+    void goToSpot(bookmark.spot, t('Bookmark {name}', { name: bookmark.name }));
   },
 });
 
@@ -1812,7 +1921,7 @@ function updateTitle(): void {
   openDialogs = [...openDialogs.filter((d) => open.includes(d)), ...open.filter((d) => !openDialogs.includes(d))];
   const top = openDialogs.at(-1);
   const screen = top ? dialogName(top) : '';
-  const name = screen || (book ? ui.title.textContent || 'Untitled book' : '');
+  const name = screen || (book ? ui.title.textContent || t('Untitled book') : '');
   const title = name ? `${name} – AbleRead` : 'AbleRead';
   if (document.title !== title) document.title = title;
 }
@@ -1854,7 +1963,7 @@ function saveAnswers(changes: Answers): void {
     if (Object.keys(all).length) localStorage.setItem(key, JSON.stringify(all));
     else localStorage.removeItem(key);
   } catch {
-    announce('Your answer could not be saved.');
+    announce(t('Your answer could not be saved.'));
   }
 }
 
@@ -1870,15 +1979,30 @@ function fieldWords(item: PlainItem): string {
   const f = item.field;
   if (!f) return item.label;
   const value = savedAnswers()[f.key];
-  const name = f.label && f.label !== KIND_NAMES[f.kind] ? `${KIND_NAMES[f.kind]}: ${f.label}` : KIND_NAMES[f.kind];
-  if (f.kind === 'checkbox') return `${name}, ${value ? 'ticked' : 'not ticked'}. Enter ticks or unticks it.`;
-  if (f.kind === 'radio') return `${name}, ${value ? 'chosen' : 'not chosen'}. Enter chooses it.`;
+  const kind = kindName(f.kind);
+  const name = f.label && f.label !== KIND_NAMES[f.kind] ? t('{kind}: {label}', { kind, label: f.label }) : kind;
+  if (f.kind === 'checkbox') return value ? t('{name}, ticked. Enter ticks or unticks it.', { name }) : t('{name}, not ticked. Enter ticks or unticks it.', { name });
+  if (f.kind === 'radio') return value ? t('{name}, chosen. Enter chooses it.', { name }) : t('{name}, not chosen. Enter chooses it.', { name });
   if (f.kind === 'select') {
     const chosen = f.options?.find((o) => o.value === value)?.label;
-    return `${name}, ${chosen || 'nothing chosen'}. Enter changes it.`;
+    return chosen ? t('{name}, {chosen}. Enter changes it.', { name, chosen }) : t('{name}, nothing chosen. Enter changes it.', { name });
   }
   const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().replace(/\.$/, '') : '';
-  return `${name}, ${text || 'empty'}. Enter writes your answer.`;
+  return text ? t('{name}, {text}. Enter writes your answer.', { name, text }) : t('{name}, empty. Enter writes your answer.', { name });
+}
+
+/** An answer field's kind, in the app's language (web-view's KIND_NAMES are English). */
+function kindName(kind: keyof typeof KIND_NAMES): string {
+  switch (kind) {
+    case 'checkbox':
+      return t('Tick box');
+    case 'radio':
+      return t('Choice');
+    case 'select':
+      return t('List');
+    default:
+      return t('Answer box');
+  }
 }
 
 let answering: PlainItem | undefined;
@@ -1892,7 +2016,7 @@ function answerField(item: PlainItem): void {
     const on = !saved[f.key];
     saveAnswers({ [f.key]: on });
     showAnswers();
-    return announce(on ? 'Ticked' : 'Not ticked');
+    return announce(on ? t('Ticked') : t('Not ticked'));
   }
   if (f.kind === 'radio') {
     const changes: Answers = { [f.key]: true };
@@ -1901,10 +2025,10 @@ function answerField(item: PlainItem): void {
     }
     saveAnswers(changes);
     showAnswers();
-    return announce(`Chosen: ${f.label}`);
+    return announce(t('Chosen: {label}', { label: f.label }));
   }
   answering = item;
-  ui.answerTitle.textContent = f.label || KIND_NAMES[f.kind];
+  ui.answerTitle.textContent = f.label && f.label !== KIND_NAMES[f.kind] ? f.label : kindName(f.kind);
   const value = typeof saved[f.key] === 'string' ? (saved[f.key] as string) : '';
   ui.answerText.hidden = f.kind !== 'text';
   ui.answerLong.hidden = f.kind !== 'multiline';
@@ -1912,7 +2036,7 @@ function answerField(item: PlainItem): void {
   for (const el of [ui.answerText, ui.answerLong, ui.answerChoice]) el.closest('label')!.hidden = el.hidden;
   ui.answerText.value = value;
   ui.answerLong.value = value;
-  ui.answerChoice.replaceChildren(...(f.options ?? []).map((o) => new Option(o.label || '(blank)', o.value)));
+  ui.answerChoice.replaceChildren(...(f.options ?? []).map((o) => new Option(o.label || t('(blank)'), o.value)));
   ui.answerChoice.value = value;
   ui.answerDialog.returnValue = '';
   openDialog(ui.answerDialog, () => (f.kind === 'select' ? ui.answerChoice : f.kind === 'multiline' ? ui.answerLong : ui.answerText));
@@ -1926,7 +2050,7 @@ ui.answerDialog.addEventListener('close', () => {
   const value = f.kind === 'select' ? ui.answerChoice.value : f.kind === 'multiline' ? ui.answerLong.value : ui.answerText.value;
   saveAnswers({ [f.key]: value });
   showAnswers();
-  announce(value.trim() ? 'Answer saved' : 'Answer cleared');
+  announce(value.trim() ? t('Answer saved') : t('Answer cleared'));
 });
 
 // ---- highlights and notes ------------------------------------------------------------
@@ -1946,14 +2070,14 @@ function setHighlightsShown(on: boolean): void {
   localStorage.setItem('showHighlights', String(on));
   window.reader.highlightsShownChanged(on);
   paintHighlights();
-  announce(on ? 'Highlights shown' : 'Highlights hidden. They are still kept, and listed with Control Shift H.');
+  announce(on ? t('Highlights shown') : t('Highlights hidden. They are still kept, and listed with Control Shift H.'));
 }
 
 /** Where the reader is, for a highlight's place in the list. */
 function whereNow(): string {
   const { heading, page, time } = location();
-  const percent = showingPlain() && plain.ready ? plain.whereAmI().split(',')[0] : '';
-  return [heading, page, usesClips() ? time?.split(' of ')[0] : percent].filter(Boolean).join(', ');
+  const percent = showingPlain() && plain.ready ? t('{percent} percent', { percent: plain.percentThrough() }) : '';
+  return [heading, page, usesClips() ? timeNow() : percent].filter(Boolean).join(', ');
 }
 
 const docOrder = (path: string | undefined) =>
@@ -1977,7 +2101,8 @@ async function highlightTarget(): Promise<HighlightTarget | undefined> {
     // Narration only: the passage being read.
     const from = timeline.duration > 0 ? timeline.startOf(clipIndex) : undefined;
     const to = timeline.duration > 0 ? timeline.startOf(clipIndex) + timeline.durationOf(clipIndex) : undefined;
-    const times = from !== undefined ? `${formatTime(from)}${to !== undefined && to > from ? ` to ${formatTime(to)}` : ''}` : undefined;
+    const times =
+      from === undefined ? undefined : to !== undefined && to > from ? t('{from} to {to}', { from: formatTime(from), to: formatTime(to) }) : formatTime(from);
     return { clipIndex, times, where: whereNow(), order: [-1, clipIndex], wholePlace: true };
   }
   const selection = window.getSelection();
@@ -1998,7 +2123,7 @@ async function highlightTarget(): Promise<HighlightTarget | undefined> {
 
 /** "Yellow highlight. Note: …", said on arriving at a highlight. */
 function highlightSaid(h: Highlight): string {
-  return `${colourName(h.colour)} highlight${h.note ? `. Note: ${h.note}` : ''}`;
+  return h.note ? t('{colour} highlight. Note: {note}', { colour: colourName(h.colour), note: h.note }) : t('{colour} highlight', { colour: colourName(h.colour) });
 }
 
 /** The highlight last gone to, so F8 again moves on from there. */
@@ -2020,7 +2145,11 @@ async function goToHighlight(h: Highlight): Promise<void> {
     mark.scrollIntoView({ block: 'center' });
     view.focus(mark);
   }
-  announce(mark || !highlightsShown ? highlightSaid(h) : `${highlightSaid(h)}. Its words were not found; this is the paragraph it was in.`);
+  announce(
+    mark || !highlightsShown
+      ? highlightSaid(h)
+      : t('{highlight}. Its words were not found; this is the paragraph it was in.', { highlight: highlightSaid(h) }),
+  );
 }
 
 const highlights = new Highlights({
@@ -2061,13 +2190,13 @@ const compareOrder = (a: number[], b: number[]) => {
 /** F8 and Shift F8: the next or previous highlight in the book. */
 async function stepHighlight(direction: 1 | -1): Promise<void> {
   const list = highlights.all();
-  if (!list.length) return announce('No highlights in this book. Select some text and press Control H to add one.');
+  if (!list.length) return announce(t('No highlights in this book. Select some text and press Control H to add one.'));
   let here = orderNow();
   // Still in the paragraph of the highlight last gone to: move on from that highlight, not the paragraph's start.
   if (lastHighlight && here[0] === lastHighlight.order[0] && here[1] === lastHighlight.order[1]) here = lastHighlight.order;
   const found =
     direction > 0 ? list.find((h) => compareOrder(h.order, here) > 0) : [...list].reverse().find((h) => compareOrder(h.order, here) < 0);
-  if (!found) return announce(direction > 0 ? 'No more highlights after this' : 'No highlights before this');
+  if (!found) return announce(direction > 0 ? t('No more highlights after this') : t('No highlights before this'));
   rememberSpot();
   await goToHighlight(found);
 }
@@ -2087,7 +2216,7 @@ function highlightHere(): string | undefined {
     const id = place.querySelector<HTMLElement>('mark[data-highlight]')?.dataset.highlight;
     h = id ? highlights.get(id) : undefined;
   }
-  return h && `${colourName(h.colour)}${h.note ? `, note: ${h.note}` : ''}`;
+  return h && (h.note ? t('{colour}, note: {note}', { colour: colourName(h.colour), note: h.note }) : colourName(h.colour));
 }
 
 // Backspace and Shift+Backspace: Go back and Go forward, in the book text and the contents
@@ -2116,8 +2245,8 @@ function location(): { heading?: string; page?: string; time?: string } {
     const page = currentPage(book, clipIndex);
     return {
       heading: currentHeading(book, clipIndex)?.label,
-      page: page && `Page ${page.label}`,
-      time: timeline.duration > 0 ? `${formatTime(timeline.startOf(clipIndex))} of ${formatTime(timeline.duration)}` : undefined,
+      page: page && t('Page {page}', { page: page.label }),
+      time: timeline.duration > 0 ? t('{time} of {total}', { time: formatTime(timeline.startOf(clipIndex)), total: formatTime(timeline.duration) }) : undefined,
     };
   }
   return { heading: domHeading() };
@@ -2155,21 +2284,22 @@ function updateNow(): void {
 /** eBraille: switches between print text (translated) and the braille itself, and reopens the book. */
 async function toggleBraillePrint(): Promise<void> {
   // Only in an eBraille book: elsewhere it changes nothing (a tester pressed it in an EPUB).
-  if (!book || book.format !== 'ebraille') return announce('This works only in eBraille books.');
+  if (!book || book.format !== 'ebraille') return announce(t('This works only in eBraille books.'));
   settings.brailleAsPrint = settings.brailleAsPrint === false;
   saveSettings();
-  await openBook(book, `Showing ${settings.brailleAsPrint ? 'print text' : 'braille'}.`);
+  await openBook(book, settings.brailleAsPrint ? t('Showing print text.') : t('Showing braille.'));
 }
 
 function whereAmI(): void {
-  if (!book) return announce('No book open. Press Control B for My books, or Control O to open a book.');
-  showInfo($<HTMLDialogElement>('ui-info'), 'Where am I?', whereAmISections());
+  if (!book) return announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
+  showInfo($<HTMLDialogElement>('ui-info'), t('Where am I?'), whereAmISections());
 }
 
 /** Where am I: the place in the book, how reading is set up, and how long this book has been read. */
 function whereAmISections(): InfoSection[] {
   if (!book) return [];
-  const { heading, page } = location();
+  const { heading } = location();
+  const pageLabel = usesClips() ? currentPage(book, clipIndex)?.label : undefined;
   const order = book.readingOrder;
   const sectionAt = usesClips()
     ? order.findIndex((r) => r.path.toLowerCase() === book!.narration[clipIndex]?.text?.path.toLowerCase())
@@ -2177,7 +2307,7 @@ function whereAmISections(): InfoSection[] {
   const lastPage = book.pageList.at(-1)?.label;
   let percent: number | undefined;
   if (showingPlain() && plain.ready) {
-    percent = Number(plain.whereAmI().match(/^(\d+) percent/)?.[1]);
+    percent = plain.percentThrough();
   } else if (usesClips() && timeline.duration > 0) {
     percent = (timeline.startOf(clipIndex) / timeline.duration) * 100;
   } else if (sectionAt >= 0) {
@@ -2188,43 +2318,50 @@ function whereAmISections(): InfoSection[] {
   const elapsed = usesClips() && timeline.duration > 0 ? timeline.startOf(clipIndex) : undefined;
   const left = elapsed === undefined ? undefined : timeline.duration - elapsed;
   const stats = readingStats.current();
-  const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-  const minutes = (s: number) => (s < 60 ? 'less than a minute' : spokenDuration(s));
+  const day = (ms: number) => new Date(ms).toLocaleDateString(language(), { day: 'numeric', month: 'long', year: 'numeric' });
+  const minutes = (s: number) => (s < 60 ? t('less than a minute') : spokenDuration(s));
   return [
     {
-      heading: 'Your place',
+      heading: t('Your place'),
       rows: [
-        ['Book', book.metadata.title || ui.title.textContent || undefined],
-        ['Contents entry', currentTocItem()?.label],
-        ['Heading', heading],
-        ['Section', sectionAt >= 0 ? `${sectionAt + 1} of ${order.length}` : undefined],
-        ['Page', page ? `${page.replace(/^Page /, '')}${lastPage ? ` of ${lastPage}` : ''}` : undefined],
-        ['Through the book', percent !== undefined && !Number.isNaN(percent) ? `${Math.round(percent)} percent` : undefined],
-        ['Time', elapsed !== undefined ? `${formatTime(elapsed)} of ${formatTime(timeline.duration)}` : undefined],
-        ['Time left', left !== undefined ? `${minutes(left)}${rate !== 1 ? `, ${minutes(left / rate)} at speed ${rate}` : ''}` : undefined],
+        [t('Book'), book.metadata.title || ui.title.textContent || undefined],
+        [t('Contents entry'), currentTocItem()?.label],
+        [t('Heading'), heading],
+        [t('Section'), sectionAt >= 0 ? t('{number} of {total}', { number: sectionAt + 1, total: order.length }) : undefined],
+        [t('Page'), pageLabel ? (lastPage ? t('{number} of {total}', { number: pageLabel, total: lastPage }) : pageLabel) : undefined],
+        [t('Through the book'), percent !== undefined && !Number.isNaN(percent) ? t('{percent} percent', { percent: Math.round(percent) }) : undefined],
+        [t('Time'), elapsed !== undefined ? t('{time} of {total}', { time: formatTime(elapsed), total: formatTime(timeline.duration) }) : undefined],
+        [
+          t('Time left'),
+          left !== undefined
+            ? rate !== 1
+              ? t('{left}, {leftAtSpeed} at speed {rate}', { left: minutes(left), leftAtSpeed: minutes(left / rate), rate })
+              : minutes(left)
+            : undefined,
+        ],
       ],
     },
     {
-      heading: 'Reading',
+      heading: t('Reading'),
       rows: [
-        ['Mode', `${MODE_LABELS[mode]}${srMode ? ', screen reader mode' : ''}`],
-        ['Speed', String(rate)],
-        ['Voice reads in', !usesClips() && place ? languageName(blockLanguage(place, view.lang)) : undefined],
-        ['Now', isPlaying() ? 'Playing' : 'Paused'],
-        ['Highlight here', highlightHere()],
-        ['Bookmarks in this book', String(bookmarks.all().length)],
-        ['Highlights in this book', String(highlights.all().length)],
-        ['Sleep timer', sleepTimerLeft() ?? 'Off'],
+        [t('Mode'), srMode ? t('{mode}, screen reader mode', { mode: modeLabel(mode) }) : modeLabel(mode)],
+        [t('Speed'), String(rate)],
+        [t('Voice reads in'), !usesClips() && place ? languageName(blockLanguage(place, view.lang)) : undefined],
+        [t('Now'), isPlaying() ? t('Playing') : t('Paused')],
+        [t('Highlight here'), highlightHere()],
+        [t('Bookmarks in this book'), String(bookmarks.all().length)],
+        [t('Highlights in this book'), String(highlights.all().length)],
+        [t('Sleep timer'), sleepTimerLeft() ?? t('Off')],
       ],
     },
     {
-      heading: 'Reading time',
+      heading: t('Reading time'),
       rows: stats
         ? [
-            ['This time', minutes(stats.session)],
-            ['In all', minutes(stats.seconds)],
-            ['Times opened', String(stats.opens)],
-            ['First opened', day(stats.first)],
+            [t('This time'), minutes(stats.session)],
+            [t('In all'), minutes(stats.seconds)],
+            [t('Times opened'), String(stats.opens)],
+            [t('First opened'), day(stats.first)],
           ]
         : [],
     },
@@ -2240,7 +2377,7 @@ function setRate(next: number, quiet = false): void {
   ui.speed.value = String(rate);
   settings.rate = rate;
   saveSettings();
-  if (!quiet) announce(`Speed ${rate}`);
+  if (!quiet) announce(t('Speed {rate}', { rate }));
 }
 
 function setHeadingDepth(level: number, quiet = false): void {
@@ -2249,13 +2386,13 @@ function setHeadingDepth(level: number, quiet = false): void {
   saveSettings();
   $<HTMLSelectElement>('ui-set-depth').value = String(level);
   window.reader.headingDepthChanged(level);
-  if (!quiet) announce(level === 0 ? 'Headings: all levels' : level === 1 ? 'Headings: level 1 only' : `Headings: levels 1 to ${level}`);
+  if (!quiet) announce(level === 0 ? t('Headings: all levels') : level === 1 ? t('Headings: level 1 only') : t('Headings: levels 1 to {level}', { level }));
 }
 
 function fillVoices(): void {
   const select = $<HTMLSelectElement>('ui-set-voice');
   const voices = speechSynthesis.getVoices();
-  select.replaceChildren(new Option("Automatic (matches the book's language)", ''));
+  select.replaceChildren(new Option(t("Automatic (matches the book's language)"), ''));
   for (const v of voices) select.add(new Option(`${v.name} (${v.lang})`, v.name));
   select.value = voices.some((v) => v.name === settings.voice) ? settings.voice : '';
 }
@@ -2346,7 +2483,11 @@ async function openSample(): Promise<void> {
   try {
     await openBook(await window.reader.openSampleBook());
   } catch (err) {
-    announce(`Could not open the sample book. ${err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err)}`);
+    announce(
+      t('Could not open the sample book. {reason}', {
+        reason: err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err),
+      }),
+    );
   }
 }
 
@@ -2363,7 +2504,7 @@ function handle(command: Command): void {
   if (command === 'braille-print') return void toggleBraillePrint();
   if (command === 'sleep-timer') return sleepTimerPrompt();
   if (command === 'show-highlights') return setHighlightsShown(!highlightsShown);
-  if (!book) return announce('No book open. Press Control B for My books, or Control O to open a book.');
+  if (!book) return announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
   // In screen reader mode, headings and pages move the text cursor through the whole book.
   if (showingPlain() && plain.ready && !isPlaying()) {
     const back = command.startsWith('prev-') ? -1 : 1;
@@ -2428,11 +2569,13 @@ function handle(command: Command): void {
     case 'focus-toc':
       return focusToc();
     case 'focus-text':
-      return mode === 'audio' ? announce('The text is hidden in audio only mode.') : focusPlace();
+      return mode === 'audio' ? announce(t('The text is hidden in audio only mode.')) : focusPlace();
     case 'where-am-i':
       return whereAmI();
     case 'book-info':
-      return book ? showInfo($<HTMLDialogElement>('ui-info'), `Book information: ${book.metadata.title || ui.title.textContent}`, bookInfoSections(book, spokenDuration)) : announce('No book open. Press Control B for My books, or Control O to open a book.');
+      return book
+        ? showInfo($<HTMLDialogElement>('ui-info'), t('Book information: {title}', { title: book.metadata.title || ui.title.textContent || '' }), bookInfoSections(book, spokenDuration))
+        : announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
   }
 }
 
@@ -2441,25 +2584,62 @@ function handle(command: Command): void {
 // The page carries a warning for when it is opened outside the app (e.g. in a plain browser).
 document.getElementById('ui-not-app')?.remove();
 
-for (const r of RATES) ui.speed.add(new Option(r === 1 ? 'Normal (1×)' : `${r}×`, String(r)));
+function fillSpeeds(): void {
+  ui.speed.replaceChildren(...RATES.map((r) => new Option(r === 1 ? t('Normal (1×)') : `${r}×`, String(r))));
+  ui.speed.value = String(rate);
+}
+fillSpeeds();
 ui.speed.addEventListener('change', () => setRate(Number(ui.speed.value)));
 setRate(rate, true);
 setHeadingDepth(headingLevel, true);
-for (const [button, label, icon] of [
-  [ui.library, 'My books', 'library'],
-  [ui.open, 'Open book', 'open'],
-  [ui.catalogs, 'Online libraries', 'catalogs'],
-  [$<HTMLButtonElement>('ui-settings'), 'Settings', 'settings'],
-  [ui.play, 'Play', 'play'],
-  [ui.prevHeading, 'Previous heading', 'prev-heading'],
-  [ui.prevPhrase, 'Previous phrase', 'prev-phrase'],
-  [ui.nextPhrase, 'Next phrase', 'next-phrase'],
-  [ui.nextHeading, 'Next heading', 'next-heading'],
-  [ui.goto, 'Go to page', 'goto'],
-] as const) {
-  setButton(button, label, icon);
+function labelToolbar(): void {
+  for (const [button, label, icon] of [
+    [ui.library, t('My books'), 'library'],
+    [ui.open, t('Open book'), 'open'],
+    [ui.catalogs, t('Online libraries'), 'catalogs'],
+    [$<HTMLButtonElement>('ui-settings'), t('Settings'), 'settings'],
+    [ui.prevHeading, t('Previous heading'), 'prev-heading'],
+    [ui.prevPhrase, t('Previous phrase'), 'prev-phrase'],
+    [ui.nextPhrase, t('Next phrase'), 'next-phrase'],
+    [ui.nextHeading, t('Next heading'), 'next-heading'],
+    [ui.goto, t('Go to page'), 'goto'],
+  ] as const) {
+    setButton(button, label, icon);
+  }
+  const playing = isPlaying();
+  setButton(ui.play, playing ? t('Pause') : t('Play'), playing ? 'pause' : 'play');
 }
+labelToolbar();
 applyToolbarText();
+
+// The app's language (issue #27): Settings, General. The menus are the main process's; the
+// window's own text is translated in place, and later messages are written in the new language.
+{
+  const select = $<HTMLSelectElement>('ui-set-language');
+  const fill = (info: LanguageInfo) => {
+    const system = info.available.find((l) => l.code === (info.choice === 'auto' ? info.language : ''))?.name;
+    select.replaceChildren(
+      new Option(system ? t('Same as Windows ({language})', { language: system }) : t('Same as Windows'), 'auto'),
+      ...info.available.map((l) => new Option(l.name, l.code)),
+    );
+    select.value = info.choice;
+  };
+  void window.reader.getLanguage().then(fill);
+  select.addEventListener('change', async () => {
+    const info = await window.reader.setLanguage(select.value);
+    setLanguage(info.language);
+    translateDom();
+    labelToolbar();
+    fillSpeeds();
+    if (!book) {
+      ui.title.textContent = t('No book open');
+      ui.meta.textContent = t('Open a book to start: the buttons below, or Control O to open a book, Control B for My books.');
+    }
+    await menuBar?.reload();
+    fill(info);
+    announce(t('App language: {language}. Some messages change the next time they are shown.', { language: select.selectedOptions[0]?.text ?? info.language }));
+  });
+}
 // The toolbar is one Tab stop; Left and Right (and Home, End) move between its buttons.
 {
   const toolbar = $('ui-library').parentElement!;
@@ -2517,14 +2697,73 @@ for (const [id, key] of [
     saveSettings();
   });
 }
-for (const s of SKIP_SECONDS) $<HTMLSelectElement>('ui-set-skip').add(new Option(`${s} seconds`, String(s)));
+for (const s of SKIP_SECONDS) $<HTMLSelectElement>('ui-set-skip').add(new Option(tp('{count} second', '{count} seconds', s), String(s)));
 if (!(SKIP_SECONDS as readonly number[]).includes(settings.skipSeconds)) settings.skipSeconds = 10;
 $('ui-set-skip').addEventListener('change', (e) => {
   settings.skipSeconds = Number((e.target as HTMLSelectElement).value);
   saveSettings();
 });
-ui.sleepMinutes.add(new Option('Off', '0'));
-for (const m of SLEEP_TIMER_MINUTES) ui.sleepMinutes.add(new Option(m < 60 || m % 60 ? `${m} minutes` : `${m / 60} hour${m === 60 ? '' : 's'}`, String(m)));
+// Swipes on the book text (issue #33): one finger on a touch screen, two on a touchpad. Never
+// while Narrator runs, which has its own touch and touchpad gestures.
+{
+  const swipeOn = () => settings.gestures && !narratorOn && !!book;
+  const onGesture = (gesture: Gesture) => {
+    if (!swipeOn()) return;
+    window.reader?.log('info', `Gesture: ${gesture}`);
+    // Left moves on, as turning a page; in a right-to-left book right moves on.
+    const rtl = book?.metadata.direction === 'rtl' || (!book?.metadata.direction && languageDirection(book?.metadata.language) === 'rtl');
+    const on = (gesture.endsWith('left') ? 1 : -1) * (rtl ? -1 : 1);
+    const by = gesture.startsWith('two-swipe') ? 'heading' : settings.swipeBy;
+    if (gesture === 'two-tap') return handle('toggle-play');
+    handle(`${on > 0 ? 'next' : 'prev'}-${by}` as Command);
+  };
+  for (const area of [ui.text, ui.plain]) {
+    watchGestures(area, onGesture, swipeOn);
+    // A precision touchpad's two-finger swipe arrives as sideways scrolling. One swipe, then a
+    // pause before the next, so a long swipe doesn't move several times.
+    let sideways = 0;
+    let quietUntil = 0;
+    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    area.addEventListener(
+      'wheel',
+      (e) => {
+        if (!swipeOn() || e.ctrlKey || Math.abs(e.deltaX) < Math.abs(e.deltaY) * 2) return;
+        // A wide table that scrolls sideways keeps its scrolling.
+        for (let el = e.target instanceof Element ? e.target : null; el && el !== area.parentElement; el = el.parentElement) {
+          if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+        }
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => (sideways = 0), 250);
+        if (e.timeStamp < quietUntil) return;
+        sideways += e.deltaX;
+        if (Math.abs(sideways) < 120) return;
+        // Fingers moving left scroll right (positive deltaX): the same as a swipe left.
+        onGesture(sideways > 0 ? 'swipe-left' : 'swipe-right');
+        sideways = 0;
+        quietUntil = e.timeStamp + 600;
+      },
+      { passive: true },
+    );
+  }
+  const gesturesBox = $<HTMLInputElement>('ui-set-gestures');
+  const swipeBy = $<HTMLSelectElement>('ui-set-swipe-by');
+  gesturesBox.checked = settings.gestures;
+  swipeBy.value = settings.swipeBy;
+  swipeBy.disabled = !settings.gestures;
+  gesturesBox.addEventListener('change', () => {
+    settings.gestures = gesturesBox.checked;
+    swipeBy.disabled = !settings.gestures;
+    saveSettings();
+  });
+  swipeBy.addEventListener('change', () => {
+    settings.swipeBy = swipeBy.value as Settings['swipeBy'];
+    saveSettings();
+  });
+}
+ui.sleepMinutes.add(new Option(t('Off'), '0'));
+for (const m of SLEEP_TIMER_MINUTES) {
+  ui.sleepMinutes.add(new Option(m < 60 || m % 60 ? tp('{count} minute', '{count} minutes', m) : tp('{count} hour', '{count} hours', m / 60), String(m)));
+}
 $<HTMLButtonElement>('ui-settings').addEventListener('click', () => handle('settings'));
 $('ui-set-depth').addEventListener('change', (e) => setHeadingDepth(Number((e.target as HTMLSelectElement).value)));
 $('ui-set-voice').addEventListener('change', (e) => {
@@ -2565,7 +2804,7 @@ window.reader.onCommand(handle);
 showScreenReaderMode();
 // "Version 0.7.1" in My books and in Help, so anyone can tell which build is installed.
 void window.reader.version().then((v) => {
-  for (const el of document.querySelectorAll<HTMLElement>('[data-version]')) el.textContent = `AbleRead version ${v}`;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-version]')) el.textContent = t('AbleRead version {version}', { version: v });
 });
 ui.srToggle.addEventListener('change', () => {
   if (ui.srToggle.checked !== srMode) void toggleScreenReaderMode();

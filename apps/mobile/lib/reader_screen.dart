@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,7 @@ import 'highlights.dart';
 import 'display_settings.dart';
 import 'go_to.dart';
 import 'help_screen.dart';
+import 'i18n.dart';
 import 'info_screen.dart';
 import 'models.dart';
 import 'playback_service.dart';
@@ -46,6 +48,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     onPicture: (src, alt) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PictureScreen(src: src, alt: alt))),
     onAnswers: (changes) => _answers.save(changes),
+    onGesture: _onGesture,
   );
   late final AnswerStore _answers = AnswerStore(widget.book.id);
   late final SpeechReader _speech =
@@ -54,9 +57,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       onState: _onPlayState,
       onFinished: _onSpeechFinished,
       onWord: (index, start, end) => _bridge.call('spokenWord', [index, start, end]),
-      onVoiceFailed: () => _announce(
+      onVoiceFailed: () => _announce(t(
           "The phone's reading voice could not be started. If this copy of the app is a Dual App, "
-          'open the normal copy instead, or check Text-to-speech in accessibility settings.'));
+          'open the normal copy instead, or check Text-to-speech in accessibility settings.')));
   RecordedPlayer? _recorded;
   OpenedBook? _book;
   String? _error;
@@ -69,11 +72,17 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   int _contentsDepth = 0;
   double _rate = 1;
   int _skipSeconds = 10;
+  bool _gestures = true;
+  String _swipeMovesBy = 'phrase';
+  bool _gesturesSent = false;
   Map<String, bool> _readAloud = const {};
   bool _playing = false;
   String _heading = '';
   String _page = '';
   String _time = '';
+
+  /// The time part of [_time] alone ("1:05", not "1:05 of 3:20"), for bookmark and highlight places.
+  String _timeAt = '';
   Timer? _saveTimer;
 
   @override
@@ -109,6 +118,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       _contentsDepth = settings.contentsDepth;
       _rate = settings.rate;
       _skipSeconds = settings.skipSeconds;
+      _gestures = settings.gestures;
+      _swipeMovesBy = settings.swipeMovesBy;
       _readAloud = settings.readAloud;
       _speech.voice = settings.voice;
       await _speech.setRate(_rate);
@@ -127,7 +138,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         filePath: (path) => p.joinAll([dir, ...(byLower[path.toLowerCase()] ?? path).split('/')]),
         onClip: _onClip,
         onState: _onPlayState,
-        onEnded: () => _announce('End of book'),
+        onEnded: () => _announce(t('End of book')),
         clipStarts: book.clipStarts,
       )..skipped = settings.skippedKinds;
 
@@ -152,11 +163,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         // Like a printed book left open: the screen reader goes on reading where it stopped.
         await _moveScreenReaderToPlace();
       } else {
-        _announce('${book.title}. ${_mode.label} mode.');
+        _announce(t('{title}. {mode} mode.', {'title': book.title, 'mode': _mode.label}));
       }
     } catch (e, stack) {
       AppLog.error('book', 'Could not open this book: $e', stack);
-      setState(() => _error = 'Could not open this book: $e');
+      setState(() => _error = t('Could not open this book: {error}', {'error': e}));
     }
   }
 
@@ -171,6 +182,59 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   bool get _screenReaderOn => mounted && MediaQuery.of(context).accessibleNavigation;
 
   static const _accessibility = MethodChannel('org.saksham.ableread/accessibility');
+
+  // ---- gestures (issue #33) ----------------------------------------------------------
+
+  /// Tells the page whether to watch for swipes: the setting, and never with TalkBack, which
+  /// uses swipes itself (its users have the same commands as actions on the Play button).
+  void _applyGestures() {
+    if (_book == null) return;
+    final on = _gestures && !_screenReaderOn;
+    if (on == _gesturesSent) return;
+    _gesturesSent = on;
+    unawaited(_bridge.call('setGestures', [on]));
+  }
+
+  void _onGesture(String gesture) {
+    if (!_gestures || _screenReaderOn) return;
+    AppLog.info('reader', 'Gesture: $gesture');
+    Future<void> by(int direction) => switch (_swipeMovesBy) {
+          'page' => _stepPage(direction),
+          'heading' => _stepHeading(direction),
+          _ => _stepPhrase(direction),
+        };
+    // Left moves on, as turning a page; in a right-to-left book (Urdu, Arabic) right moves on.
+    final rtl = _book?.rtl ?? false;
+    switch (gesture) {
+      case 'swipe-left':
+        by(rtl ? -1 : 1);
+      case 'swipe-right':
+        by(rtl ? 1 : -1);
+      case 'two-swipe-left':
+        _stepHeading(rtl ? -1 : 1);
+      case 'two-swipe-right':
+        _stepHeading(rtl ? 1 : -1);
+      case 'two-tap':
+        _togglePlay();
+    }
+  }
+
+  /// The reading commands as TalkBack and VoiceOver actions on the Play button: with the button
+  /// focused, TalkBack's actions menu (or swipe up or down, then double-tap) moves through the
+  /// book without leaving it.
+  Map<CustomSemanticsAction, VoidCallback> get _readingActions => {
+        CustomSemanticsAction(label: t('Next phrase')): () => _stepPhrase(1),
+        CustomSemanticsAction(label: t('Previous phrase')): () => _stepPhrase(-1),
+        CustomSemanticsAction(label: t('Next heading')): () => _stepHeading(1),
+        CustomSemanticsAction(label: t('Previous heading')): () => _stepHeading(-1),
+        CustomSemanticsAction(label: t('Next page')): () => _stepPage(1),
+        CustomSemanticsAction(label: t('Previous page')): () => _stepPage(-1),
+        if (_recorded != null && _usesClips) ...{
+          CustomSemanticsAction(label: t('Forward {seconds} seconds', {'seconds': _skipSeconds})): () => _skipBySeconds(1),
+          CustomSemanticsAction(label: t('Back {seconds} seconds', {'seconds': _skipSeconds})): () => _skipBySeconds(-1),
+        },
+        CustomSemanticsAction(label: t('Where am I')): _showWhereAmI,
+      };
 
   /// Puts TalkBack's or VoiceOver's cursor on the current place in the text.
   Future<void> _moveScreenReaderToPlace() async {
@@ -230,7 +294,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _pauseAll();
     setState(() => _textOnly = on);
     await (await SharedPreferences.getInstance()).setBool(_textOnlyKey, on);
-    if (on) _announce('Preparing the text of the whole book');
+    if (on) _announce(t('Preparing the text of the whole book'));
     final keep = _doc?.index;
     await _bridge.call('setTextOnly', [on]);
     if (!_usesClips && _doc != null) {
@@ -246,8 +310,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       await _bridge.call('showClip', [_clipIndex, false]);
     }
     _announce(on
-        ? 'Screen reader mode on. The whole book is one page of plain text.'
-        : 'Screen reader mode off. The book is shown chapter by chapter.');
+        ? t('Screen reader mode on. The whole book is one page of plain text.')
+        : t('Screen reader mode off. The book is shown chapter by chapter.'));
     if (_screenReaderOn && _mode != ReadingMode.audio) await _moveScreenReaderToPlace();
   }
 
@@ -278,7 +342,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     if (book == null) return;
     final option = book.option(next);
     if (!option.available) {
-      _announce(option.reason ?? '${next.label} is not available for this book.');
+      _announce(option.reason ?? t('{mode} is not available for this book.', {'mode': next.label}));
       return;
     }
     final wasPlaying = _isPlaying;
@@ -302,7 +366,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       await _bridge.call('showClip', [_clipIndex, restore]);
     }
     await _updateLocation();
-    if (!restore) _announce('${_mode.label} mode');
+    if (!restore) _announce(t('{mode} mode', {'mode': _mode.label}));
     if (wasPlaying) await _play();
   }
 
@@ -325,8 +389,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     } else {
       // As the engine's BRAILLE_NOT_SPOKEN: the device voice can't read braille cells.
       _announce(_book?.format == 'ebraille'
-          ? "This is a braille book (eBraille): its text is braille cells, which the device voice can't read aloud. Read it on screen or on a braille display."
-          : 'There is nothing to play in this mode.');
+          ? t("This is a braille book (eBraille): its text is braille cells, which the device voice can't read aloud. Read it on screen or on a braille display.")
+          : t('There is nothing to play in this mode.'));
     }
   }
 
@@ -393,7 +457,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final next = await _bridge.call<Map<String, dynamic>>('textDocument', [1]);
     if (next == null) {
       await _speech.pause();
-      _announce('End of book');
+      _announce(t('End of book'));
       return;
     }
     await _loadDoc(next);
@@ -426,7 +490,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   Future<void> _stepPhrase(int direction) async {
     if (_usesClips) {
       final next = _recorded?.nextAudible(_clipIndex, direction);
-      if (next == null) return _announce(direction > 0 ? 'End of book' : 'Start of book');
+      if (next == null) return _announce(direction > 0 ? t('End of book') : t('Start of book'));
       _recorded!.seek(next);
       return;
     }
@@ -448,7 +512,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
 
   Future<void> _changeDoc(int direction) async {
     final next = await _bridge.call<Map<String, dynamic>>('textDocument', [direction]);
-    if (next == null) return _announce(direction > 0 ? 'End of book' : 'Start of book');
+    if (next == null) return _announce(direction > 0 ? t('End of book') : t('Start of book'));
     final wasPlaying = _speech.playing;
     await _loadDoc(next);
     if (wasPlaying) {
@@ -462,7 +526,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   Future<void> _stepHeading(int direction) async {
     if (_usesClips) {
       final r = await _bridge.call<Map<String, dynamic>>('clipNav', ['heading', direction, _clipIndex, _headingLevel]);
-      if (r == null) return _announce(direction > 0 ? 'No next heading' : 'No previous heading');
+      if (r == null) return _announce(direction > 0 ? t('No next heading') : t('No previous heading'));
       return _goTo(clipIndex: r['clipIndex'] as int, label: r['label'] as String);
     }
     final doc = _doc;
@@ -496,17 +560,17 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     // None anywhere: stay where the reader was.
     await _loadDoc(await _bridge.call<Map<String, dynamic>>('textAt', [TextRef(fromPath).toJson(), null]), highlight: false);
     _speech.jump(fromIndex);
-    _announce(direction > 0 ? 'No next heading' : 'No previous heading');
+    _announce(direction > 0 ? t('No next heading') : t('No previous heading'));
   }
 
   Future<void> _stepPage(int direction) async {
     if (_usesClips) {
       final r = await _bridge.call<Map<String, dynamic>>('clipNav', ['page', direction, _clipIndex, 0]);
-      if (r == null) return _announce(direction > 0 ? 'No next page' : 'No previous page');
+      if (r == null) return _announce(direction > 0 ? t('No next page') : t('No previous page'));
       return _goTo(clipIndex: r['clipIndex'] as int, label: r['label'] as String);
     }
     final r = await _bridge.call<Map<String, dynamic>>('pageInText', [direction, _doc?.index ?? 0]);
-    if (r == null) return _announce(direction > 0 ? 'No next page in this section' : 'No previous page in this section');
+    if (r == null) return _announce(direction > 0 ? t('No next page in this section') : t('No previous page in this section'));
     _speech.jump(r['index'] as int);
     _announce(r['label'] as String);
   }
@@ -514,8 +578,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   /// Next (1) or previous (-1) entry of the table of contents.
   Future<void> _stepSection(int direction) async {
     final r = await _bridge.call<Map<String, dynamic>>('section', [direction, _contentsDepth, _usesClips, _clipIndex]);
-    if (r == null) return _announce(direction > 0 ? 'No next section' : 'No previous section');
-    if (r['none'] == true) return _announce('This book has no table of contents.');
+    if (r == null) return _announce(direction > 0 ? t('No next section') : t('No previous section'));
+    if (r['none'] == true) return _announce(t('This book has no table of contents.'));
     await _goTo(
       clipIndex: r['clipIndex'] as int?,
       target: r['target'] == null ? null : TextRef.fromJson(r['target'] as Map<String, dynamic>),
@@ -524,27 +588,27 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   }
 
   Future<void> _goToPage() async {
-    if (!(_book?.hasPages ?? false)) return _announce('This book has no page numbers.');
+    if (!(_book?.hasPages ?? false)) return _announce(t('This book has no page numbers.'));
     final controller = TextEditingController();
     final label = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Go to page'),
+        title: Text(t('Go to page')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Page number'),
+          decoration: InputDecoration(labelText: t('Page number')),
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Go')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(t('Go'))),
         ],
       ),
     );
     if (label == null || label.trim().isEmpty) return;
     final r = await _bridge.call<Map<String, dynamic>>('findPage', [label]);
-    if (r == null) return _announce('Page $label not found');
+    if (r == null) return _announce(t('Page {page} not found', {'page': label}));
     _rememberSpot();
     await _goTo(
       clipIndex: r['clipIndex'] as int?,
@@ -567,11 +631,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text('Contents', style: Theme.of(context).textTheme.titleLarge, semanticsLabel: 'Contents'),
+              child: Text(t('Contents'), style: Theme.of(context).textTheme.titleLarge, semanticsLabel: t('Contents')),
             ),
             Expanded(
               child: entries.isEmpty
-                  ? const Center(child: Text('This book has no table of contents.'))
+                  ? Center(child: Text(t('This book has no table of contents.')))
                   : ListView.builder(
                       controller: scroll,
                       itemCount: entries.length,
@@ -579,7 +643,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                         final e = entries[i];
                         return ListTile(
                           contentPadding: EdgeInsets.only(left: 16.0 * e.level, right: 16),
-                          title: BookText(e.label, semanticsLabel: '${e.label}, level ${e.level}'),
+                          title: BookText(e.label, semanticsLabel: t('{heading}, level {level}', {'heading': e.label, 'level': e.level})),
                           onTap: () => Navigator.pop(context, e),
                         );
                       },
@@ -606,6 +670,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     }
     _speech.voice = settings.voice;
     _skipSeconds = settings.skipSeconds;
+    _gestures = settings.gestures;
+    _swipeMovesBy = settings.swipeMovesBy;
+    _applyGestures();
     _recorded?.skipped = settings.skippedKinds;
     await _bridge.call('display', [settings.display]);
     final readAloud = settings.readAloud;
@@ -664,7 +731,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   Future<void> _stepHistory(int direction) async {
     final from = direction < 0 ? _backStack : _forwardStack;
     final to = direction < 0 ? _forwardStack : _backStack;
-    if (from.isEmpty) return _announce(direction < 0 ? 'Nothing to go back to' : 'Nothing to go forward to');
+    if (from.isEmpty) return _announce(direction < 0 ? t('Nothing to go back to') : t('Nothing to go forward to'));
     final spot = from.removeLast();
     to.add(_spot);
     setState(() {});
@@ -713,10 +780,10 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _updateLocation();
     final doc = _doc;
     final text = !_usesClips && doc != null && doc.index < doc.blocks.length ? doc.blocks[doc.index].text : '';
-    final where = [_heading, _page, if (_usesClips) _time.split(' of ').first].where((s) => s.isNotEmpty).join(', ');
+    final where = [_heading, _page, if (_usesClips) _timeAt].where((s) => s.isNotEmpty).join(', ');
     final suggested = _shortText(text).isNotEmpty ? _shortText(text) : (_heading.isNotEmpty ? _heading : where);
     if (!mounted) return;
-    final name = await askBookmarkName(context, title: 'Add bookmark', action: 'Add', initial: suggested, where: where);
+    final name = await askBookmarkName(context, title: t('Add bookmark'), action: t('Add'), initial: suggested, where: where);
     if (name == null) return;
     final clean = name.replaceAll(RegExp(r'\s+'), ' ').trim();
     final list = await _bookmarks.load();
@@ -724,14 +791,14 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       if (b.spot.sameAs(spot)) {
         b.name = clean.isNotEmpty ? clean : b.name;
         await _bookmarks.save(list);
-        _announce('There was already a bookmark here; it is now called ${b.name}.');
+        _announce(t('There was already a bookmark here; it is now called {name}.', {'name': b.name}));
         return _backToBookmarkedText();
       }
     }
     final docOrder = spot.docPath == null ? -1 : (_book?.readingOrder.indexOf(spot.docPath!) ?? -1);
     final bookmark = Bookmark(
       id: '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${math.Random().nextInt(1 << 20).toRadixString(36)}',
-      name: clean.isNotEmpty ? clean : (suggested.isNotEmpty ? suggested : 'Bookmark'),
+      name: clean.isNotEmpty ? clean : (suggested.isNotEmpty ? suggested : t('Bookmark')),
       where: where,
       spot: spot,
       order: docOrder < 0 ? [-1, spot.clipIndex] : [docOrder, spot.block ?? 0, spot.clipIndex],
@@ -739,7 +806,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     );
     await _bookmarks.save([...list, bookmark]);
     AppLog.info('reader', 'Bookmark added at ${jsonEncode(spot.toJson())}');
-    _announce('Bookmark added: ${bookmark.name}');
+    _announce(t('Bookmark added: {name}', {'name': bookmark.name}));
     await _backToBookmarkedText();
   }
 
@@ -768,24 +835,24 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   Future<void> _addHighlight() async {
     final target = await _bridge.call<Map<String, dynamic>>('highlightTarget', [_usesClips]);
     await _updateLocation();
-    final where = [_heading, _page, if (_usesClips) _time.split(' of ').first].where((s) => s.isNotEmpty).join(', ');
+    final where = [_heading, _page, if (_usesClips) _timeAt].where((s) => s.isNotEmpty).join(', ');
     final anchor = (target?['anchor'] as Map?)?.cast<String, dynamic>();
-    final times = anchor == null && _usesClips && _time.isNotEmpty ? _time.split(' of ').first : null;
-    if (anchor == null && !_usesClips) return _announce('There is no text here to highlight.');
+    final times = anchor == null && _usesClips && _timeAt.isNotEmpty ? _timeAt : null;
+    if (anchor == null && !_usesClips) return _announce(t('There is no text here to highlight.'));
     final list = await _highlights.load();
     if (anchor != null) {
       for (final h in list) {
         if (jsonEncode(h.anchor) == jsonEncode(anchor)) {
           if (!mounted) return;
           final result = await askHighlight(context,
-              title: 'Change highlight', action: 'Save', words: 'This is already highlighted. ${h.snippet(160)}', colour: h.colour, note: h.note);
+              title: t('Change highlight'), action: t('Save'), words: t('This is already highlighted. {words}', {'words': h.snippet(160)}), colour: h.colour, note: h.note);
           if (result == null) return;
           h
             ..colour = result.colour
             ..note = result.note;
           await _highlights.save(list);
           await _sendHighlights();
-          return _announce('Saved: ${colourName(h.colour)}');
+          return _announce(t('Saved: {colour}', {'colour': colourName(h.colour)}));
         }
       }
     }
@@ -803,9 +870,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     if (!mounted) return;
     final whole = (target?['wholePlace'] as bool?) ?? true;
     final result = await askHighlight(context,
-        title: 'Add highlight',
-        action: 'Add',
-        words: '${whole ? 'Nothing was selected, so this is highlighted' : 'Words'}: ${draft.snippet(160)}',
+        title: t('Add highlight'),
+        action: t('Add'),
+        words: whole
+            ? t('Nothing was selected, so this is highlighted: {words}', {'words': draft.snippet(160)})
+            : t('Words: {words}', {'words': draft.snippet(160)}),
         colour: draft.colour);
     if (result == null) return;
     final docPath = draft.docPath;
@@ -825,7 +894,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _highlights.save([...list, highlight]);
     await _sendHighlights();
     AppLog.info('reader', 'Highlight added at ${jsonEncode(anchor ?? {'clipIndex': draft.clipIndex})}');
-    _announce('${colourName(result.colour)} highlight added${result.note.isEmpty ? '' : ', with a note'}.');
+    _announce(result.note.isEmpty
+        ? t('{colour} highlight added.', {'colour': colourName(result.colour)})
+        : t('{colour} highlight added, with a note.', {'colour': colourName(result.colour)}));
   }
 
   Future<void> _showHighlights() async {
@@ -844,7 +915,10 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     if (chosen == null || !mounted) return;
     _rememberSpot();
     AppLog.info('reader', 'Highlight: ${jsonEncode(chosen.anchor ?? {'clipIndex': chosen.clipIndex})}');
-    final said = sentences(['${colourName(chosen.colour)} highlight', if (chosen.note.isNotEmpty) 'Note: ${chosen.note}']);
+    final said = sentences([
+      t('{colour} highlight', {'colour': colourName(chosen.colour)}),
+      if (chosen.note.isNotEmpty) t('Note: {note}', {'note': chosen.note}),
+    ]);
     await _goToSpot(Spot(clipIndex: chosen.clipIndex, docPath: _usesClips ? null : chosen.docPath, block: chosen.block), said: said);
   }
 
@@ -854,7 +928,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     if (chosen == null || !mounted) return;
     _rememberSpot();
     AppLog.info('reader', 'Bookmark: ${jsonEncode(chosen.spot.toJson())}');
-    await _goToSpot(chosen.spot, said: 'Bookmark ${chosen.name}');
+    await _goToSpot(chosen.spot, said: t('Bookmark {name}', {'name': chosen.name}));
   }
 
   // ---- Where am I, and Book information ----------------------------------------------
@@ -872,7 +946,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final book = _book;
     if (book == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => InfoScreen(title: 'Book information', sections: bookInfoSections(book))));
+        builder: (_) => InfoScreen(title: t('Book information'), sections: bookInfoSections(book))));
   }
 
   /// Your place in the book, how reading is set up, and how long this book has been read.
@@ -882,13 +956,17 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   void _skipBySeconds(int direction) {
     final recorded = _recorded;
     if (!_usesClips || recorded == null || recorded.duration <= 0) {
-      return _announce('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.');
+      return _announce(t('Skip back and forward move through recorded audio. Use next and previous phrase to move through the text.'));
     }
     final now = recorded.time;
-    if (direction > 0 && now + _skipSeconds >= recorded.duration) return _announce('End of book');
+    if (direction > 0 && now + _skipSeconds >= recorded.duration) return _announce(t('End of book'));
     final to = math.max(0.0, now + direction * _skipSeconds);
     recorded.seekTime(to);
-    if (!_isPlaying) _announce('${direction > 0 ? 'Forward' : 'Back'} $_skipSeconds seconds, at ${spokenTime(to)}');
+    if (!_isPlaying) {
+      _announce(direction > 0
+          ? t('Forward {seconds} seconds, at {time}', {'seconds': _skipSeconds, 'time': spokenTime(to)})
+          : t('Back {seconds} seconds, at {time}', {'seconds': _skipSeconds, 'time': spokenTime(to)}));
+    }
   }
 
   Future<void> _goToTimePrompt() async {
@@ -898,39 +976,39 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final input = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Go to time or percentage'),
+        title: Text(t('Go to time or percentage')),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(byTime
-              ? 'Now at ${spokenTime(recorded.time)}. Type a percentage, such as 50 for halfway, or a time, such as 1:30:00.'
-              : 'Type a percentage of the book, such as 50 for halfway.'),
+              ? t('Now at {time}. Type a percentage, such as 50 for halfway, or a time, such as 1:30:00.', {'time': spokenTime(recorded.time)})
+              : t('Type a percentage of the book, such as 50 for halfway.')),
           TextField(
             controller: controller,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Time or percentage'),
+            decoration: InputDecoration(labelText: t('Time or percentage')),
             onSubmitted: (v) => Navigator.pop(context, v),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Go')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(t('Go'))),
         ],
       ),
     );
     if (input == null || input.trim().isEmpty) return;
     final place = parseGoTo(input);
     if (place == null) {
-      return _announce('$input is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.');
+      return _announce(t('{input} is not a percentage or a time. Type 50 for halfway, or 1:30:00 for one and a half hours in.', {'input': input}));
     }
     _rememberSpot();
     if (byTime) {
       final seconds = place.seconds ?? place.percent! / 100 * recorded.duration;
-      if (seconds >= recorded.duration) return _announce('The book is ${spokenDuration(recorded.duration)} long.');
+      if (seconds >= recorded.duration) return _announce(t('The book is {duration} long.', {'duration': spokenDuration(recorded.duration)}));
       recorded.seekTime(seconds);
       await _updateLocation();
-      if (!_isPlaying) _announce(['At ${spokenTime(seconds)}', _heading].where((s) => s.isNotEmpty).join(', '));
+      if (!_isPlaying) _announce([t('At {time}', {'time': spokenTime(seconds)}), _heading].where((s) => s.isNotEmpty).join(', '));
       return;
     }
-    if (place.percent == null) return _announce('This book or mode has no recorded audio. Type a percentage, such as 50.');
+    if (place.percent == null) return _announce(t('This book or mode has no recorded audio. Type a percentage, such as 50.'));
     final wasPlaying = _speech.playing;
     final json = await _bridge.call<Map<String, dynamic>>('textAtFraction', [place.percent! / 100]);
     if (json == null) return;
@@ -939,31 +1017,31 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       _speech.play();
     } else {
       _onBlock(_doc!.index);
-      _announce('${place.percent!.toStringAsFixed(place.percent! % 1 == 0 ? 0 : 1)} percent');
+      _announce(t('{percent} percent', {'percent': place.percent!.toStringAsFixed(place.percent! % 1 == 0 ? 0 : 1)}));
     }
   }
 
   /// Step out: goes to what follows the table, list or note being read (DAISY's "escape").
   Future<void> _stepOut() async {
     final r = await _bridge.call<Map<String, dynamic>>('stepOut', [_usesClips, _doc?.index ?? 0]);
-    if (r == null) return _announce('Not in a table, list or note.');
+    if (r == null) return _announce(t('Not in a table, list or note.'));
     final name = r['name'] as String;
     final index = r['index'] as int;
-    if (index < 0) return _announce('The $name goes on to the end of this section.');
+    if (index < 0) return _announce(t('The {name} goes on to the end of this section.', {'name': name}));
     if (_usesClips) {
       final clip = r['clip'] as int?;
-      if (clip == null) return _announce('The $name goes on to the end of this section.');
+      if (clip == null) return _announce(t('The {name} goes on to the end of this section.', {'name': name}));
       _recorded?.seek(clip);
     } else {
       _speech.jump(index);
     }
-    if (!_isPlaying) _announce('Out of $name');
+    if (!_isPlaying) _announce(t('Out of {name}', {'name': name}));
   }
 
   Future<void> _readSelection() async {
     final selected = await _bridge.call<Map<String, dynamic>>('selectedText', []);
     final text = (selected?['text'] as String?) ?? '';
-    if (text.isEmpty) return _announce('No text selected. Select text on the page first.');
+    if (text.isEmpty) return _announce(t('No text selected. Select text on the page first.'));
     await _recorded?.pause();
     await _speech.speakText(text, (selected?['lang'] as String?) ?? '');
   }
@@ -975,7 +1053,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   String? get _sleepTimerLeft {
     if (_sleepTimer == null) return null;
     final minutes = math.max(1, (_sleepEnds.difference(DateTime.now()).inSeconds / 60).round());
-    return '$minutes minute${minutes == 1 ? '' : 's'} left';
+    return tp('{count} minute left', '{count} minutes left', minutes);
   }
 
   static const _sleepMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120];
@@ -985,11 +1063,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final minutes = await showDialog<int>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text(left == null ? 'Sleep timer: stop reading after' : 'Sleep timer: $left'),
+        title: Text(left == null ? t('Sleep timer: stop reading after') : t('Sleep timer: {left}', {'left': left})),
         children: [
-          SimpleDialogOption(onPressed: () => Navigator.pop(context, 0), child: Text(left == null ? 'Off (current)' : 'Off')),
+          SimpleDialogOption(onPressed: () => Navigator.pop(context, 0), child: Text(left == null ? t('Off (current)') : t('Off'))),
           for (final m in _sleepMinutes)
-            SimpleDialogOption(onPressed: () => Navigator.pop(context, m), child: Text(m < 60 ? '$m minutes' : spokenTime(m * 60.0))),
+            SimpleDialogOption(onPressed: () => Navigator.pop(context, m), child: Text(m < 60 ? tp('{count} minute', '{count} minutes', m) : spokenTime(m * 60.0))),
         ],
       ),
     );
@@ -998,19 +1076,19 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     _sleepTimer = null;
     if (minutes == 0) {
       setState(() {});
-      return _announce('Sleep timer off');
+      return _announce(t('Sleep timer off'));
     }
     _sleepEnds = DateTime.now().add(Duration(minutes: minutes));
     _sleepTimer = Timer(Duration(minutes: minutes), () async {
       _sleepTimer = null;
       if (_isPlaying) {
         await _pauseAll();
-        _announce('Sleep timer: reading stopped');
+        _announce(t('Sleep timer: reading stopped'));
       }
       if (mounted) setState(() {});
     });
     setState(() {});
-    _announce('Sleep timer: reading stops in ${spokenTime(minutes * 60.0)}');
+    _announce(t('Sleep timer: reading stops in {time}', {'time': spokenTime(minutes * 60.0)}));
   }
 
   Future<void> _showWhereAmI() async {
@@ -1038,38 +1116,63 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       percent = (section + within) / order.length * 100;
     }
     final left = elapsed == null ? null : book.duration - elapsed;
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    String day(DateTime d) => '${d.day} ${months[d.month - 1]} ${d.year}';
+    final months = [
+      t('January'), t('February'), t('March'), t('April'), t('May'), t('June'), //
+      t('July'), t('August'), t('September'), t('October'), t('November'), t('December'),
+    ];
+    String day(DateTime d) => t('{day} {month} {year}', {'day': d.day, 'month': months[d.month - 1], 'year': d.year});
     final speed = _rate == _rate.roundToDouble() ? _rate.toInt().toString() : _rate.toString();
     final page = _page.replaceFirst(RegExp(r'^Page '), '');
     final sections = [
-      InfoSection('Your place', [
-        ('Book', book.title),
-        ('Heading', _heading),
-        ('Section', section >= 0 ? '${section + 1} of ${order.length}' : null),
-        ('Page', page.isEmpty ? null : '$page${book.pageLabels.isEmpty ? '' : ' of ${book.pageLabels.last}'}'),
-        ('Through the book', percent == null ? null : '${percent.round()} percent'),
-        ('Time', _time),
-        ('Time left', left == null ? null : '${spokenDuration(left)}${_rate != 1 ? ', ${spokenDuration(left / _rate)} at speed $speed' : ''}'),
+      InfoSection(t('Your place'), [
+        (t('Book'), book.title),
+        (t('Heading'), _heading),
+        (t('Section'), section >= 0 ? t('{number} of {total}', {'number': section + 1, 'total': order.length}) : null),
+        (
+          t('Page'),
+          page.isEmpty
+              ? null
+              : book.pageLabels.isEmpty
+                  ? page
+                  : t('{page} of {last}', {'page': page, 'last': book.pageLabels.last})
+        ),
+        (t('Through the book'), percent == null ? null : t('{percent} percent', {'percent': percent.round()})),
+        (t('Time'), _time),
+        (
+          t('Time left'),
+          left == null
+              ? null
+              : _rate != 1
+                  ? t('{duration}, {atSpeed} at speed {speed}',
+                      {'duration': spokenDuration(left), 'atSpeed': spokenDuration(left / _rate), 'speed': speed})
+                  : spokenDuration(left)
+        ),
       ]),
-      InfoSection('Reading', [
-        ('Mode', '${_mode.label}${_textOnly && _mode != ReadingMode.audio ? ', screen reader mode' : ''}'),
-        ('Speed', speed),
-        ('Now', _isPlaying ? 'Playing' : 'Paused'),
-        ('Sleep timer', _sleepTimerLeft),
-        ('Highlight here', here == null ? null : '${colourName(here.colour)}${here.note.isEmpty ? '' : ', note: ${here.note}'}'),
-        ('Bookmarks in this book', '$bookmarks'),
-        ('Highlights in this book', '${highlights.length}'),
+      InfoSection(t('Reading'), [
+        (t('Mode'), _textOnly && _mode != ReadingMode.audio ? t('{mode}, screen reader mode', {'mode': _mode.label}) : _mode.label),
+        (t('Speed'), speed),
+        (t('Now'), _isPlaying ? t('Playing') : t('Paused')),
+        (t('Sleep timer'), _sleepTimerLeft),
+        (
+          t('Highlight here'),
+          here == null
+              ? null
+              : here.note.isEmpty
+                  ? colourName(here.colour)
+                  : t('{colour}, note: {note}', {'colour': colourName(here.colour), 'note': here.note})
+        ),
+        (t('Bookmarks in this book'), '$bookmarks'),
+        (t('Highlights in this book'), '${highlights.length}'),
       ]),
-      InfoSection('Reading time', [
-        ('This time', spokenDuration(_stats.session)),
-        ('In all', spokenDuration(_stats.seconds)),
-        ('Times opened', '${_stats.opens}'),
-        ('First opened', day(_stats.first)),
+      InfoSection(t('Reading time'), [
+        (t('This time'), spokenDuration(_stats.session)),
+        (t('In all'), spokenDuration(_stats.seconds)),
+        (t('Times opened'), '${_stats.opens}'),
+        (t('First opened'), day(_stats.first)),
       ]),
     ];
     await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => InfoScreen(title: 'Where am I?', sections: sections)));
+        .push(MaterialPageRoute<void>(builder: (_) => InfoScreen(title: t('Where am I?'), sections: sections)));
   }
 
   // ---- location -----------------------------------------------------------------------
@@ -1077,13 +1180,14 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   Future<void> _updateLocation() async {
     final book = _book;
     if (book == null) return;
-    String heading = '', page = '', time = '';
+    String heading = '', page = '', time = '', timeAt = '';
     if (_usesClips) {
       final loc = await _bridge.call<Map<String, dynamic>>('location', [_clipIndex]);
       heading = (loc?['heading'] as String?) ?? '';
       page = (loc?['page'] as String?) ?? '';
       if (book.duration > 0 && _clipIndex < book.clipStarts.length) {
-        time = '${_formatTime(book.clipStarts[_clipIndex])} of ${_formatTime(book.duration)}';
+        timeAt = _formatTime(book.clipStarts[_clipIndex]);
+        time = t('{time} of {duration}', {'time': timeAt, 'duration': _formatTime(book.duration)});
       }
     } else if (_doc != null) {
       // A page may have no text at all (e.g. a cover picture), so stay within the blocks there are.
@@ -1101,6 +1205,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       _heading = heading.replaceAll(RegExp(r'\s+'), ' ').trim();
       _page = page;
       _time = time;
+      _timeAt = timeAt;
     });
     _showPlayback();
   }
@@ -1160,40 +1265,40 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final book = _book;
     if (book == null) return;
     final groups = <(String, List<(String, String)>)>[
-      ('Bookmarks and notes', [
-        ('add-bookmark', 'Add bookmark'),
-        ('bookmarks', 'Bookmarks'),
-        ('add-highlight', 'Add highlight or note'),
-        ('highlights', 'Highlights and notes'),
+      (t('Bookmarks and notes'), [
+        ('add-bookmark', t('Add bookmark')),
+        ('bookmarks', t('Bookmarks')),
+        ('add-highlight', t('Add highlight or note')),
+        ('highlights', t('Highlights and notes')),
       ]),
-      ('Go to', [
-        ('page', 'Go to page'),
-        ('next-page', 'Next page'),
-        ('prev-page', 'Previous page'),
-        ('next-section', 'Next section'),
-        ('prev-section', 'Previous section'),
-        ('goto-time', 'Go to time or percentage'),
-        ('step-out', 'Step out of table, list or note'),
-        if (_backStack.isNotEmpty) ('back', 'Go back'),
-        if (_forwardStack.isNotEmpty) ('forward', 'Go forward'),
+      (t('Go to'), [
+        ('page', t('Go to page')),
+        ('next-page', t('Next page')),
+        ('prev-page', t('Previous page')),
+        ('next-section', t('Next section')),
+        ('prev-section', t('Previous section')),
+        ('goto-time', t('Go to time or percentage')),
+        ('step-out', t('Step out of table, list or note')),
+        if (_backStack.isNotEmpty) ('back', t('Go back')),
+        if (_forwardStack.isNotEmpty) ('forward', t('Go forward')),
       ]),
-      ('Reading aloud', [
+      (t('Reading aloud'), [
         if (_usesClips && book.duration > 0) ...[
-          ('skip-back', 'Skip back $_skipSeconds seconds'),
-          ('skip-forward', 'Skip forward $_skipSeconds seconds'),
+          ('skip-back', t('Skip back {seconds} seconds', {'seconds': _skipSeconds})),
+          ('skip-forward', t('Skip forward {seconds} seconds', {'seconds': _skipSeconds})),
         ],
-        if (_mode != ReadingMode.audio) ('read-selection', 'Read selected text'),
-        ('sleep', _sleepTimer == null ? 'Sleep timer' : 'Sleep timer: $_sleepTimerLeft'),
+        if (_mode != ReadingMode.audio) ('read-selection', t('Read selected text')),
+        ('sleep', _sleepTimer == null ? t('Sleep timer') : t('Sleep timer: {left}', {'left': _sleepTimerLeft})),
       ]),
-      ('This book', [
-        ('where', 'Where am I?'),
-        ('info', 'Book information'),
-        if (book.format == 'ebraille') ('braille', book.brailleAsPrint ? 'Show braille' : 'Show print text'),
-        ('close', 'Close book'),
+      (t('This book'), [
+        ('where', t('Where am I?')),
+        ('info', t('Book information')),
+        if (book.format == 'ebraille') ('braille', book.brailleAsPrint ? t('Show braille') : t('Show print text')),
+        ('close', t('Close book')),
       ]),
-      ('App', [
-        ('settings', 'Settings'),
-        ('help', 'Help: reading commands'),
+      (t('App'), [
+        ('settings', t('Settings')),
+        ('help', t('Help: reading commands')),
       ]),
     ];
     final choice = await showModalBottomSheet<String>(
@@ -1272,21 +1377,26 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   @override
   Widget build(BuildContext context) {
     final book = _book;
+    // Swipes on or off as the book opens and as TalkBack is turned on or off.
+    MediaQuery.of(context).accessibleNavigation;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _applyGestures();
+    });
     return Scaffold(
       appBar: AppBar(
         title: BookText(book?.title ?? widget.book.title, overflow: TextOverflow.ellipsis),
         actions: [
           if (_backStack.isNotEmpty)
             IconButton(
-                tooltip: 'Go back to where you were', icon: const Icon(Icons.undo), onPressed: () => _stepHistory(-1)),
-          IconButton(tooltip: 'Contents', icon: const Icon(Icons.toc), onPressed: book == null ? null : _showContents),
+                tooltip: t('Go back to where you were'), icon: const Icon(Icons.undo), onPressed: () => _stepHistory(-1)),
+          IconButton(tooltip: t('Contents'), icon: const Icon(Icons.toc), onPressed: book == null ? null : _showContents),
           IconButton(
-            tooltip: 'Add bookmark',
+            tooltip: t('Add bookmark'),
             icon: const Icon(Icons.bookmark_add_outlined),
             onPressed: book == null ? null : _addBookmark,
           ),
           IconButton(
-            tooltip: 'More reading options',
+            tooltip: t('More reading options'),
             icon: const Icon(Icons.more_vert),
             onPressed: book == null ? null : _showMoreOptions,
           ),
@@ -1308,12 +1418,12 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                         maintainState: true,
                         child: WebViewWidget(controller: _bridge.controller),
                       ),
-                      if (book == null) const Center(child: CircularProgressIndicator(semanticsLabel: 'Opening book')),
+                      if (book == null) Center(child: CircularProgressIndicator(semanticsLabel: t('Opening book'))),
                       if (book != null && _mode == ReadingMode.audio)
-                        const Center(
+                        Center(
                           child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('Audio only mode. The text is hidden. Use the buttons below to move through the book.',
+                            padding: const EdgeInsets.all(24),
+                            child: Text(t('Audio only mode. The text is hidden. Use the buttons below to move through the book.'),
                                 textAlign: TextAlign.center),
                           ),
                         ),
@@ -1344,11 +1454,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   /// One line under the mode buttons on what the chosen mode does, so the choice is clear
   /// without opening Help.
   String get _modeHint {
-    if (_textOnly && _mode != ReadingMode.audio) return 'Screen reader mode: the whole book as one page of plain text, for TalkBack.';
+    if (_textOnly && _mode != ReadingMode.audio) return t('Screen reader mode: the whole book as one page of plain text, for TalkBack.');
     return switch (_mode) {
-      ReadingMode.text => 'Text only: shows the text. Play reads it aloud with the phone voice.',
-      ReadingMode.audio => 'Audio only: plays the book aloud. The text is hidden.',
-      ReadingMode.textAudio => 'Text and audio: plays the book and highlights the text as it is read.',
+      ReadingMode.text => t('Text only: shows the text. Play reads it aloud with the phone voice.'),
+      ReadingMode.audio => t('Audio only: plays the book aloud. The text is hidden.'),
+      ReadingMode.textAudio => t('Text and audio: plays the book and highlights the text as it is read.'),
     };
   }
 
@@ -1376,9 +1486,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
             ButtonSegment(
               value: _screenReaderChoice,
               enabled: book.hasText,
-              tooltip: 'Screen reader mode: the whole book as one page of plain text',
-              label: const Text('Screen reader',
-                  textAlign: TextAlign.center, maxLines: 2, semanticsLabel: 'Screen reader mode'),
+              tooltip: t('Screen reader mode: the whole book as one page of plain text'),
+              label: Text(t('Screen reader'),
+                  textAlign: TextAlign.center, maxLines: 2, semanticsLabel: t('Screen reader mode')),
             ),
           ],
           selected: {_textOnly ? _screenReaderChoice : _mode.name},
@@ -1403,17 +1513,23 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               IconButton(
-                  tooltip: 'Previous heading', icon: const Icon(Icons.keyboard_double_arrow_up), onPressed: () => _stepHeading(-1)),
-              IconButton(tooltip: 'Previous phrase', icon: const Icon(Icons.skip_previous), onPressed: () => _stepPhrase(-1)),
-              IconButton.filled(
-                tooltip: _playing ? 'Pause' : 'Play',
-                iconSize: 36,
-                icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                onPressed: _togglePlay,
+                  tooltip: t('Previous heading'), icon: const Icon(Icons.keyboard_double_arrow_up), onPressed: () => _stepHeading(-1)),
+              IconButton(tooltip: t('Previous phrase'), icon: const Icon(Icons.skip_previous), onPressed: () => _stepPhrase(-1)),
+              // One node, so TalkBack offers the actions on the button itself.
+              MergeSemantics(
+                child: Semantics(
+                  customSemanticsActions: _readingActions,
+                  child: IconButton.filled(
+                    tooltip: _playing ? t('Pause') : t('Play'),
+                    iconSize: 36,
+                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+                    onPressed: _togglePlay,
+                  ),
+                ),
               ),
-              IconButton(tooltip: 'Next phrase', icon: const Icon(Icons.skip_next), onPressed: () => _stepPhrase(1)),
+              IconButton(tooltip: t('Next phrase'), icon: const Icon(Icons.skip_next), onPressed: () => _stepPhrase(1)),
               IconButton(
-                  tooltip: 'Next heading', icon: const Icon(Icons.keyboard_double_arrow_down), onPressed: () => _stepHeading(1)),
+                  tooltip: t('Next heading'), icon: const Icon(Icons.keyboard_double_arrow_down), onPressed: () => _stepHeading(1)),
             ],
           ),
         ),

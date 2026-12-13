@@ -9,6 +9,7 @@ import 'announcer.dart';
 import 'app_log.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
+import 'i18n.dart';
 import 'opds.dart';
 import 'sugamya.dart';
 import 'sugamya_account.dart';
@@ -83,7 +84,7 @@ class _SugamyaRequestPartState extends State<SugamyaRequestPart> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _asking = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${widget.title}: ${_message(e)}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('{title}: {error}', {'title': widget.title, 'error': _message(e)}))));
     }
   }
 
@@ -96,14 +97,14 @@ class _SugamyaRequestPartState extends State<SugamyaRequestPart> {
   Widget build(BuildContext context) {
     final f = widget.format;
     if (f.isEmpty || f == sugamyaNotAvailable || !sugamyaFormatReadable(f) || sugamyaFormatId(f) == null) {
-      return const Text("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format.");
+      return Text(t("AbleRead can't download this copy. Search for the same title in a DAISY or EPUB format."));
     }
     if (!_loaded) return const SizedBox.shrink();
     if (_account == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('To download this book, sign in with your Sugamya Pustakalaya account.'),
+        Text(t('To download this book, sign in with your Sugamya Pustakalaya account.')),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => _push(SugamyaSignInScreen(services: widget.services)), child: const Text('Sign in to ask for this book')),
+        FilledButton(onPressed: () => _push(SugamyaSignInScreen(services: widget.services)), child: Text(t('Sign in to ask for this book'))),
       ]);
     }
     final reply = _reply;
@@ -114,21 +115,21 @@ class _SugamyaRequestPartState extends State<SugamyaRequestPart> {
           focusNode: _replyFocus,
           child: Text(accepted
               ? isSugamyaInstantFormat(widget.format)
-                  ? '${_sentence(reply)} When it\'s ready, it shows in My download requests; download it from there.'
-                  : '${_sentence(reply)} Sugamya Pustakalaya prepares the book, which can take a few hours. When it\'s ready, it shows '
-                      'in My download requests (and the library sends you an email or SMS); download it from there.'
-              : 'Sugamya Pustakalaya says: ${_sentence(reply)} $sugamyaRequestRefused'),
+                  ? t("{reply} When it's ready, it shows in My download requests; download it from there.", {'reply': _sentence(reply)})
+                  : t("{reply} Sugamya Pustakalaya prepares the book, which can take a few hours. When it's ready, it shows "
+                      'in My download requests (and the library sends you an email or SMS); download it from there.', {'reply': _sentence(reply)})
+              : t('Sugamya Pustakalaya says: {reply} {refused}', {'reply': _sentence(reply), 'refused': sugamyaRequestRefused})),
         ),
         const SizedBox(height: 8),
         accepted
             ? OutlinedButton(
-                onPressed: () => _push(SugamyaRequestsScreen(services: widget.services)), child: const Text('My download requests'))
+                onPressed: () => _push(SugamyaRequestsScreen(services: widget.services)), child: Text(t('My download requests')))
             : OutlinedButton(
                 onPressed: () => launchUrl(Uri.parse(sugamyaSite), mode: LaunchMode.externalApplication),
-                child: const Text('Open the Sugamya Pustakalaya website')),
+                child: Text(t('Open the Sugamya Pustakalaya website'))),
       ]);
     }
-    return FilledButton(onPressed: _asking ? null : _ask, child: Text(_asking ? 'Asking Sugamya Pustakalaya…' : 'Ask for this book'));
+    return FilledButton(onPressed: _asking ? null : _ask, child: Text(_asking ? t('Asking Sugamya Pustakalaya…') : t('Ask for this book')));
   }
 }
 
@@ -183,7 +184,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
       final account = await widget.services.account.signIn(_user.text, _password.text);
       _password.clear();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Signed in as ${account.shownName}.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Signed in as {name}.', {'name': account.shownName}))));
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
@@ -199,13 +200,13 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
   Future<void> _signOut() async {
     await widget.services.account.signOut();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed out of Sugamya Pustakalaya.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Signed out of Sugamya Pustakalaya.'))));
     Navigator.of(context).pop();
   }
 
   Future<void> _website(String url) async {
     if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open the browser. The address is $url')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Could not open the browser. The address is {url}', {'url': url}))));
     }
   }
 
@@ -213,34 +214,34 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
   Widget build(BuildContext context) {
     final account = _account;
     return Scaffold(
-      appBar: AppBar(title: Text(account == null ? 'Sign in to Sugamya Pustakalaya' : 'Your account')),
+      appBar: AppBar(title: Text(account == null ? t('Sign in to Sugamya Pustakalaya') : t('Your account'))),
       bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
       body: !_loaded
           ? const SizedBox.shrink()
           : account != null
               ? SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('Signed in as ${account.shownName} (${account.user}).'),
+                  Text(t('Signed in as {name} ({user}).', {'name': account.shownName, 'user': account.user})),
                   const SizedBox(height: 8),
-                  const Text("AbleRead keeps your password in this phone's secure storage."),
+                  Text(t("AbleRead keeps your password in this phone's secure storage.")),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => Navigator.of(context)
                         .pushReplacement(MaterialPageRoute<void>(builder: (_) => SugamyaRequestsScreen(services: widget.services))),
-                    child: const Text('My download requests'),
+                    child: Text(t('My download requests')),
                   ),
                   const SizedBox(height: 8),
-                  OutlinedButton(onPressed: _signOut, child: const Text('Sign out')),
+                  OutlinedButton(onPressed: _signOut, child: Text(t('Sign out'))),
                 ]))
               : AutofillGroup(
                   child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Text('Sign in with the user ID or email and password of your Sugamya Pustakalaya membership.'),
+                    Text(t('Sign in with the user ID or email and password of your Sugamya Pustakalaya membership.')),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _user,
                       autofocus: true,
                       autofillHints: const [AutofillHints.username],
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(labelText: 'User ID or email'),
+                      decoration: InputDecoration(labelText: t('User ID or email')),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -250,18 +251,18 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                       autofillHints: const [AutofillHints.password],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _busy ? null : _signIn(),
-                      decoration: InputDecoration(labelText: 'Password', errorText: _error, errorMaxLines: 4),
+                      decoration: InputDecoration(labelText: t('Password'), errorText: _error, errorMaxLines: 4),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton(onPressed: _busy ? null : _signIn, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+                    FilledButton(onPressed: _busy ? null : _signIn, child: Text(_busy ? t('Signing in…') : t('Sign in'))),
                     const SizedBox(height: 16),
                     TextButton(
                       onPressed: () => _website(sugamyaForgotPassword),
-                      child: const Text('Forgot your password? Opens the Sugamya Pustakalaya website'),
+                      child: Text(t('Forgot your password? Opens the Sugamya Pustakalaya website')),
                     ),
                     TextButton(
                       onPressed: () => _website(sugamyaJoin),
-                      child: const Text('Not a member yet? Join on the Sugamya Pustakalaya website'),
+                      child: Text(t('Not a member yet? Join on the Sugamya Pustakalaya website')),
                     ),
                   ])),
                 ),
@@ -305,13 +306,13 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
 
   Future<void> _waitForBook(String title, String format) async {
     // The list stays on its loading indicator meanwhile.
-    _announcer.say(context, 'Sugamya Pustakalaya is making $title. This usually takes a few seconds.');
+    _announcer.say(context, t('Sugamya Pustakalaya is making {title}. This usually takes a few seconds.', {'title': title}));
     try {
       if (await _downloadWhenReady(title, format)) return;
       if (!mounted) return;
       await _load();
       if (!mounted) return;
-      _announcer.say(context, "$title: Sugamya Pustakalaya hasn't finished making it yet. Choose Refresh in a minute.");
+      _announcer.say(context, t("{title}: Sugamya Pustakalaya hasn't finished making it yet. Choose Refresh in a minute.", {'title': title}));
     } catch (e) {
       if (!mounted) return;
       setState(() => _downloading = '');
@@ -355,7 +356,10 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       setState(() => _requests = requests);
       final ready = requests.where((r) => r.ready).length;
       _announcer.say(context,
-          requests.isEmpty ? 'No download requests.' : '${requests.length} ${requests.length == 1 ? 'request' : 'requests'}, $ready ready to download.');
+          requests.isEmpty
+              ? t('No download requests.')
+              : tp('{count} request, {ready} ready to download.', '{count} requests, {ready} ready to download.', requests.length,
+                  {'ready': ready}));
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = _message(e));
@@ -378,15 +382,15 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         if (r.ready) return _download(r);
         _announcer.say(
             context,
-            '${r.title}: no download link yet. If you asked for it more than $sugamyaLinkDays days ago, the link has expired: '
-            'find the book and choose Ask for this book again.');
+            t('{title}: no download link yet. If you asked for it more than {days} days ago, the link has expired: '
+                'find the book and choose Ask for this book again.', {'title': r.title, 'days': sugamyaLinkDays}));
     }
   }
 
   /// A request still being prepared: asks the library for its status now (DFI: Reader should check
   /// whenever the reader chooses a request), and downloads the book if it has become ready.
   Future<void> _checkAgain(SugamyaRequest r) async {
-    _announcer.say(context, '${r.title}: checking with Sugamya Pustakalaya…');
+    _announcer.say(context, t('{title}: checking with Sugamya Pustakalaya…', {'title': r.title}));
     List<SugamyaRequest> fresh;
     try {
       fresh = await widget.services.account.requests();
@@ -401,8 +405,12 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
     final now = same.where((x) => x.ready).firstOrNull ?? same.firstOrNull;
     if (now != null && now.ready) return _download(now);
     final status = now?.status.trim() ?? '';
-    _announcer.say(context,
-        '${r.title}: still being prepared${status.isEmpty ? '' : ' ($status)'}. Books with audio can take a few hours; choose it again later to check.');
+    _announcer.say(
+        context,
+        status.isEmpty
+            ? t('{title}: still being prepared. Books with audio can take a few hours; choose it again later to check.', {'title': r.title})
+            : t('{title}: still being prepared ({status}). Books with audio can take a few hours; choose it again later to check.',
+                {'title': r.title, 'status': status}));
   }
 
   /// The book's ID: remembered when Reader asked for it, or found by its exact title.
@@ -420,41 +428,42 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
   Future<void> _renew(SugamyaRequest r) async {
     if (_downloading.isNotEmpty) return;
     setState(() => _downloading = r.title);
-    _announcer.say(context, '${r.title}: the download link expired. Asking Sugamya Pustakalaya for a new one.');
+    _announcer.say(context, t('{title}: the download link expired. Asking Sugamya Pustakalaya for a new one.', {'title': r.title}));
     try {
       final id = await _bookIdFor(r);
       if (!mounted) return;
       if (id == null) {
         setState(() => _downloading = '');
         _announcer.say(context,
-            "${r.title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.");
+            t("{title}: the download link expired, and AbleRead couldn't find the book to ask again. Search for it and choose Ask for this book.",
+                {'title': r.title}));
         return;
       }
       final reply = await widget.services.account.requestBook(id, r.format, title: r.title);
       if (!mounted) return;
       if (!isSugamyaRequestAccepted(reply)) {
         setState(() => _downloading = '');
-        _announcer.say(context, '${r.title}: Sugamya Pustakalaya says: $reply');
+        _announcer.say(context, t('{title}: Sugamya Pustakalaya says: {reply}', {'title': r.title, 'reply': reply}));
         return;
       }
       setState(() => _downloading = '');
       if (await _downloadWhenReady(r.title, r.format) || !mounted) return;
-      _announcer.say(context, "${r.title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.");
+      _announcer.say(context, t("{title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.", {'title': r.title}));
     } catch (e) {
       if (!mounted) return;
       setState(() => _downloading = '');
-      _announcer.say(context, '${r.title}: ${_message(e)}');
+      _announcer.say(context, t('{title}: {error}', {'title': r.title, 'error': _message(e)}));
     }
   }
 
   /// A format the library prepares over hours whose link expired: ask again.
   Future<void> _askAgain(SugamyaRequest r) async {
-    _announcer.say(context, '${r.title}: the download link expired. Asking Sugamya Pustakalaya again.');
+    _announcer.say(context, t('{title}: the download link expired. Asking Sugamya Pustakalaya again.', {'title': r.title}));
     try {
       final id = await _bookIdFor(r);
       if (!mounted) return;
       if (id == null) {
-        _announcer.say(context, '${r.title}: the download link expired. Search for the book and choose Ask for this book again.');
+        _announcer.say(context, t('{title}: the download link expired. Search for the book and choose Ask for this book again.', {'title': r.title}));
         return;
       }
       final reply = await widget.services.account.requestBook(id, r.format, title: r.title);
@@ -462,12 +471,12 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       _announcer.say(
           context,
           isSugamyaRequestAccepted(reply)
-              ? '${r.title}: the download link expired, so AbleRead asked for the book again. '
-                  'Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.'
-              : '${r.title}: Sugamya Pustakalaya says: $reply');
+              ? t('{title}: the download link expired, so AbleRead asked for the book again. '
+                  'Sugamya Pustakalaya prepares it, which can take a few hours; choose Refresh later.', {'title': r.title})
+              : t('{title}: Sugamya Pustakalaya says: {reply}', {'title': r.title, 'reply': reply}));
     } catch (e) {
       if (!mounted) return;
-      _announcer.say(context, '${r.title}: ${_message(e)}');
+      _announcer.say(context, t('{title}: {error}', {'title': r.title, 'error': _message(e)}));
     }
   }
 
@@ -478,7 +487,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       _progress = (0, 0);
       _lastStep = 0;
     });
-    _announcer.say(context, "Downloading ${r.title}. AbleRead will say how it's going.");
+    _announcer.say(context, t("Downloading {title}. AbleRead will say how it's going.", {'title': r.title}));
     final temp = await getTemporaryDirectory();
     final file = File(p.join(temp.path, 'sugamya-${DateTime.now().microsecondsSinceEpoch}.zip'));
     var shown = DateTime.now();
@@ -499,7 +508,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         if (done || (step > _lastStep && now.difference(said) >= sayProgressEvery)) {
           _lastStep = step;
           said = now;
-          _announcer.say(context, done ? '${r.title}: downloaded. Opening it.' : downloadProgressText(received, total));
+          _announcer.say(context, done ? t('{title}: downloaded. Opening it.', {'title': r.title}) : downloadProgressText(received, total));
         }
       });
       if (mounted) setState(() => _progress = null);
@@ -521,8 +530,8 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         _downloading = '';
         _progress = null;
       });
-      _announcer.say(context, 'Download failed. ${_message(e)}');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Download failed. ${_message(e)}')));
+      _announcer.say(context, t('Download failed. {error}', {'error': _message(e)}));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Download failed. {error}', {'error': _message(e)}))));
     } finally {
       if (await file.exists()) await file.delete();
     }
@@ -533,8 +542,8 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
     final requests = _requests;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My download requests'),
-        actions: [IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh), onPressed: _downloading.isEmpty ? _load : null)],
+        title: Text(t('My download requests')),
+        actions: [IconButton(tooltip: t('Refresh'), icon: const Icon(Icons.refresh), onPressed: _downloading.isEmpty ? _load : null)],
       ),
       bottomNavigationBar: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -550,30 +559,30 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(_error!, textAlign: TextAlign.center),
                   const SizedBox(height: 16),
-                  FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+                  FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(t('Try again'))),
                 ]),
               ),
             )
           : requests == null
-              ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading'))
+              ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
               : requests.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('You have no download requests. Find a book and choose Ask for this book.', textAlign: TextAlign.center),
+                        padding: const EdgeInsets.all(24),
+                        child: Text(t('You have no download requests. Find a book and choose Ask for this book.'), textAlign: TextAlign.center),
                       ),
                     )
                   : ListView(children: [
-                      const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('Choose a book that is ready to download it into My books and open it. Download links last 7 days.'),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(t('Choose a book that is ready to download it into My books and open it. Download links last 7 days.')),
                       ),
                       for (final r in requests)
                         ListTile(
                           title: Text(r.title),
                           subtitle: Text([
                             if (r.format.isNotEmpty && r.format != sugamyaNotAvailable) sugamyaFormatLabel(r.format),
-                            _downloading == r.title ? 'Downloading…' : _detail(r),
+                            _downloading == r.title ? t('Downloading…') : _detail(r),
                           ].join('. ')),
                           onTap: _downloading.isEmpty ? () => _choose(r) : null,
                         ),
@@ -584,12 +593,13 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
 
 /// How a download request reads in the list.
 String _detail(SugamyaRequest r) => switch (r.state) {
-      SugamyaRequestState.ready => 'Ready to download',
-      SugamyaRequestState.renew => 'Download link expired. Choose it to download again',
-      SugamyaRequestState.preparing =>
-        r.status.isNotEmpty && !RegExp('^available', caseSensitive: false).hasMatch(r.status) ? 'Being prepared (${r.status})' : 'Being prepared',
-      SugamyaRequestState.expired => 'Download link expired (links last $sugamyaLinkDays days). Choose it to ask again',
-      SugamyaRequestState.unknown => r.ready ? 'Ready to download' : (r.status.isEmpty ? 'No download link yet' : r.status),
+      SugamyaRequestState.ready => t('Ready to download'),
+      SugamyaRequestState.renew => t('Download link expired. Choose it to download again'),
+      SugamyaRequestState.preparing => r.status.isNotEmpty && !RegExp('^available', caseSensitive: false).hasMatch(r.status)
+          ? t('Being prepared ({status})', {'status': r.status})
+          : t('Being prepared'),
+      SugamyaRequestState.expired => t('Download link expired (links last {days} days). Choose it to ask again', {'days': sugamyaLinkDays}),
+      SugamyaRequestState.unknown => r.ready ? t('Ready to download') : (r.status.isEmpty ? t('No download link yet') : r.status),
     };
 
 /// The library's replies sometimes lack a full stop ("…available for download").

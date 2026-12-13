@@ -1,6 +1,7 @@
 {
   "name": "@ableread/mobile-web",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "description": "Reader page loaded in the mobile app's WebView",
   "scripts": {

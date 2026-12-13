@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { cp, mkdir, readFile } from 'node:fs/promises';
+import { buildLocales } from '../../scripts/locales.mjs';
 
 // The Sugamya Pustakalaya API key comes from config.local.json at the repository root, which
 // git ignores, and is built into the main process only (never the reader window).
@@ -10,7 +11,11 @@ try {
   // No local config: Sugamya Pustakalaya says it isn't set up in this copy.
 }
 
-const common = { bundle: true, sourcemap: true, logLevel: 'warning' };
+// Translations (issue #27): locales/<language>.json at the repository root, shared with the
+// Android app, built into both processes (src/shared/i18n.ts).
+const { messages: locales } = await buildLocales();
+
+const common = { bundle: true, sourcemap: true, logLevel: 'warning', define: { __LOCALES__: JSON.stringify(locales) } };
 
 await mkdir('dist/renderer/mathmaps', { recursive: true });
 await Promise.all([
@@ -22,7 +27,7 @@ await Promise.all([
     format: 'cjs',
     target: 'node22',
     external: ['electron', 'koffi'],
-    define: { __SUGAMYA_API_KEY__: JSON.stringify(sugamyaKey) },
+    define: { ...common.define, __SUGAMYA_API_KEY__: JSON.stringify(sugamyaKey) },
   }),
   build({
     ...common,

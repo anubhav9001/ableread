@@ -4,6 +4,8 @@ import type { Command, ReaderApi } from '../shared/api';
 const api: ReaderApi = {
   openBookDialog: () => ipcRenderer.invoke('open-book-dialog'),
   openSampleBook: () => ipcRenderer.invoke('open-sample-book'),
+  getLanguage: () => ipcRenderer.invoke('language-get'),
+  setLanguage: (choice: string) => ipcRenderer.invoke('language-set', choice),
   fetchCatalog: (url) => ipcRenderer.invoke('catalog-fetch', url),
   fetchSugamya: (path) => ipcRenderer.invoke('sugamya-fetch', path),
   sugamya: {

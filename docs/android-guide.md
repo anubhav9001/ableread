@@ -77,12 +77,28 @@ Open **Settings** from the **More reading options** menu, or with the Settings b
 - **Heading depth:** which headings Next and Previous heading stop at: all levels, level 1 only (chapters), or levels 1 to 2 up to 1 to 6.
 - **Contents: levels listed:** how many levels the Contents list shows.
 - **Screen reader mode.**
+- **Swipe gestures:** on by default. See [Touch gestures](#touch-gestures). **One-finger swipe moves by** chooses phrase, page or heading.
+- **App language:** the language of the app's own words. Same as the phone, or a language chosen from the list.
+
+## Touch gestures
+
+When TalkBack is off, you can move through the book by swiping on its text:
+
+| Gesture | What it does |
+|---|---|
+| Swipe left / right | Next / previous phrase (or page or heading, as chosen in Settings) |
+| Swipe left / right with two fingers | Next / previous heading |
+| Tap with two fingers | Play or pause |
+
+Swiping up and down still scrolls the text. In a right-to-left book (Urdu, Arabic), swipe right to move on. Turn gestures off in Settings, under **Touch gestures**.
 
 ## Reading with TalkBack
 
 You can also read the text with TalkBack itself, swiping through it as on any page. AbleRead follows along and remembers the paragraph TalkBack reached. When you open the book again, TalkBack starts at that paragraph, and **Play** carries on from there.
 
 While the app is reading aloud, touching the screen makes TalkBack speak too. Pause first if you want to explore.
+
+TalkBack uses swipes itself, so the touch gestures are off while it runs. Instead, the reading commands are actions on the **Play** button: put TalkBack on it, then open TalkBack's actions (swipe up then right, or use the TalkBack menu, then Actions). There you'll find **Next phrase**, **Previous phrase**, **Next heading**, **Previous heading**, **Next page**, **Previous page**, **Skip forward** and **Skip back** (for recorded narration), and **Where am I**. You can do them one after another without leaving the button.
 
 ## Screen reader mode
 

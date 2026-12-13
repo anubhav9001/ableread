@@ -48,3 +48,4 @@ export {
   type HighlightColour,
   type TextAnchor,
 } from './highlights.js';
+export { classify, watchGestures, type Gesture, type Stroke } from './gestures.js';

@@ -1,3 +1,4 @@
+import { t, tp } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 import { sayStatus } from './status-speech';
 
@@ -94,12 +95,12 @@ export class Bookmarks {
   /** Control D: asks for a name (a suggestion filled in) and adds a bookmark at the reader's place. */
   add(): void {
     const here = this.host.here();
-    if (!here) return this.host.announce('No book open.');
+    if (!here) return this.host.announce(t('No book open.'));
     this.adding = here;
     this.renaming = undefined;
-    this.nameTitle.textContent = 'Add bookmark';
-    this.nameOk.textContent = 'Add';
-    this.nameWhere.textContent = here.where ? `At: ${here.where}` : '';
+    this.nameTitle.textContent = t('Add bookmark');
+    this.nameOk.textContent = t('Add');
+    this.nameWhere.textContent = here.where ? t('At: {where}', { where: here.where }) : '';
     this.nameInput.value = here.name;
     this.nameDialog.returnValue = '';
     openDialog(this.nameDialog, () => {
@@ -110,12 +111,12 @@ export class Bookmarks {
 
   private renameSelected(): void {
     const bookmark = this.selected();
-    if (!bookmark) return this.host.announce('No bookmark chosen.');
+    if (!bookmark) return this.host.announce(t('No bookmark chosen.'));
     this.adding = undefined;
     this.renaming = bookmark;
-    this.nameTitle.textContent = 'Rename bookmark';
-    this.nameOk.textContent = 'Rename';
-    this.nameWhere.textContent = bookmark.where ? `At: ${bookmark.where}` : '';
+    this.nameTitle.textContent = t('Rename bookmark');
+    this.nameOk.textContent = t('Rename');
+    this.nameWhere.textContent = bookmark.where ? t('At: {where}', { where: bookmark.where }) : '';
     this.nameInput.value = bookmark.name;
     this.nameDialog.returnValue = '';
     openDialog(this.nameDialog, () => {
@@ -138,7 +139,7 @@ export class Bookmarks {
         if (b) b.name = name;
         this.save(list);
         this.fill(renaming.id);
-        this.say(`Renamed to ${name}`);
+        this.say(t('Renamed to {name}', { name }));
       }
       setTimeout(() => this.list.focus(), 0);
       return;
@@ -149,24 +150,24 @@ export class Bookmarks {
     if (same) {
       same.name = name || adding.name || same.name;
       this.save(list);
-      return this.host.announce(`There was already a bookmark here; it is now called ${same.name}.`);
+      return this.host.announce(t('There was already a bookmark here; it is now called {name}.', { name: same.name }));
     }
     const bookmark: Bookmark = {
       id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-      name: name || adding.name || adding.where || 'Bookmark',
+      name: name || adding.name || adding.where || t('Bookmark'),
       where: adding.where,
       spot: adding.spot,
       order: adding.order,
       created: Date.now(),
     };
     list.push(bookmark);
-    if (!this.save(list)) return this.host.announce('The bookmark could not be saved.');
-    this.host.announce(`Bookmark added: ${bookmark.name}`);
+    if (!this.save(list)) return this.host.announce(t('The bookmark could not be saved.'));
+    this.host.announce(t('Bookmark added: {name}', { name: bookmark.name }));
   }
 
   /** Control Shift B: the book's bookmarks, in book order. */
   open(): void {
-    if (!this.host.storageKey()) return this.host.announce('No book open.');
+    if (!this.host.storageKey()) return this.host.announce(t('No book open.'));
     this.fill();
     openDialog(this.listDialog, () => (this.list.options.length ? this.list : $('ui-bookmarks-title')));
   }
@@ -180,8 +181,12 @@ export class Bookmarks {
     sayStatus(
       this.listStatus,
       list.length
-        ? `${list.length} bookmark${list.length === 1 ? '' : 's'}, in book order. Enter goes to one, F2 renames it, Delete removes it.`
-        : 'No bookmarks in this book yet. While reading, press Control D to add one.',
+        ? tp(
+            '{count} bookmark, in book order. Enter goes to one, F2 renames it, Delete removes it.',
+            '{count} bookmarks, in book order. Enter goes to one, F2 renames it, Delete removes it.',
+            list.length,
+          )
+        : t('No bookmarks in this book yet. While reading, press Control D to add one.'),
     );
     if (list.length) {
       const i = Math.max(0, list.findIndex((b) => b.id === keep));
@@ -214,7 +219,11 @@ export class Bookmarks {
     list.splice(i, 1);
     this.save(list);
     this.fill(list[Math.min(i, list.length - 1)]?.id);
-    this.say(`Deleted ${bookmark.name}. ${list.length ? `${list.length} left.` : 'No bookmarks left.'}`);
+    this.say(
+      list.length
+        ? tp('Deleted {name}. {count} left.', 'Deleted {name}. {count} left.', list.length, { name: bookmark.name })
+        : t('Deleted {name}. No bookmarks left.', { name: bookmark.name }),
+    );
     (list.length ? this.list : $<HTMLButtonElement>('ui-bookmarks-close')).focus();
   }
 }

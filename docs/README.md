@@ -9,6 +9,7 @@ Guides for people using and testing AbleRead, Saksham's accessible reading app f
 - [Keyboard shortcuts (Windows)](keyboard-shortcuts.md)
 - [Frequently asked questions](faq.md)
 - [Testing guide](testing-guide.md): what to try and how to report what you find.
+- [Translating AbleRead](translating.md): help put the apps into your language.
 
 ## Releases
 
