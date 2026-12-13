@@ -162,6 +162,17 @@ ipcMain.handle('open-external', (_event, url: string) => {
   if (/^https:\/\/sugamyapustakalaya\.org\.in(\/|$)/.test(String(url))) void shell.openExternal(String(url));
 });
 
+// The About dialog's links, and only those.
+const ABOUT_LINKS = [
+  'https://saksham.org',
+  'https://www.apache.org/licenses/LICENSE-2.0',
+  'https://github.com/anubhav9001/ableread',
+  'https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md',
+];
+ipcMain.handle('open-about-link', (_event, url: string) => {
+  if (ABOUT_LINKS.includes(String(url))) void shell.openExternal(String(url));
+});
+
 ipcMain.handle('catalog-download', async (event, url: string, title: string) => {
   const response = await catalogFetch(url, 'application/epub+zip, application/zip;q=0.9, */*;q=0.5');
   const total = Number(response.headers.get('content-length')) || 0;
@@ -357,15 +368,7 @@ function buildMenu(): void {
         ...(log.enabled
           ? [{ label: t('Open &log folder'), click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
           : []),
-        {
-          label: t('&About AbleRead'),
-          click: () =>
-            void dialog.showMessageBox({
-              title: t('About AbleRead'),
-              message: t('AbleRead version {version}', { version: app.getVersion() }),
-              detail: t('An accessible reader for DAISY and EPUB books.'),
-            }),
-        },
+        item(t('&About AbleRead'), 'about'),
       ],
     },
   ];

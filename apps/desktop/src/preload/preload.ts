@@ -24,6 +24,7 @@ const api: ReaderApi = {
   removeFromLibrary: (id) => ipcRenderer.invoke('library-remove', id),
   initialBook: () => ipcRenderer.invoke('initial-book'),
   version: () => ipcRenderer.invoke('app-version'),
+  openAboutLink: (url) => void ipcRenderer.invoke('open-about-link', url),
   onCommand: (listener) => {
     ipcRenderer.on('command', (_event, command: Command) => listener(command));
   },

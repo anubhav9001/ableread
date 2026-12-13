@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'about_screen.dart';
 import 'app_log.dart';
 import 'app_version.dart';
 import 'i18n.dart';
@@ -118,6 +119,14 @@ class HelpScreen extends StatelessWidget {
               ),
           ],
           const Padding(padding: EdgeInsets.only(top: 24), child: AppVersionText()),
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.info_outline),
+              label: Text(t('About AbleRead')),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
+            ),
+          ),
           // Google Play requires a link to the privacy policy inside the app.
           Padding(
             padding: const EdgeInsets.only(top: 16),

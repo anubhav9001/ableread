@@ -54,6 +54,7 @@ export const COMMANDS = [
   'braille-print',
   'settings',
   'help',
+  'about',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -127,6 +128,8 @@ export interface ReaderApi {
   initialBook(): Promise<BookInfo | null>;
   /** The app's version, e.g. "0.7.1". */
   version(): Promise<string>;
+  /** Opens one of the About dialog's links (Saksham, the licence, the source) in the browser. */
+  openAboutLink(url: string): void;
   onCommand(listener: (command: Command) => void): void;
   modeChanged(state: ModeState): void;
   /** Keeps the View menu's Screen reader mode tick in step. */

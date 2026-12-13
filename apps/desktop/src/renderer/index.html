@@ -302,6 +302,47 @@
       <div class="ui-info-body"></div>
       <form method="dialog"><button value="close">Close</button></form>
     </dialog>
+    <dialog id="ui-about" class="ui-help ui-about" aria-labelledby="ui-about-title">
+      <div class="ui-about-brand">
+        <img src="logo.svg" alt="AbleRead logo: an open book shaped as the letter A, with braille, print and sound waves" width="96" height="96" />
+        <div>
+          <h2 id="ui-about-title" tabindex="-1">About AbleRead</h2>
+          <p id="ui-about-version" class="ui-about-version"></p>
+          <p>An accessible reader for DAISY and EPUB books, made for screen reader users.</p>
+        </div>
+      </div>
+      <h3>Made by Saksham</h3>
+      <p>AbleRead is made by Saksham Trust, New Delhi, India.</p>
+      <p class="ui-about-links">
+        <button type="button" data-about-link="https://saksham.org">Saksham website: saksham.org</button>
+      </p>
+      <h3>Copyright and licence</h3>
+      <p>Copyright © 2026 Saksham Trust, New Delhi, India.</p>
+      <p>AbleRead is free and open-source software under the Apache License, Version 2.0. You may use, copy, change and share it under the terms of that licence. It comes without any warranty.</p>
+      <p>"AbleRead" and "Saksham" are names of Saksham Trust. The licence does not give permission to use them, except to say where the software comes from.</p>
+      <p class="ui-about-links">
+        <button type="button" data-about-link="https://www.apache.org/licenses/LICENSE-2.0">Read the Apache License 2.0</button>
+        <button type="button" data-about-link="https://github.com/anubhav9001/ableread">Source code on GitHub</button>
+        <button type="button" data-about-link="https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md">Privacy policy</button>
+      </p>
+      <h3 id="ui-about-third-party">Third-party software</h3>
+      <p>AbleRead includes these open-source components, each under its own licence.</p>
+      <table aria-labelledby="ui-about-third-party">
+        <thead>
+          <tr><th scope="col">Component</th><th scope="col">Used for</th><th scope="col">Licence</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Electron and Chromium</th><td>The Windows app window</td><td>MIT; Chromium: BSD and others</td></tr>
+          <tr><th scope="row">Speech Rule Engine</th><td>Reading maths aloud</td><td>Apache License 2.0</td></tr>
+          <tr><th scope="row">liblouis</th><td>Braille translation for eBraille</td><td>GNU LGPL 2.1 or later</td></tr>
+          <tr><th scope="row">xmldom</th><td>Reading book files</td><td>MIT</td></tr>
+          <tr><th scope="row">fflate</th><td>Opening zipped books</td><td>MIT</td></tr>
+          <tr><th scope="row">Koffi</th><td>Talking to Windows (Narrator)</td><td>MIT</td></tr>
+        </tbody>
+      </table>
+      <p>Books from Sugamya Pustakalaya are provided by DAISY Forum of India. Each book's copyright stays with its owners.</p>
+      <form method="dialog"><button value="close">Close</button></form>
+    </dialog>
     <dialog id="ui-picture" class="ui-help ui-picture" aria-labelledby="ui-picture-title">
       <h2 id="ui-picture-title" tabindex="-1">Picture</h2>
       <p id="ui-picture-caption"></p>

@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ableread/about_screen.dart';
 import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
 import 'package:ableread/display_settings.dart';
@@ -114,6 +115,7 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
   ),
   'Display settings': (() => DisplaySettingsScreen(settings: _settings), null),
   'Help': (() => const HelpScreen(), null),
+  'About AbleRead': (() => const AboutScreen(), null),
   'Highlights, none yet': (() => _highlightsScreen('empty'), null),
   'Highlights and notes': (() => _highlightsScreen('1'), null),
   'Highlight options menu': (
@@ -261,6 +263,25 @@ void main() {
       expect(tester.getSemantics(play), isSemantics(label: 'Play or Pause\nStarts or stops reading from the current phrase.'));
       await tester.scrollUntilVisible(find.text('Privacy policy'), 300);
       expect(tester.getSemantics(find.text('Privacy policy')), isSemantics(label: 'Privacy policy', isButton: true));
+      semantics.dispose();
+    });
+
+    testWidgets('About: the logo is described, parts have headings, links are buttons, and the licence list opens', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, const AboutScreen());
+      expect(find.bySemanticsLabel(RegExp('^AbleRead logo')), findsOneWidget);
+      for (final heading in ['Made by Saksham', 'Copyright and licence', 'Third-party software']) {
+        await tester.scrollUntilVisible(find.text(heading), 200);
+        expect(tester.getSemantics(find.text(heading)), isSemantics(label: heading, isHeader: true), reason: heading);
+      }
+      for (final link in ['Saksham website: saksham.org', 'Read the Apache License 2.0', 'Source code on GitHub', 'Privacy policy', 'All open-source licences']) {
+        await tester.scrollUntilVisible(find.text(link), 200);
+        expect(tester.getSemantics(find.text(link)), isSemantics(label: link, isButton: true), reason: link);
+      }
+      expect(find.text('Copyright © 2026 Saksham Trust, New Delhi, India.'), findsOneWidget);
+      await tester.tap(find.text('All open-source licences'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LicensePage), findsOneWidget);
       semantics.dispose();
     });
 

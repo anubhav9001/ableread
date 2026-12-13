@@ -47,6 +47,8 @@ await Promise.all([
   }),
   cp('src/renderer/index.html', 'dist/renderer/index.html'),
   cp('src/renderer/styles.css', 'dist/renderer/styles.css'),
+  // The logo, for About AbleRead.
+  cp('../../docs/brand/logo.svg', 'dist/renderer/logo.svg'),
   // Maths in words (packages/web-view/src/math.ts): Speech Rule Engine and its rule files.
   cp('../../node_modules/speech-rule-engine/lib/sre.js', 'dist/renderer/sre.js'),
   // liblouis (WebAssembly), for eBraille as print text (web-view, braille.ts).

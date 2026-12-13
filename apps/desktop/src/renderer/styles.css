@@ -843,3 +843,33 @@ dialog input {
 .book-ebraille .ui-plain {
   font-family: 'Segoe UI Symbol', 'Segoe UI Emoji', 'Segoe UI', sans-serif;
 }
+
+/* About AbleRead: the logo beside the name and version, then Saksham, the licence and credits. */
+.ui-about-brand {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.ui-about-brand img {
+  flex: none;
+}
+
+.ui-about-brand h2 {
+  margin: 0;
+}
+
+.ui-about-version {
+  margin: 4px 0;
+  font-weight: 600;
+}
+
+.ui-about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-about td:nth-child(2) {
+  white-space: normal;
+}

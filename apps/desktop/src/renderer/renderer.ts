@@ -2466,6 +2466,20 @@ function showHelp(): void {
   openDialog(dialog, () => $('ui-help-title'));
 }
 
+/** About AbleRead: version, Saksham, copyright, licence and third-party software. */
+async function showAbout(): Promise<void> {
+  const dialog = $<HTMLDialogElement>('ui-about');
+  $('ui-about-version').textContent = t('Version {version}', { version: await window.reader.version() });
+  if (!dialog.dataset.wired) {
+    dialog.dataset.wired = '1';
+    dialog.addEventListener('click', (e) => {
+      const url = (e.target as HTMLElement).closest<HTMLElement>('[data-about-link]')?.dataset.aboutLink;
+      if (url) window.reader.openAboutLink(url);
+    });
+  }
+  openDialog(dialog, () => $('ui-about-title'));
+}
+
 function focusToc(): void {
   const current = tocItems.findIndex(({ el }) => el.getAttribute('aria-current') === 'location');
   if (tocItems.length) focusTocItem(current >= 0 ? current : 0);
@@ -2500,6 +2514,7 @@ function handle(command: Command): void {
   if (command === 'close-book') return void closeBook();
   if (command === 'catalogs') return openLibrary();
   if (command === 'help') return showHelp();
+  if (command === 'about') return void showAbout();
   if (command === 'sr-mode') return void toggleScreenReaderMode();
   if (command === 'braille-print') return void toggleBraillePrint();
   if (command === 'sleep-timer') return sleepTimerPrompt();
