@@ -255,7 +255,8 @@ button {
 /* And sighted readers see the name on hover or keyboard focus. */
 .ui-controls.icons-only button:hover::after,
 .ui-controls.icons-only button:focus-visible::after {
-  content: attr(data-tip);
+  /* The empty alternative keeps the tip out of the button's name: NVDA read each name twice (TX-02). */
+  content: attr(data-tip) / '';
   position: absolute;
   top: calc(100% + 6px);
   left: 50%;
@@ -580,6 +581,41 @@ dialog input {
   margin: 0;
 }
 
+/* Sugamya filters: Languages and Formats check boxes, in columns. */
+.catalog-filters-toggle {
+  margin: 0 0 12px;
+}
+
+.catalog-filters:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+
+.catalog-filters fieldset {
+  flex: 1 1 280px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.catalog-filters legend {
+  font-weight: 600;
+}
+
+.catalog-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalog-filters > button {
+  align-self: flex-end;
+}
+
 /* Search within one format (Sugamya, Books by format): laid out like the main search box. */
 .catalog-format-search {
   display: flex;
@@ -593,7 +629,8 @@ dialog input {
   flex-basis: 100%;
 }
 
-.catalog-format-search input {
+.catalog-format-search input,
+.catalog-format-search select {
   flex: 1;
   min-width: 200px;
   margin: 0;

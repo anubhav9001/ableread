@@ -14,6 +14,9 @@ const api: ReaderApi = {
     signOut: () => ipcRenderer.invoke('sugamya-sign-out'),
     request: (bookId, format, title) => ipcRenderer.invoke('sugamya-request', bookId, format, title),
     requests: () => ipcRenderer.invoke('sugamya-requests'),
+    history: (page) => ipcRenderer.invoke('sugamya-history', page),
+    contact: () => ipcRenderer.invoke('sugamya-contact'),
+    setContact: (contact) => ipcRenderer.invoke('sugamya-set-contact', contact),
     download: (url, title) => ipcRenderer.invoke('sugamya-download', url, title),
     openWebsite: (url) => void ipcRenderer.invoke('open-external', url),
   },
@@ -53,6 +56,7 @@ const api: ReaderApi = {
     onTab: (listener) => void ipcRenderer.on('native-tab', (_e, shift: boolean) => listener(shift)),
     onMenu: (listener) => void ipcRenderer.on('native-menu', (_e, letter: string | null) => listener(letter)),
     onFocused: (listener) => void ipcRenderer.on('native-focused', (_e, focused: boolean) => listener(focused)),
+    onSwipe: (listener) => void ipcRenderer.on('native-swipe', (_e, direction: 'left' | 'right') => listener(direction)),
   },
   focusPage: (why) => ipcRenderer.send('focus-page', why),
   onNarrator: (listener) => {

@@ -142,6 +142,9 @@ ipcMain.handle('sugamya-request', (_event, bookId: string, format: string, title
   sugamya.requestBook(String(bookId), String(format), String(title ?? '')),
 );
 ipcMain.handle('sugamya-requests', () => sugamya.requests());
+ipcMain.handle('sugamya-history', (_event, page: number) => sugamya.history(Math.max(1, Math.floor(Number(page) || 1))));
+ipcMain.handle('sugamya-contact', () => sugamya.contact());
+ipcMain.handle('sugamya-set-contact', (_event, contact: string) => sugamya.setContact(String(contact) as 'sms' | 'email' | 'both'));
 /** Sends a download's progress to the page, at most every quarter second (and the last one). */
 function progressSender(sender: Electron.WebContents): (received: number, total: number) => void {
   let last = 0;
@@ -483,6 +486,7 @@ function ensureNativeBox(): NativeBox | undefined {
         toPage();
         send('native-menu', letter ?? null);
       },
+      swipe: (direction) => send('native-swipe', direction),
       focus: (focused) => {
         send('native-focused', focused);
         // Chromium sometimes takes the keyboard for its page without anyone asking (closing a

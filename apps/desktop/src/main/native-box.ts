@@ -22,13 +22,15 @@ export interface NativeBoxEvents {
   tab(shift: boolean): void;
   menu(letter: string | undefined): void;
   focus(focused: boolean): void;
+  /** A sideways touchpad swipe (two fingers), as the page's swipe-left or swipe-right. */
+  swipe(direction: 'left' | 'right'): void;
 }
 
 type Koffi = typeof import('koffi');
 
 const WM_SETFOCUS = 0x0007, WM_KILLFOCUS = 0x0008, WM_SETTEXT = 0x000c, WM_GETDLGCODE = 0x0087;
 const WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101, WM_CHAR = 0x0102, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105, WM_SYSCHAR = 0x0106;
-const WM_LBUTTONUP = 0x0202, WM_NCDESTROY = 0x0082;
+const WM_LBUTTONUP = 0x0202, WM_NCDESTROY = 0x0082, WM_MOUSEHWHEEL = 0x020e;
 const EM_EXLINEFROMCHAR = 0x0436, EM_LINEINDEX = 0x00bb;
 const EM_SCROLLCARET = 0x00b7, EM_EXGETSEL = 0x0434, EM_EXLIMITTEXT = 0x0435, EM_EXSETSEL = 0x0437, EM_SETBKGNDCOLOR = 0x0443;
 const EM_SETCHARFORMAT = 0x0444, EM_GETTEXTLENGTHEX = 0x045f, EM_SETPARAFORMAT = 0x0447;
@@ -91,6 +93,10 @@ export class NativeBox {
    * and the app went back there (after H, play started at the old place until an arrow key).
    */
   private taken = new Set<number>();
+  /** Sideways scrolling added up, and until when (ms) the next swipe is ignored. */
+  private sideways = 0;
+  private sidewaysAt = 0;
+  private quietUntil = 0;
   private subclass: unknown;
   private text = '';
   private lastStyle: [string, string, string, number] | undefined;
@@ -465,6 +471,24 @@ export class NativeBox {
           break;
         case WM_SYSCHAR:
           return 0;
+        case WM_MOUSEHWHEEL: {
+          // A precision touchpad's two-finger swipe arrives as sideways scrolling, as in the page
+          // (renderer.ts): one swipe, then a pause, so a long swipe moves only once (issue #38).
+          // The box's text wraps, so it never scrolls sideways itself; the page decides whether
+          // swipes are on (Settings, Narrator).
+          const now = Date.now();
+          if (now - this.sidewaysAt > 250) this.sideways = 0;
+          this.sidewaysAt = now;
+          if (now < this.quietUntil) return 0;
+          // The high word of wParam: positive is scrolling right, as fingers moving left.
+          this.sideways += ((Number(w) >>> 16) << 16) >> 16;
+          if (Math.abs(this.sideways) >= 120) {
+            this.events.swipe(this.sideways > 0 ? 'left' : 'right');
+            this.sideways = 0;
+            this.quietUntil = now + 600;
+          }
+          return 0;
+        }
         case WM_NCDESTROY:
           this.hwnd = undefined;
           break;

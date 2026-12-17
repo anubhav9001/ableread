@@ -790,9 +790,11 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   if (srMode) await showPlain(saved?.plainOffset);
   updateNow();
   const opened = t('Opened {title}. {mode} mode.', { title: ui.title.textContent ?? '', mode: modeLabel(mode) });
-  announce(note ? `${opened} ${note}` : opened);
-  // Straight into the book, at the saved place, so the screen reader starts reading there.
+  // Straight into the book, at the saved place, so the screen reader starts reading there. Focus
+  // first and the message a moment later: NVDA cut it short when it read the new window title and
+  // focus, so the mode wasn't heard (BK-01).
   if (mode !== 'audio') focusPlace();
+  setTimeout(() => announce(note ? `${opened} ${note}` : opened), 400);
   window.reader.bookReady();
 }
 
@@ -992,11 +994,22 @@ async function setMode(next: ReadingMode, quiet = false): Promise<void> {
     const match = id ? book.narration.find((c) => c.text?.fragment === id) : undefined;
     if (match) clipIndex = match.index;
   }
+  // Without recorded narration the place is a paragraph, not a clip: keep it. Going back to the
+  // start of the chapter made Play start at its first line, such as Contents (issue #41).
+  const fromClips = usesClips();
+  const keepPath = view.currentPath;
+  const keepIndex = place ? docBlocks().indexOf(place) : -1;
   mode = next;
 
   applyView();
   if (book.readingOrder.length) {
-    await showText(textForClip(clipIndex) ?? { path: view.currentPath ?? book.readingOrder[0]!.path }, false);
+    const fromClip = fromClips ? textForClip(clipIndex) : undefined;
+    await showText(fromClip ?? { path: keepPath ?? book.readingOrder[0]!.path }, false);
+    const kept = !fromClip && keepPath === view.currentPath && keepIndex >= 0 ? docBlocks()[keepIndex] : undefined;
+    if (kept) {
+      setPlace(kept);
+      if (!usesClips()) view.highlightElement(kept);
+    }
   }
   syncModeUi();
   updateNow();
@@ -1264,6 +1277,31 @@ document.addEventListener(
   true,
 );
 
+// Ctrl+Space is Play or pause (a menu shortcut). The page still sees the Space being let go, and
+// a focused checkbox or button acts on that: in Settings, Ctrl+Space started reading and also
+// switched screen reader mode (issue #39). Swallow that Space, even if Ctrl is let go first.
+{
+  let swallowSpace = false;
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code === 'Space' && (event.ctrlKey || event.metaKey) && !event.altKey) swallowSpace = true;
+    },
+    true,
+  );
+  for (const type of ['keypress', 'keyup'] as const) {
+    document.addEventListener(
+      type,
+      (event) => {
+        if (event.code !== 'Space' || !swallowSpace) return;
+        event.preventDefault();
+        if (type === 'keyup') swallowSpace = false;
+      },
+      true,
+    );
+  }
+}
+
 let tabbing = false;
 document.addEventListener('keydown', (event) => (tabbing = event.key === 'Tab'), true);
 document.addEventListener('mousedown', () => (tabbing = false), true);
@@ -1349,6 +1387,9 @@ async function goToText(ref: TextRef, focus: boolean): Promise<void> {
 
 // ---- playback -----------------------------------------------------------------------
 
+/** True while play() moves to the starting phrase: that move isn't announced. */
+let startingPlay = false;
+
 async function play(): Promise<void> {
   if (!book) return;
   const source = audioSource();
@@ -1357,8 +1398,14 @@ async function play(): Promise<void> {
   } else if (source === 'tts') {
     if (!view.currentPath) await showText({ path: book.readingOrder[0]!.path }, false);
     syncSpeech();
-    // Start where the reader is, which may be where the screen reader got to.
-    speech.jump(blockIndexFor(speech.elements, place ?? view.current));
+    // Start where the reader is, which may be where the screen reader got to. The voice says that
+    // phrase, so the screen reader mustn't say it too (issue #40).
+    startingPlay = true;
+    try {
+      speech.jump(blockIndexFor(speech.elements, place ?? view.current));
+    } finally {
+      startingPlay = false;
+    }
     speech.play();
   } else {
     announce(book.format === 'ebraille' ? brailleNotSpoken() : t('There is nothing to play in this mode.'));
@@ -1414,7 +1461,7 @@ function onSpeechBlock(_index: number, el: HTMLElement): void {
   view.highlightElement(el);
   setPlace(el);
   // When stepping by hand, move the screen reader to the new phrase; never while reading aloud.
-  if (!speech.isPlaying) {
+  if (!speech.isPlaying && !startingPlay) {
     if (showingPlain()) announce(el.textContent?.replace(/\s+/g, ' ').trim() ?? '');
     else view.focus(el);
   }
@@ -1549,6 +1596,8 @@ async function stepSection(direction: 1 | -1): Promise<void> {
 
 async function stepPage(direction: 1 | -1): Promise<void> {
   if (!book) return;
+  // As Go to page says: "No next page in this section" sounded as if other sections had pages.
+  if (!book.pageList.length && !usesClips() && !view.pageMarkers().length) return announce(t('This book has no page numbers.'));
   if (usesClips()) {
     const page = direction > 0 ? nextPage(book, clipIndex) : previousPage(book, clipIndex);
     if (!page) return announce(direction > 0 ? t('No next page') : t('No previous page'));
@@ -2732,6 +2781,8 @@ $('ui-set-skip').addEventListener('change', (e) => {
     if (gesture === 'two-tap') return handle('toggle-play');
     handle(`${on > 0 ? 'next' : 'prev'}-${by}` as Command);
   };
+  // Screen reader mode's native text box gets the touchpad itself, not the page (issue #38).
+  window.reader?.native.onSwipe((direction) => onGesture(`swipe-${direction}`));
   for (const area of [ui.text, ui.plain]) {
     watchGestures(area, onGesture, swipeOn);
     // A precision touchpad's two-finger swipe arrives as sideways scrolling. One swipe, then a

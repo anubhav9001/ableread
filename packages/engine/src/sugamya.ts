@@ -48,23 +48,66 @@ export type SugamyaQuery =
   | { kind: 'format'; name: string }
   | { kind: 'title'; terms: string }
   | { kind: 'author'; terms: string }
-  | { kind: 'book'; id: string };
+  | { kind: 'book'; id: string }
+  | { kind: 'language'; name: string }
+  | { kind: 'isbn'; isbn: string }
+  | { kind: 'all' };
+
+/**
+ * Languages the library has books in, most books first, as language/ names them (December
+ * 2026, with AbleRead's own key; the E10 key wasn't allowed this call). Counts change.
+ */
+export const SUGAMYA_LANGUAGES: readonly { name: string; books: number }[] = [
+  { name: 'English', books: 13944 },
+  { name: 'Hindi', books: 10302 },
+  { name: 'Gujarati', books: 3501 },
+  { name: 'Kannada', books: 2768 },
+  { name: 'Punjabi', books: 290 },
+  { name: 'Marathi', books: 236 },
+  { name: 'Telugu', books: 230 },
+  { name: 'Sanskrit', books: 226 },
+  { name: 'Odia', books: 160 },
+  { name: 'Tamil', books: 105 },
+  { name: 'Malayalam', books: 65 },
+  { name: 'Urdu', books: 36 },
+  { name: 'Assamese', books: 25 },
+  { name: 'Khasi', books: 17 },
+  { name: 'Nepali', books: 9 },
+  { name: 'Bengali', books: 8 },
+  { name: 'Maithili', books: 6 },
+  { name: 'French', books: 5 },
+  { name: 'German', books: 4 },
+  { name: 'Sindhi', books: 3 },
+  { name: 'Kashmiri', books: 2 },
+  { name: 'Bodo', books: 1 },
+  { name: 'Dogri', books: 1 },
+  { name: 'Konkani', books: 1 },
+  { name: 'Spanish', books: 1 },
+];
+
+/** The ISBN in a search, when the search is only an ISBN-10 or ISBN-13 (hyphens and spaces allowed). */
+export function sugamyaIsbn(terms: string): string | undefined {
+  const t = terms.trim();
+  if (!/^[0-9][0-9 -]{8,}[0-9Xx]$/.test(t)) return undefined;
+  const digits = t.replace(/[ -]/g, '');
+  return digits.length === 10 || digits.length === 13 ? t : undefined;
+}
 
 /**
  * Formats to browse by, as the library's Advanced search lists them (bookFormat finds books by
  * that name, not by format ID or short name): every one, the formats Reader can open first, most
  * books first, then braille, which Reader lists but can't open. The counts are from November 2026.
  */
-export const SUGAMYA_BROWSE_FORMATS: readonly { name: string; label: string; about: string }[] = [
-  { name: 'DAISY Audio Only', label: 'DAISY audio', about: 'Recorded audio, about 19,000 books' },
-  { name: 'EPUB Text Only', label: 'EPUB text', about: 'Text, ready in seconds, about 8,000 books' },
-  { name: 'Structured Epub without proofreading', label: 'Structured EPUB', about: 'Text with headings, ready in seconds, about 1,700 books' },
-  { name: 'DAISY Text Only', label: 'DAISY text', about: 'Text, about 800 books' },
-  { name: 'DAISY Multimedia', label: 'DAISY text and audio', about: 'Text with recorded audio, about 350 books' },
-  { name: 'EPUB Audio', label: 'EPUB audio', about: 'About 20 books' },
-  { name: 'EPUB with Media Overlay', label: 'EPUB text and audio', about: 'Text with recorded audio, about 10 books' },
-  { name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. AbleRead can't open braille files" },
-  { name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. AbleRead can't open braille files" },
+export const SUGAMYA_BROWSE_FORMATS: readonly { name: string; label: string; about: string; books: number }[] = [
+  { name: 'DAISY Audio Only', label: 'DAISY audio', about: 'Recorded audio, about 19,000 books', books: 19449 },
+  { name: 'EPUB Text Only', label: 'EPUB text', about: 'Text, ready in seconds, about 8,000 books', books: 8399 },
+  { name: 'Structured Epub without proofreading', label: 'Structured EPUB', about: 'Text with headings, ready in seconds, about 1,700 books', books: 1724 },
+  { name: 'DAISY Text Only', label: 'DAISY text', about: 'Text, about 800 books', books: 789 },
+  { name: 'DAISY Multimedia', label: 'DAISY text and audio', about: 'Text with recorded audio, about 350 books', books: 353 },
+  { name: 'EPUB Audio', label: 'EPUB audio', about: 'About 20 books', books: 20 },
+  { name: 'EPUB with Media Overlay', label: 'EPUB text and audio', about: 'Text with recorded audio, about 10 books', books: 9 },
+  { name: 'Formatted Braille', label: 'Formatted braille', about: "About 1,200 books, for a braille display or embosser. AbleRead can't open braille files", books: 1200 },
+  { name: 'Braille with tactile', label: 'Braille with tactile graphics', about: "About 2 books. AbleRead can't open braille files", books: 2 },
 ];
 
 /**
@@ -83,6 +126,23 @@ export function sugamyaFormatSearchQueries(terms: string): SugamyaQuery[] {
 export function isInSugamyaFormat(book: Pick<SugamyaBook, 'format'>, formatName: string): boolean {
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   return norm(book.format) === norm(formatName);
+}
+
+/**
+ * Books in some languages and some formats (either may be empty, meaning all). The library has
+ * no call for both, so AbleRead reads the side with fewer books in all (by the counts above),
+ * one list per language or format, and keeps the books that match the other side.
+ */
+export function sugamyaFilterSources(languages: readonly string[], formats: readonly string[]): { queries: SugamyaQuery[]; keep: (book: SugamyaBook) => boolean } {
+  const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const count = (list: readonly { name: string; books: number }[], name: string) => list.find((x) => norm(x.name) === norm(name))?.books ?? 100_000;
+  const inLanguages = languages.reduce((n, l) => n + count(SUGAMYA_LANGUAGES, l), 0);
+  const inFormats = formats.reduce((n, f) => n + count(SUGAMYA_BROWSE_FORMATS, f), 0);
+  const wantLanguage = new Set(languages.map(norm));
+  const wantFormat = new Set(formats.map(norm));
+  return formats.length && (!languages.length || inFormats <= inLanguages)
+    ? { queries: formats.map((name) => ({ kind: 'format', name })), keep: (b) => !wantLanguage.size || wantLanguage.has(norm(b.language)) }
+    : { queries: languages.map((name) => ({ kind: 'language', name })), keep: (b) => !wantFormat.size || wantFormat.has(norm(b.format)) };
 }
 
 /** The request path (after getNALPData/) for a query and page. */
@@ -114,12 +174,18 @@ export function sugamyaPath(query: SugamyaQuery, page = 1, limit = SUGAMYA_PAGE_
       return `author/${part(query.terms)}/${tail}`;
     case 'book':
       return `id/${part(query.id)}/page/1/limit/1/format/xml`;
+    case 'language':
+      return `language/${part(query.name)}/${tail}`;
+    case 'isbn':
+      return `isbn/${part(query.isbn)}/${tail}`;
+    case 'all':
+      return `metadata/${tail}`;
   }
 }
 
 /** Only these characters may reach the library in a path, so a path can't be redirected elsewhere. */
 export function isSugamyaPath(path: string): boolean {
-  return /^(authortitle|title|author|latest|popularbooks|categorylist|category|gradelist|grade|bookFormat|id)\/[A-Za-z0-9%._~\-/]*format\/xml$/.test(path);
+  return /^(authortitle|title|author|latest|popularbooks|categorylist|category|gradelist|grade|bookFormat|id|language|isbn|metadata)\/[A-Za-z0-9%._~\-/]*format\/xml$/.test(path);
 }
 
 const text = (el: Element | undefined, name: string): string => {
@@ -142,8 +208,8 @@ function parse(doc: Document): { results: Element[]; total: number; page: number
   return { results, total, page, message: results.length ? undefined : message };
 }
 
-/** Reads a page of books. */
-export function parseSugamyaBooks(xml: XmlPlatform, body: string): SugamyaPage<SugamyaBook> {
+/** Reads a page of books. `keepWithoutId` keeps entries without a book ID (download history lists some). */
+export function parseSugamyaBooks(xml: XmlPlatform, body: string, keepWithoutId = false): SugamyaPage<SugamyaBook> {
   const { results, total, page, message } = parse(xml.parseXml(body));
   const items = results.map((r) => ({
     id: text(r, 'id'),
@@ -158,7 +224,21 @@ export function parseSugamyaBooks(xml: XmlPlatform, body: string): SugamyaPage<S
     isbn: detail(r, 'isbn13'),
     freelyAvailable: text(r, 'freely-available') === 'true',
   }));
-  return { items: items.filter((b) => b.id), total, page, message };
+  return { items: keepWithoutId ? items : items.filter((b) => b.id), total, page, message };
+}
+
+/**
+ * The titles in an ISBN search (isbn/). The library answers it without book IDs or formats, so
+ * the app looks each title up and keeps the books with the same ISBN (sugamyaSameIsbn).
+ */
+export function parseSugamyaIsbnTitles(xml: XmlPlatform, body: string): string[] {
+  return parse(xml.parseXml(body)).results.map((r) => text(r, 'title')).filter(Boolean);
+}
+
+/** Whether two ISBNs are the same, ignoring hyphens, spaces and case. */
+export function sugamyaSameIsbn(a: string, b: string): boolean {
+  const n = (s: string) => s.replace(/[\s-]/g, '').toUpperCase();
+  return !!n(a) && n(a) === n(b);
 }
 
 /** Reads a page of names (categories or grades). */
@@ -217,7 +297,16 @@ export const SUGAMYA_ACCOUNT_API = 'https://sugamyapustakalaya.org.in/rest/NALPA
 export const SUGAMYA_FORGOT_PASSWORD = `${SUGAMYA_SITE}/forgotPasswordLink.action`;
 export const SUGAMYA_JOIN = `${SUGAMYA_SITE}/signupLink.action`;
 
-export type SugamyaAccountCall = 'getUserInfo' | 'raiseBookDownloadRequest' | 'fetchUserDownloadRequests';
+export type SugamyaAccountCall =
+  | 'getUserInfo'
+  | 'raiseBookDownloadRequest'
+  | 'fetchUserDownloadRequests'
+  | 'getUserHistory'
+  | 'getUserPreferenceList'
+  | 'updateUserPreference';
+
+/** How the library tells the reader a book is ready (updateUserPreference). */
+export type SugamyaContact = 'sms' | 'email' | 'both';
 
 /** Format IDs from the API guide's table, for raiseBookDownloadRequest. Keys are lower case. */
 const FORMAT_IDS: Record<string, number> = {
@@ -262,10 +351,12 @@ export function sugamyaAuthorization(user: string, password: string): string {
 /** The form fields of an account request (the key is added by the app). */
 export function sugamyaAccountFields(
   call: SugamyaAccountCall,
-  args: { bookId?: string; formatId?: number; page?: number; limit?: number } = {},
+  args: { bookId?: string; formatId?: number; page?: number; limit?: number; contact?: SugamyaContact } = {},
 ): Record<string, string> {
   if (call === 'raiseBookDownloadRequest') return { bookId: String(args.bookId ?? ''), formatId: String(args.formatId ?? '') };
-  if (call === 'fetchUserDownloadRequests') return { page: String(args.page ?? 1), limit: String(args.limit ?? 50) };
+  if (call === 'fetchUserDownloadRequests' || call === 'getUserHistory') return { page: String(args.page ?? 1), limit: String(args.limit ?? 50) };
+  // The guide: preference "now always has to be 1" (communication), value sms, email or both.
+  if (call === 'updateUserPreference') return { preference: '1', preferencevalue: args.contact ?? 'email' };
   return {};
 }
 
@@ -339,6 +430,17 @@ export function parseSugamyaUser(xml: XmlPlatform, body: string): SugamyaUser | 
   const result = descendants(xml.parseXml(body).documentElement, 'result')[0];
   if (!result) return undefined;
   return { name: text(result, 'name'), email: text(result, 'email') };
+}
+
+/** The reader's communication preference (getUserPreferenceList): sms, email or both; undefined when not given. */
+export function parseSugamyaContact(xml: XmlPlatform, body: string): SugamyaContact | undefined {
+  if (!/<nalp[\s>]/.test(body)) return undefined;
+  for (const r of descendants(xml.parseXml(body).documentElement, 'result')) {
+    if (text(r, 'id') !== '1' && !/communication/i.test(text(r, 'name'))) continue;
+    const value = text(r, 'value').toLowerCase();
+    if (value === 'sms' || value === 'email' || value === 'both') return value;
+  }
+  return undefined;
 }
 
 /** One of the reader's download requests. */

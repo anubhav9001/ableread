@@ -16,5 +16,9 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "exceljs": "^4.4.0"
   }
 }

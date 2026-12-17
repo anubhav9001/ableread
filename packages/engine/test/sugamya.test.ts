@@ -25,6 +25,12 @@ import {
   sugamyaByLine,
   sugamyaFormatReadable,
   sugamyaPath,
+  sugamyaIsbn,
+  sugamyaFilterSources,
+  parseSugamyaIsbnTitles,
+  sugamyaSameIsbn,
+  parseSugamyaContact,
+  SUGAMYA_LANGUAGES,
 } from '../src/index.js';
 import { xmldomPlatform } from '../src/platform/xmldom.js';
 
@@ -243,3 +249,66 @@ describe('download request states', () => {
     expect(sugamyaBookByTitle([book('1', 'Same'), book('2', 'Same')], 'Same')).toBeUndefined();
   });
 });
+
+describe('language, ISBN, all books and account settings', () => {
+  it('builds the paths the API guide gives, and accepts them', () => {
+    const paths = [
+      sugamyaPath({ kind: 'language', name: 'Hindi' }),
+      sugamyaPath({ kind: 'isbn', isbn: '978-81-263-3031-7' }),
+      sugamyaPath({ kind: 'all' }, 2),
+    ];
+    expect(paths).toEqual([
+      'language/Hindi/page/1/limit/20/format/xml',
+      'isbn/978-81-263-3031-7/page/1/limit/20/format/xml',
+      'metadata/page/2/limit/20/format/xml',
+    ]);
+    for (const p of paths) expect(isSugamyaPath(p)).toBe(true);
+    expect(SUGAMYA_LANGUAGES[0]?.name).toBe('English');
+  });
+
+  it('treats a search as an ISBN only when it is one', () => {
+    expect(sugamyaIsbn('978-81-263-3031-7')).toBe('978-81-263-3031-7');
+    expect(sugamyaIsbn(' 9386228017 ')).toBe('9386228017');
+    expect(sugamyaIsbn('817091187X')).toBe('817091187X');
+    expect(sugamyaIsbn('1984')).toBeUndefined();
+    expect(sugamyaIsbn('gandhi 1869')).toBeUndefined();
+    expect(sugamyaIsbn('12345678901')).toBeUndefined();
+  });
+
+  it('reads an ISBN answer, which has no book IDs', () => {
+    const body = '<nalp><total-results>1</total-results><books><list><result><author>Kubernath Rai</author><isbn13>978-81-263-3031-7</isbn13><title>Ramayan Mahateertham</title></result></list></books></nalp>';
+    expect(parseSugamyaIsbnTitles(xmldomPlatform, body)).toEqual(['Ramayan Mahateertham']);
+    expect(sugamyaSameIsbn('978-81-263-3031-7', '9788126330317')).toBe(true);
+    expect(sugamyaSameIsbn('', '')).toBe(false);
+  });
+
+  it('reads the shorter side for languages and formats', () => {
+    const hindiEpub = sugamyaFilterSources(['Hindi'], ['EPUB Text Only']);
+    expect(hindiEpub.queries).toEqual([{ kind: 'format', name: 'EPUB Text Only' }]);
+    expect(hindiEpub.keep({ language: 'hindi', format: 'x' } as never)).toBe(true);
+    expect(hindiEpub.keep({ language: 'English', format: 'x' } as never)).toBe(false);
+    const two = sugamyaFilterSources(['Tamil', 'Marathi'], ['DAISY Audio Only', 'EPUB Text Only']);
+    expect(two.queries).toEqual([
+      { kind: 'language', name: 'Tamil' },
+      { kind: 'language', name: 'Marathi' },
+    ]);
+    expect(two.keep({ language: 'Tamil', format: 'EPUB  Text Only' } as never)).toBe(true);
+    expect(two.keep({ language: 'Tamil', format: 'DAISY Text Only' } as never)).toBe(false);
+    expect(sugamyaFilterSources([], ['DAISY Multimedia']).queries).toEqual([{ kind: 'format', name: 'DAISY Multimedia' }]);
+    expect(sugamyaFilterSources(['Urdu'], []).queries).toEqual([{ kind: 'language', name: 'Urdu' }]);
+  });
+
+  it('reads the communication preference', () => {
+    const body = '<nalp><api-version>1.0</api-version><user><list><result><id>1</id><name>Communication</name><value>email</value><editable>1</editable></result></list></user></nalp>';
+    expect(parseSugamyaContact(xmldomPlatform, body)).toBe('email');
+    expect(parseSugamyaContact(xmldomPlatform, body.replace('email', 'Both'))).toBe('both');
+    expect(parseSugamyaContact(xmldomPlatform, '<html>Oops</html>')).toBeUndefined();
+  });
+
+  it('sends the fields the guide lists for history and preferences', () => {
+    expect(sugamyaAccountFields('getUserHistory', { page: 2, limit: 20 })).toEqual({ page: '2', limit: '20' });
+    expect(sugamyaAccountFields('updateUserPreference', { contact: 'sms' })).toEqual({ preference: '1', preferencevalue: 'sms' });
+    expect(sugamyaAccountFields('getUserPreferenceList')).toEqual({});
+  });
+});
+

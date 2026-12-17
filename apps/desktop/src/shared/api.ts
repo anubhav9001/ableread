@@ -1,4 +1,4 @@
-import type { PublicationData, SugamyaRequest } from '@ableread/engine';
+import type { PublicationData, SugamyaBook, SugamyaPage, SugamyaRequest } from '@ableread/engine';
 
 /** A publication as sent to the reader window. Its files are served at reader://book/<path>. */
 export type BookInfo = PublicationData;
@@ -111,6 +111,12 @@ export interface ReaderApi {
     /** Asks the library for a book; resolves to the library's reply. */
     request(bookId: string, format: string, title?: string): Promise<string>;
     requests(): Promise<SugamyaRequest[]>;
+    /** A page of the books the reader has downloaded from the library. */
+    history(page: number): Promise<SugamyaPage<SugamyaBook>>;
+    /** How the library tells the reader a book is ready, or null when it doesn't say. */
+    contact(): Promise<'sms' | 'email' | 'both' | null>;
+    /** Changes it; resolves to the library's reply. */
+    setContact(contact: 'sms' | 'email' | 'both'): Promise<string>;
     /** Downloads a ready book into My books and opens it. */
     download(url: string, title: string): Promise<BookInfo>;
     /** Opens the library's website (sign-in help) in the browser. */
@@ -172,6 +178,8 @@ export interface ReaderApi {
     onTab(listener: (shift: boolean) => void): void;
     onMenu(listener: (letter: string | null) => void): void;
     onFocused(listener: (focused: boolean) => void): void;
+    /** A two-finger sideways touchpad swipe in the box. */
+    onSwipe(listener: (direction: 'left' | 'right') => void): void;
   };
   /** Gives the keyboard back to the page when the native box has it. */
   focusPage(why?: string): void;

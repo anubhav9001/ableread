@@ -56,3 +56,17 @@ Hosted Weblate is free for open-source projects. Translators sign up themselves,
 - **Review:** turn on "Enable reviews" and pick reviewers for each language, so that someone who reads the language approves each translation before it is merged.
 
 To accept translations, review and merge Weblate's pull request once the Translations check passes. The next build includes them.
+
+### AI suggestions
+
+Weblate's own machine translation isn't accurate enough for us. Instead, Claude writes a first draft of each line, using the rules above, and the drafts go to Weblate as **suggestions**. A suggestion is not a translation until a translator accepts it or writes a better one, so a person checks every line.
+
+1. **Make the workbook.** `node scripts/translate-sheet.mjs export` writes `translation-work/AbleRead-translations.xlsx`, which Git ignores. It has one sheet for each language on Weblate, with the English, notes for each line and what Weblate already has. Lines with a number get one line for each plural form of that language (Arabic has six). Run it again after new English is added: drafts of unchanged English are kept.
+2. **Draft with AI.** `node scripts/translate-sheet.mjs ai` fills the **AI suggestion** column, 50 lines at a time, for lines Weblate doesn't have yet. It needs a Claude API key (create one at platform.claude.com, under API keys) as `ANTHROPIC_API_KEY` in `config.local.json`, which Git ignores. Keep it out of the Windows environment variables, where it would also change what Claude Code is billed to. `ant auth login` works too. Add `--langs hi` for one language and `--limit 50` to try a few lines first. The run costs a few dollars per language.
+   To use another translation service instead, give it a file with the columns ID, English, translation and Notes, where ID *n* is row *n* of that language's sheet. Bring the result back with `node scripts/translate-sheet.mjs import <file.xlsx> --langs hi`. It goes into the same column, is checked the same way, and still reaches Weblate only as suggestions.
+3. **Look it over (optional).** Open the workbook. The **Check** column shows lines with a missing `{placeholder}` or menu `&`. To correct a draft before it goes to Weblate, type the better text in **Your change**.
+4. **Send to Weblate.** `node scripts/translate-sheet.mjs suggest --upload` sends the drafts as suggestions. It needs your Weblate API key as `WEBLATE_TOKEN` in `config.local.json` (on Weblate: your profile, **API access**). Lines with a problem in the Check column, and lines a translator has already done, are left out. Without `--upload`, it only writes `translation-work/upload/<language>.json`. You can also upload that file yourself on Weblate (the language's page, **Files**, **Upload translation**, choosing **Add as suggestion**).
+5. **Translators review on Weblate.** Each line shows the suggestion. The translator accepts it, or edits it and saves.
+6. **Merge.** Weblate opens a pull request with the accepted translations, and the Translations check runs on it. Merge it, and the next build includes every language that is at least 80% translated.
+
+Weblate must have the latest English first, or new lines come back as "not found". After `npm run i18n:extract` is pushed, Weblate picks up the change itself if the GitHub webhook is set up; otherwise press **Update** on the component's **Repository maintenance** page.

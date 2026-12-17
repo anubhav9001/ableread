@@ -5,6 +5,8 @@ import {
   parseSugamyaMessage,
   parseSugamyaRequests,
   parseSugamyaUser,
+  parseSugamyaBooks,
+  parseSugamyaContact,
   sugamyaAccountFields,
   sugamyaAuthorization,
   sugamyaFormatId,
@@ -14,6 +16,9 @@ import {
   type SugamyaAccountCall,
   type SugamyaAsked,
   type SugamyaRequest,
+  type SugamyaBook,
+  type SugamyaContact,
+  type SugamyaPage,
 } from '@ableread/engine';
 import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { t } from '../shared/i18n';
@@ -153,6 +158,32 @@ export class SugamyaAccount {
     }
     this.log.info('sugamya', `Download requests: ${all.length} of ${total} in ${pages} page${pages === 1 ? '' : 's'} (${all.filter((r) => r.ready).length} ready)${stopped}.`);
     return sugamyaRequestsWithState(all, this.saved?.asked ?? [], Date.now());
+  }
+
+  /** A page of the books the reader has downloaded from the library (getUserHistory), newest first as the library lists them. */
+  async history(page: number): Promise<SugamyaPage<SugamyaBook>> {
+    const body = await this.post('getUserHistory', undefined, undefined, sugamyaAccountFields('getUserHistory', { page, limit: 20 }));
+    const result = parseSugamyaBooks(xmldomPlatform, body, true);
+    const withId = result.items.filter((b) => b.id).length;
+    this.log.info('sugamya', `Download history page ${page}: ${result.items.length} of ${result.total} (${withId} with a book ID)${result.message ? `, "${result.message}"` : ''}.`);
+    return result;
+  }
+
+  /** How the library tells the reader a book is ready: sms, email or both (null when it doesn't say). */
+  async contact(): Promise<SugamyaContact | null> {
+    const body = await this.post('getUserPreferenceList');
+    const value = parseSugamyaContact(xmldomPlatform, body) ?? null;
+    this.log.info('sugamya', `Communication preference: ${value ?? 'not given'}.`);
+    return value;
+  }
+
+  /** Changes how the library tells the reader a book is ready; returns the library's reply. */
+  async setContact(contact: SugamyaContact): Promise<string> {
+    if (!['sms', 'email', 'both'].includes(contact)) throw new Error('Unknown communication preference.');
+    const body = await this.post('updateUserPreference', undefined, undefined, sugamyaAccountFields('updateUserPreference', { contact }));
+    const message = parseSugamyaMessage(xmldomPlatform, body);
+    if (!message) throw new Error(t("Sugamya Pustakalaya didn't confirm the change. Try again later."));
+    return message;
   }
 
   /** Downloads a ready book into `dir`, reporting progress (bytes so far, and the total or 0 when unknown). */

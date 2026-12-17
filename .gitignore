@@ -15,3 +15,6 @@ apps/desktop/release/
 documents/
 # Pseudo-translation for testing (node scripts/i18n.mjs pseudo)
 locales/en-XA.json
+
+# AI translation drafts (node scripts/translate-sheet.mjs): working files, not committed
+translation-work/

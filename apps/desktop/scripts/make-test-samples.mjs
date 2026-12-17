@@ -73,10 +73,18 @@ ${chapters.map((c) => `    <itemref idref="${c.id}"/>`).join('\n')}
   <nav epub:type="toc"><ol>
 ${chapters.map((c) => `    <li><a href="${c.id}.xhtml#${c.id}-h">${esc(c.title)}</a></li>`).join('\n')}
   </ol></nav>
-  <nav epub:type="page-list"><ol>
-${chapters.map((c) => `    <li><a href="${c.id}.xhtml#${c.id}-p">${c.page}</a></li>`).join('\n')}
+${
+  // Only chapters given a page number: one without said "undefined" as its page.
+  chapters.some((c) => c.page !== undefined)
+    ? `  <nav epub:type="page-list"><ol>
+${chapters
+  .filter((c) => c.page !== undefined)
+  .map((c) => `    <li><a href="${c.id}.xhtml#${c.id}-p">${c.page}</a></li>`)
+  .join('\n')}
   </ol></nav>
-</body>
+`
+    : ''
+}</body>
 </html>`,
   };
   for (const c of chapters) {
@@ -84,8 +92,7 @@ ${chapters.map((c) => `    <li><a href="${c.id}.xhtml#${c.id}-p">${c.page}</a></
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}"${htmlDir}>
 <head><title>${esc(c.title)}</title></head>
 <body>
-  <span id="${c.id}-p" role="doc-pagebreak" epub:type="pagebreak" aria-label="${c.page}"/>
-  <h1 id="${c.id}-h">${esc(c.title)}</h1>
+${c.page !== undefined ? `  <span id="${c.id}-p" role="doc-pagebreak" epub:type="pagebreak" aria-label="${c.page}"/>\n` : ''}  <h1 id="${c.id}-h">${esc(c.title)}</h1>
 ${c.blocks.map((b, i) => `  ${/^<\w+[^>]* id=/.test(b) ? b : b.replace(/^<(\w+)/, `<$1 id="${c.id}-${i + 1}"`)}`).join('\n')}
 </body>
 </html>`;
