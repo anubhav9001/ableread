@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AbleRead by Saksham: website coming soon</title>
+<meta name="description" content="AbleRead by Saksham, a free accessible book reader for Windows and Android. Our website is coming soon.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' role='img' aria-label='AbleRead logo: an open book standing as the letter A, braille on one page, print on the other, a braille dot as the crossbar and sound waves rising from the top'>   <rect width='512' height='512' rx='112' fill='%2317306B'/>   <g fill='%23FFFFFF' stroke='%23FFFFFF' stroke-width='14' stroke-linejoin='round'>     <path d='M256 150 L74 424 Q128 414 184 430 L256 296 Z'/>     <path d='M256 150 L438 424 Q384 414 328 430 L256 296 Z'/>   </g>   <path d='M256 176 L256 290' stroke='%2317306B' stroke-width='6' stroke-linecap='round'/>   <g fill='%2317306B'>     <circle cx='176' cy='312' r='11'/><circle cx='176' cy='342' r='11'/><circle cx='176' cy='372' r='11'/>     <circle cx='204' cy='342' r='11'/>   </g>   <g stroke='%2317306B' stroke-width='13' stroke-linecap='round'>     <path d='M290 318 L340 318'/><path d='M302 348 L366 348'/><path d='M314 378 L386 378'/>   </g>   <circle cx='256' cy='392' r='24' fill='%23FFC233'/>   <g fill='none' stroke='%23FFC233' stroke-width='22' stroke-linecap='round'>     <path d='M222 110 A52 52 0 0 1 290 110'/>     <path d='M190 74 A100 100 0 0 1 322 74'/>   </g> </svg> ">
+<style>
+  /* WCAG 2.2 AAA: text contrast at least 7:1 in both themes, 44 px targets, lines under 80 characters. */
+  :root { --bg: #FFFFFF; --fg: #1A1A1A; --muted: #444B59; --link: #17306B; --focus: #B36B00; --card: #F4F6FB; --line: #C9D1E3; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0E1630; --fg: #F2F4FA; --muted: #C5CBDA; --link: #FFC233; --focus: #FFC233; --card: #18234A; --line: #3A4A7A; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 1.125rem/1.6 "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif; }
+  a { color: var(--link); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  .topbar { background: #0B1A40; color: #fff; }
+  .topbar a { color: #fff; display: inline-flex; align-items: center; min-height: 44px; }
+  header { background: #17306B; color: #fff; }
+  .wrap { max-width: 44rem; margin-inline: auto; padding-inline: 1.25rem; }
+  header .wrap { display: flex; align-items: center; gap: 1rem; padding-block: 2rem; }
+  header svg { width: 72px; height: 72px; flex: none; }
+  .name { font-size: 2rem; font-weight: 700; line-height: 1.1; margin: 0; }
+  .by { display: block; font-size: 1.125rem; font-weight: 400; color: #FFC233; }
+  main { padding-block: 2rem 3rem; }
+  main p { max-width: 70ch; }
+  h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 1rem; }
+  h2 { font-size: 1.375rem; margin: 2rem 0 .75rem; }
+  ul.contact { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+  ul.contact li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .75rem 1rem; }
+  ul.contact a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; font-size: 1.25rem; }
+  footer { border-top: 1px solid var(--line); padding-block: 1.5rem; font-size: 1rem; color: var(--muted); }
+  footer a { display: inline-flex; align-items: center; min-height: 44px; }
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap"><a href="https://www.saksham.org">← Back to Saksham</a></div></div>
+<header>
+  <div class="wrap">
+    <svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><rect width="512" height="512" rx="112" fill="#17306B"/>
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round">
+    <path d="M256 150 L74 424 Q128 414 184 430 L256 296 Z"/>
+    <path d="M256 150 L438 424 Q384 414 328 430 L256 296 Z"/>
+  </g>
+  <path d="M256 176 L256 290" stroke="#17306B" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#17306B">
+    <circle cx="176" cy="312" r="11"/><circle cx="176" cy="342" r="11"/><circle cx="176" cy="372" r="11"/>
+    <circle cx="204" cy="342" r="11"/>
+  </g>
+  <g stroke="#17306B" stroke-width="13" stroke-linecap="round">
+    <path d="M290 318 L340 318"/><path d="M302 348 L366 348"/><path d="M314 378 L386 378"/>
+  </g>
+  <circle cx="256" cy="392" r="24" fill="#FFC233"/>
+  <g fill="none" stroke="#FFC233" stroke-width="22" stroke-linecap="round">
+    <path d="M222 110 A52 52 0 0 1 290 110"/>
+    <path d="M190 74 A100 100 0 0 1 322 74"/>
+  </g></svg>
+    <p class="name">AbleRead <span class="by">by Saksham</span></p>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <h1>Our website is coming soon</h1>
+    <p>AbleRead by Saksham is a free book reader for Windows and Android, made for people who read with a screen reader or by listening. It opens EPUB, DAISY and eBraille books, and brings Sugamya Pustakalaya and Project Gutenberg inside the app.</p>
+    <p>This website, with downloads, guides and ways to help, is being built now.</p>
+    <h2>Need help now?</h2>
+    <p>Saksham's helpline can help you with AbleRead by Saksham.</p>
+    <ul class="contact">
+      <li>Call <a href="tel:+911142411015">+91 11 4241 1015</a></li>
+      <li>Email <a href="mailto:helpline@saksham.org?subject=AbleRead%20by%20Saksham">helpline@saksham.org</a></li>
+    </ul>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <p><a href="https://www.saksham.org">Saksham home</a></p>
+    <p>© Saksham Trust. AbleRead by Saksham is open source under the Apache License 2.0.</p>
+  </div>
+</footer>
+</body>
+</html>
