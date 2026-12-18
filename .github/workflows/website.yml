@@ -27,7 +27,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; \
-            mirror --reverse --delete --verbose --exclude-glob .well-known/ website/public/ ./; quit" \
+            mirror --reverse --delete --verbose --exclude-glob .well-known/ --exclude-glob .ftpquota --exclude-glob cgi-bin/ website/public/ ./; quit" \
             -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_SERVER"
       - name: Check the site
         run: curl -fsS -o /dev/null -w "ableread.saksham.org answered %{http_code}\n" https://ableread.saksham.org/ || echo "Site check failed (expected until DNS points at the server)."
