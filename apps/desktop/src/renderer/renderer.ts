@@ -1363,7 +1363,9 @@ function blockIndexFor(blocks: readonly HTMLElement[], el: Element | undefined):
 /** Makes sure the device-voice player holds the blocks of the document on screen. */
 function syncSpeech(): void {
   if (!view.currentPath) return;
-  if (speech.docPath !== view.currentPath) {
+  // Also when the same document was drawn again (reopened, or a display setting changed): the
+  // player's blocks are then the old ones, off the page, and the word being read can't be shown.
+  if (speech.docPath !== view.currentPath || speech.elements.some((b) => !b.isConnected)) {
     const blocks = view.blocks();
     speech.load(view.currentPath, blocks, blockIndexFor(blocks, view.current), view.lang);
   }
