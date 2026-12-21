@@ -15,6 +15,7 @@ import 'app_version.dart';
 import 'book_store.dart';
 import 'catalog_screen.dart';
 import 'help_screen.dart';
+import 'my_books.dart';
 import 'i18n.dart';
 import 'opds.dart';
 import 'playback_service.dart';
@@ -104,6 +105,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final _sugamyaAccount = SugamyaAccount();
   bool _importing = false;
 
+  /// Search, sort, filters and view (null until loaded).
+  Shelf? _shelf;
+  final _search = TextEditingController();
+  Timer? _searchTimer;
+
+  /// How many books are shown, for TalkBack: changed after a search pauses or a filter changes, not each letter.
+  String _count = '';
+
   /// The sample book that comes with the app (assets/web/samples, from the web build).
   static const _sampleAsset = 'assets/web/samples/sample-daisy202.zip';
   bool _hasSample = false;
@@ -111,6 +120,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    Shelf.load().then((shelf) {
+      if (!mounted) return;
+      _search.text = shelf.search;
+      setState(() => _shelf = shelf);
+      _updateCount();
+    });
     rootBundle.load(_sampleAsset).then((_) {
       if (mounted) setState(() => _hasSample = true);
     }, onError: (_) {});
@@ -126,6 +141,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
+    _search.dispose();
     _catalogClient.close();
     super.dispose();
   }
@@ -246,7 +263,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ReaderScreen(store: widget.store, server: widget.server, book: book),
     ));
-    if (mounted) setState(() {});
+    if (mounted) _updateCount();
   }
 
   Future<void> _remove(StoredBook book) async {
@@ -263,12 +280,158 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     if (confirmed != true) return;
     await widget.store.remove(book.id);
+    if (mounted) _updateCount();
+  }
+
+  void _updateCount() {
+    final shelf = _shelf;
+    if (shelf == null) return;
+    setState(() => _count = shownText(shelf.apply(widget.store.books).length, widget.store.books.length));
+  }
+
+  void _shelfChanged() {
+    unawaited(_shelf!.save());
+    _updateCount();
+  }
+
+  Future<void> _sortAndFilter() async {
+    await showSortAndFilter(context, _shelf!, widget.store.books, _shelfChanged);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _tags(StoredBook book) async {
+    final tags = await editTags(context, book, widget.store.books);
+    if (tags == null) return;
+    book.tags = {for (final t in tags) t.trim()}.where((t) => t.isNotEmpty).toList();
+    await widget.store.save();
+    _updateCount();
+  }
+
+  Future<void> _toggleFinished(StoredBook book) async {
+    book.finished = !book.finished;
+    await widget.store.save();
+    _updateCount();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(book.finished
+            ? t('{title} marked as finished.', {'title': book.title})
+            : t('{title} marked as not finished.', {'title': book.title}))));
+  }
+
+  /// A book's options: details, tags, finished, remove.
+  Widget _bookMenu(StoredBook book) => PopupMenuButton<String>(
+        tooltip: t('More options for {title}', {'title': book.title}),
+        onSelected: (choice) => switch (choice) {
+          'details' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => bookDetailsScreen(context, book))),
+          'tags' => _tags(book),
+          'finished' => _toggleFinished(book),
+          _ => _remove(book),
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'details', child: Text(t('Book details'))),
+          PopupMenuItem(value: 'tags', child: Text(t('Tags…'))),
+          PopupMenuItem(value: 'finished', child: Text(book.finished ? t('Mark as not finished') : t('Mark as finished'))),
+          PopupMenuItem(value: 'remove', child: Text(t('Remove from phone'))),
+        ],
+      );
+
+  /// The search box, Sort and filter, and List or grid, above the books.
+  Widget _controls(Shelf shelf) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                labelText: t('Search My books'),
+                hintText: t('Title or author'),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: t('Clear search'),
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => shelf.search = '');
+                          _shelfChanged();
+                        },
+                      ),
+              ),
+              onChanged: (text) {
+                setState(() => shelf.search = text);
+                _searchTimer?.cancel();
+                // The count is said once typing pauses, not after every letter.
+                _searchTimer = Timer(const Duration(milliseconds: 600), _shelfChanged);
+              },
+            ),
+            // Wraps at large text sizes rather than running off the screen.
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton.icon(
+                  onPressed: _sortAndFilter,
+                  icon: const Icon(Icons.filter_list),
+                  label: Text(shelf.filters == 0
+                      ? t('Sort and filter')
+                      : tp('Sort and filter, {count} filter on', 'Sort and filter, {count} filters on', shelf.filters)),
+                ),
+                IconButton(
+                  tooltip: shelf.grid ? t('Show as list') : t('Show as grid with covers'),
+                  icon: Icon(shelf.grid ? Icons.view_list : Icons.grid_view),
+                  onPressed: () {
+                    setState(() => shelf.grid = !shelf.grid);
+                    unawaited(shelf.save());
+                  },
+                ),
+              ],
+            ),
+            Semantics(liveRegion: true, child: Text(_count, style: Theme.of(context).textTheme.bodySmall)),
+          ],
+        ),
+      );
+
+  Widget _books(Shelf shelf) {
+    final shown = shelf.apply(widget.store.books);
+    if (shown.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(t('No books match. Change the search or the filters to see more.'), textAlign: TextAlign.center),
+      );
+    }
+    if (shelf.grid) {
+      return GridView.builder(
+        padding: const EdgeInsets.all(12),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, childAspectRatio: 0.62, mainAxisSpacing: 8, crossAxisSpacing: 8),
+        itemCount: shown.length,
+        itemBuilder: (context, i) =>
+            BookCard(store: widget.store, book: shown[i], onOpen: () => _open(shown[i]), menu: _bookMenu(shown[i])),
+      );
+    }
+    return ListView.builder(
+      itemCount: shown.length,
+      itemBuilder: (context, i) {
+        final book = shown[i];
+        final detail = bookDetailLine(book);
+        return ListTile(
+          leading: BookCover(store: widget.store, book: book, width: 40, height: 56),
+          title: BookText(book.title),
+          subtitle: detail.isEmpty ? null : Text(detail),
+          onTap: () => _open(book),
+          trailing: _bookMenu(book),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final books = widget.store.books;
+    final shelf = _shelf;
     return Scaffold(
       appBar: AppBar(
         title: Text(t('My books')),
@@ -292,22 +455,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
       body: books.isEmpty
           ? _emptyLibrary()
-          : ListView.builder(
-              itemCount: books.length,
-              itemBuilder: (context, i) {
-                final book = books[i];
-                return ListTile(
-                  title: BookText(book.title),
-                  subtitle: book.authors.isEmpty ? null : Text(book.authors.join(', ')),
-                  onTap: () => _open(book),
-                  trailing: PopupMenuButton<String>(
-                    tooltip: t('More options for {title}', {'title': book.title}),
-                    onSelected: (_) => _remove(book),
-                    itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(t('Remove from phone')))],
-                  ),
-                );
-              },
-            ),
+          : shelf == null
+              ? const SizedBox.shrink()
+              : Column(children: [_controls(shelf), Expanded(child: _books(shelf))]),
       bottomNavigationBar: const SafeArea(
         child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: AppVersionText(textAlign: TextAlign.center)),
       ),

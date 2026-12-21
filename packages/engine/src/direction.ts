@@ -28,6 +28,11 @@ export function languageDirection(lang: string | undefined): TextDirection | und
   return RTL_LANGUAGES.has(primary) ? 'rtl' : 'ltr';
 }
 
+/** Whether a text has any letter of a script written right to left. */
+export function hasRtlLetter(text: string): boolean {
+  return RTL_LETTER.test(text);
+}
+
 /** The direction of a piece of text from its first letter (as HTML's dir="auto"), or undefined when it has none. */
 export function firstStrongDirection(text: string): TextDirection | undefined {
   for (const ch of text) {

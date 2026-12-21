@@ -73,8 +73,32 @@ export interface LibraryEntry {
   downloaded: boolean;
   /** Milliseconds since 1970. */
   lastOpened: number;
+  /** Milliseconds since 1970. */
+  addedAt: number;
   /** The file has been moved or deleted since. */
   missing: boolean;
+  /** Where the book came from; undefined for books listed before AbleRead kept this. */
+  source?: BookSource;
+  /** The reader's own shelves, for example "Class 12". */
+  tags: string[];
+  /** Read to the end, or marked finished. */
+  finished: boolean;
+  language?: string;
+  publisher?: string;
+  narrators: string[];
+  /** What the book says about its accessibility, as name and value. */
+  accessibility: { name: string; value: string }[];
+  /** A small cover picture's address, when the book has a cover. */
+  cover?: string;
+}
+
+/** Sugamya Pustakalaya, Project Gutenberg, or a file opened from this computer. */
+export type BookSource = 'sugamya' | 'gutenberg' | 'device';
+
+/** What can be changed about a book in My books. */
+export interface LibraryPatch {
+  tags?: string[];
+  finished?: boolean;
 }
 
 /** One entry of the app's menu, as the in-window menu bar draws it. */
@@ -130,6 +154,9 @@ export interface ReaderApi {
   listLibrary(): Promise<LibraryEntry[]>;
   openFromLibrary(id: string): Promise<BookInfo>;
   removeFromLibrary(id: string): Promise<void>;
+  updateLibrary(id: string, patch: LibraryPatch): Promise<void>;
+  /** The open book has been read to its end. */
+  bookFinished(): void;
   /** The book passed on the command line, if any. */
   initialBook(): Promise<BookInfo | null>;
   /** The app's version, e.g. "0.7.1". */
@@ -164,7 +191,8 @@ export interface ReaderApi {
   /** Screen reader mode's native Windows text box (see main/native-box.ts). */
   native: {
     available(): Promise<boolean>;
-    setText(text: string): Promise<void>;
+    /** The whole book's text, and the lines in it that read right to left (PlainBook.rtl). */
+    setText(text: string, rtl?: [number, number][]): Promise<void>;
     setCaret(offset: number): void;
     /** The text box's selection, as offsets into the whole book. */
     selection(): Promise<{ start: number; end: number }>;

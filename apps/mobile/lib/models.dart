@@ -134,6 +134,7 @@ class OpenedBook {
         language = json['publication']['metadata']['language'] as String?,
         direction = json['publication']['metadata']['direction'] as String?,
         publisher = json['publication']['metadata']['publisher'] as String?,
+        cover = json['publication']['metadata']['cover'] as String?,
         declaredDuration = (json['publication']['metadata']['duration'] as num?)?.toDouble(),
         multimediaType = json['publication']['metadata']['multimediaType'] as String?,
         entries = [
@@ -143,6 +144,9 @@ class OpenedBook {
         pageLabels = [for (final pg in json['publication']['pageList'] as List) (pg as Map<String, dynamic>)['label'] as String];
 
   final String title;
+
+  /// The cover picture's path inside the book, if it has one.
+  final String? cover;
   final List<String> authors;
   final String? identifier;
   final bool hasText;

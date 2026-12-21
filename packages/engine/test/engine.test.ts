@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { DOMParser } from '@xmldom/xmldom';
+import { parsePackage } from '../src/opf.js';
 import {
   BRAILLE_NOT_SPOKEN,
   MemoryContainer,
@@ -239,5 +241,23 @@ describe('eBraille', () => {
 
   it('an ordinary EPUB 3 is still EPUB', async () => {
     expect((await open(epub3())).format).toBe('epub');
+  });
+});
+
+describe('cover picture', () => {
+  const opf = (manifest: string, meta = '') =>
+    new DOMParser().parseFromString(
+      `<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title>${meta}</metadata><manifest>${manifest}</manifest><spine/></package>`,
+      'application/xml',
+    );
+  it('finds the EPUB 3 cover-image', () => {
+    const pkg = parsePackage(opf('<item id="a" href="images/c.jpg" media-type="image/jpeg" properties="cover-image"/>'), 'OEBPS/content.opf');
+    expect(pkg.metadata.cover).toBe('OEBPS/images/c.jpg');
+  });
+  it('finds the EPUB 2 cover meta, only when it names a picture', () => {
+    const item = '<item id="c" href="c.png" media-type="image/png"/><item id="p" href="p.xhtml" media-type="application/xhtml+xml"/>';
+    expect(parsePackage(opf(item, '<meta name="cover" content="c"/>'), 'content.opf').metadata.cover).toBe('c.png');
+    expect(parsePackage(opf(item, '<meta name="cover" content="p"/>'), 'content.opf').metadata.cover).toBeUndefined();
+    expect(parsePackage(opf(item), 'content.opf').metadata.cover).toBeUndefined();
   });
 });

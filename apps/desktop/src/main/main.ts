@@ -1,12 +1,12 @@
 import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ableread/engine';
 import { xmldomPlatform } from '@ableread/engine/xmldom';
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { BookInfo, Command, LanguageInfo, MenuEntry, ModeState } from '../shared/api';
+import type { BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
 import { availableLanguages, language, resolveLanguage, setLanguage, t } from '../shared/i18n';
 import { FileCache, mimeType, openContainer } from './book-files';
 import { Library } from './library';
@@ -39,8 +39,18 @@ let container: Container | undefined;
 const cache = new FileCache();
 const booksDir = () => path.join(app.getPath('userData'), 'books');
 let library: Library | undefined;
+/** The open book's file, for marking it finished in My books. */
+let currentFile: string | undefined;
 
-async function loadBook(file: string): Promise<BookInfo> {
+/** A cover thumbnail for My books: about 240 pixels high, as JPEG; undefined if the picture can't be read. */
+function coverThumbnail(bytes: Uint8Array): Uint8Array | undefined {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return undefined;
+  const { height } = image.getSize();
+  return (height > 240 ? image.resize({ height: 240, quality: 'good' }) : image).toJPEG(80);
+}
+
+async function loadBook(file: string, source?: BookSource): Promise<BookInfo> {
   const opened = await openContainer(file);
   const { container: c, ...info } = await openPublication(opened, xmldomPlatform);
   container = c;
@@ -52,7 +62,10 @@ async function loadBook(file: string): Promise<BookInfo> {
       `${info.pageList.length} pages, ${info.narration.length} narration clips.`,
   );
   window?.setTitle(`${info.metadata.title || path.basename(file)} – AbleRead`);
-  if (!smoke) await library?.record(file, info);
+  currentFile = file;
+  const cover = info.metadata.cover;
+  const coverBytes = cover ? () => c.readBytes(cover) : undefined;
+  if (!smoke) await library?.record(file, info, source, coverBytes, coverThumbnail);
   return info;
 }
 
@@ -67,6 +80,10 @@ ipcMain.handle('library-open', async (_event, id: string) => {
   }
 });
 ipcMain.handle('library-remove', (_event, id: string) => library?.remove(id));
+ipcMain.handle('library-update', (_event, id: string, patch: LibraryPatch) => library?.update(String(id), patch));
+ipcMain.on('book-finished', () => {
+  if (currentFile) void library?.finished(currentFile);
+});
 
 // ---- online catalogues (OPDS) ----
 
@@ -158,7 +175,7 @@ function progressSender(sender: Electron.WebContents): (received: number, total:
 
 ipcMain.handle('sugamya-download', async (event, url: string, title: string) => {
   const file = await sugamya.download(String(url), String(title), booksDir(), progressSender(event.sender));
-  return loadBook(file);
+  return loadBook(file, 'sugamya');
 });
 ipcMain.handle('open-external', (_event, url: string) => {
   // Only the library's own website, from the sign-in screen.
@@ -200,7 +217,7 @@ ipcMain.handle('catalog-download', async (event, url: string, title: string) => 
   const safeTitle = title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 80) || 'book';
   const file = path.join(dir, `${safeTitle} ${Date.now()}${ext}`);
   await writeFile(file, bytes);
-  return loadBook(file);
+  return loadBook(file, 'gutenberg');
 });
 
 function bytesResponse(bytes: Uint8Array, type: string, range: string | null): Response {
@@ -234,6 +251,10 @@ function registerProtocol(): void {
         const full = path.join(rendererDir, file || 'index.html');
         if (!full.startsWith(rendererDir + path.sep)) return new Response('Forbidden', { status: 403 });
         return new Response((await readFile(full)) as BodyInit, { headers: { 'content-type': mimeType(full) } });
+      }
+      if (url.host === 'covers') {
+        const bytes = await library?.coverBytes(file.replace(/\.jpg$/, ''));
+        return bytes ? new Response(bytes as BodyInit, { headers: { 'content-type': 'image/jpeg' } }) : new Response('Not found', { status: 404 });
       }
       if (url.host === 'book' && container) {
         const stored = container.resolve(file);
@@ -502,9 +523,9 @@ function ensureNativeBox(): NativeBox | undefined {
 }
 
 ipcMain.handle('native-available', () => !!ensureNativeBox());
-ipcMain.handle('native-text', (_e, text: string) => {
+ipcMain.handle('native-text', (_e, text: string, rtl?: [number, number][]) => {
   const t0 = Date.now();
-  ensureNativeBox()?.setText(text);
+  ensureNativeBox()?.setText(text, rtl);
   log.info('native', `Text set: ${text.length} characters in ${Date.now() - t0} ms`);
 });
 ipcMain.on('native-set-caret', (_e, offset: number) => nativeBox?.setCaret(offset));
@@ -747,7 +768,7 @@ ipcMain.on('flush-storage', (event) => event.sender.session.flushStorageData());
 app.whenReady().then(() => {
   log.start(app.getVersion(), process.versions);
   watchNarrator();
-  library = new Library(path.join(app.getPath('userData'), 'library.json'), booksDir());
+  library = new Library(path.join(app.getPath('userData'), 'library.json'), booksDir(), path.join(app.getPath('userData'), 'covers'));
   registerProtocol();
   loadLanguage();
   buildMenu();

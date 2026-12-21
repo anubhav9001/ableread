@@ -79,6 +79,10 @@ export class RecordedPlayer {
 
   pause(): void {
     if (!this.playing) return;
+    // Play carries on from here, not from the start of the recording: in an audio-only DAISY
+    // book one recording can be a long passage (issue 43). Moving elsewhere (seek) forgets it.
+    const audio = this.clips[this.index]?.audio;
+    if (audio && this.src && !this.loading) this.pendingOffset = Math.max(0, this.audio.currentTime - audio.begin);
     this.playing = false;
     this.token++;
     this.audio.pause();
@@ -89,6 +93,7 @@ export class RecordedPlayer {
 
   stop(): void {
     this.pause();
+    this.pendingOffset = 0;
     this.audio.removeAttribute('src');
     this.audio.load();
     this.src = '';
@@ -151,6 +156,8 @@ export class RecordedPlayer {
     const next = this.timeline.nextAudible(this.index, 1, this.skip);
     if (next === undefined) {
       this.pause();
+      // At the end of the book Play starts the last recording again, not its last moment.
+      this.pendingOffset = 0;
       this.events.ended();
       return;
     }

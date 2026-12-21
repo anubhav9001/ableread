@@ -14,7 +14,7 @@ To uninstall, use **Settings → Apps → Installed apps → AbleRead**.
 
 With no book open, the window shows **Start reading** with four buttons: **Open a book on this computer**, **Find a book in an online library**, **My books**, and **Try a sample book** (a short book with text and recorded audio, to try AbleRead out).
 
-- **My books** (Ctrl+B) lists every book you have opened or downloaded, most recently read first. It opens by itself when you start AbleRead, once you have books. Choose a book to carry on reading, or **Remove** it.
+- **My books** (Ctrl+B) lists every book you have opened or downloaded, most recently read first. It opens by itself when you start AbleRead, once you have books. Choose a book to carry on reading. See [Find and organise your books](#find-and-organise-your-books).
 - **Open book** (Ctrl+O) opens an EPUB, a zipped DAISY book, or the `ncc.html` or `.opf` file of an unzipped DAISY folder.
 - **Online libraries** (Ctrl+L) has a **Library** choice at the top:
   - **Sugamya Pustakalaya:** search by title or author, or browse categories, school books by grade, popular books and the latest books, and read each book's details. To download, choose **Sign in** and use your Sugamya Pustakalaya user ID or email and password. On a book in a DAISY or EPUB format, choose **Ask for this book**. The library prepares it, which can take a few hours, and lets you know by email or SMS. Then open **My download requests**, choose the book, and AbleRead downloads it into My books and opens it. Download links last 7 days. AbleRead keeps your password encrypted on your PC, for your Windows user only.
@@ -26,6 +26,25 @@ With no book open, the window shows **Start reading** with four buttons: **Open 
 
 Removing a book you downloaded deletes its file. Removing a book you opened from elsewhere only takes it off the list.
 
+
+## Find and organise your books
+
+In **My books**, above the books:
+
+- **Search My books:** type part of a title or an author's name. When you stop typing, AbleRead says how many books match, for example "3 of 40 books shown". Down arrow goes from the search box to the books.
+- **Sort by:** last read, title, author or date added.
+- **Format**, **Source** and **Finished:** show only books in one format (EPUB, DAISY 2.02, DAISY 3, eBraille), from one place (Sugamya Pustakalaya, Project Gutenberg, or from this computer), or only finished or unfinished books. A book is marked finished when reading reaches its end.
+- **Tag:** show only the books with one of your tags.
+- **Show as:** a list, or a grid with covers.
+
+The books are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, and Enter opens a book. After the books come buttons for the book you are on:
+
+- **Book details** (Alt+Enter): title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility.
+- **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.
+- **Mark as finished** or **Mark as not finished**.
+- **Remove** (Delete): takes the book off My books. A book AbleRead downloaded is deleted too; a book you opened from your computer stays where it is.
+
+AbleRead remembers your search, sort, filters and view for next time.
 ## The window
 
 From top to bottom:

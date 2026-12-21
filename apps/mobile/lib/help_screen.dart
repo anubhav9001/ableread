@@ -69,6 +69,8 @@ class HelpScreen extends StatelessWidget {
       [
         (t('Add book'), t('On My books. Opens an EPUB or zipped DAISY book stored on this phone. With no books yet, My books shows Add a book from this phone, Find a book in an online library, and Try a sample book (a short book with text and recorded audio).')),
         (t('Online libraries'), t('On My books. Choose Sugamya Pustakalaya to search and browse its books, or Project Gutenberg to search, browse and choose Download and open.')),
+        (t('Search, sort and filter'), t('At the top of My books. Search by title or author; Sort and filter by last read, title, author or date added, and by format, source, finished and your tags. Show as grid with covers, or as a list. Remembered for next time.')),
+        (t('Book details, tags and finished'), t('In a book\'s More options menu on My books: Book details (including what the book says about its accessibility), Tags (your own shelves, such as Class 12), and Mark as finished. A book is marked finished when reading reaches its end.')),
         (t('Remove from phone'), t('In a book\'s options menu on My books.')),
       ],
     ),

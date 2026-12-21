@@ -14,6 +14,7 @@ export {
   explicitDirection,
   firstStrongDirection,
   guessRtlLanguage,
+  hasRtlLetter,
   languageDirection,
   mainDirection,
   rtlParagraphs,

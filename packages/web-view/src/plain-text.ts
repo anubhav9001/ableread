@@ -1,4 +1,4 @@
-import { resolveHref, type TextDirection, type TextRef } from '@ableread/engine';
+import { explicitDirection, hasRtlLetter, languageDirection, mainDirection, resolveHref, type TextDirection, type TextRef } from '@ableread/engine';
 import { innermostBlocks, PAGE_MARKERS, pageMarkerLabel, parseBookDocument, REMOVED } from './document-view.js';
 import { headingLevelOf } from './contents-headings.js';
 import { answerKind, answerLabel, KIND_NAMES, prepareAnswerFields, type AnswerKind } from './answers.js';
@@ -67,6 +67,15 @@ export interface PlainBook {
    * book sits on the left.
    */
   dir: TextDirection;
+  /**
+   * The lines that read right to left, as [start, end) ranges (each line break included,
+   * neighbours joined), for the native Windows text box, which lines up each paragraph as it is
+   * told. Each line is judged by the book's own text in it, not AbleRead's words such as
+   * "Heading level 2: " (issue 36); a line mixing both directions goes the way its element or
+   * document says (dir, lang), as an Arabic image description that ends in English names does
+   * (issue 42).
+   */
+  rtl: [number, number][];
 }
 
 // Elements that start and end a line of their own.
@@ -85,11 +94,15 @@ class TextWriter {
   private pendingSpace = false;
   /** Inside a table cell, so line breaks become spaces and each row stays on one line. */
   inCell = 0;
+  /** The direction the element being read is written in (its dir or lang, else its document's). */
+  context: TextDirection = 'ltr';
+  /** Where the book's own text went (not AbleRead's markers), and the direction it was written in. */
+  readonly spans: { start: number; end: number; rtl: boolean }[] = [];
 
   text(raw: string, pre: boolean): void {
     if (pre) {
       this.flushSpace();
-      this.push(raw);
+      this.bookText(raw);
       return;
     }
     const collapsed = raw.replace(/\s+/g, ' ');
@@ -102,7 +115,7 @@ class TextWriter {
     const trail = collapsed.endsWith(' ');
     if (lead && !this.atLineStart) this.pendingSpace = true;
     this.flushSpace();
-    this.push(collapsed.trim());
+    this.bookText(collapsed.trim());
     this.pendingSpace = trail;
   }
 
@@ -137,6 +150,12 @@ class TextWriter {
   }
 
   private afterSpace = false;
+
+  private bookText(s: string): void {
+    const start = this.length;
+    this.push(s);
+    if (this.length > start) this.spans.push({ start, end: this.length, rtl: this.context === 'rtl' });
+  }
 
   private push(s: string): void {
     if (!s) return;
@@ -181,7 +200,7 @@ function tableMarkup(table: Element): string {
   return walk(table);
 }
 
-function addDocument(path: string, body: Element, w: TextWriter, book: Omit<PlainBook, 'text' | 'dir'>): void {
+function addDocument(path: string, body: Element, w: TextWriter, book: Omit<PlainBook, 'text' | 'dir' | 'rtl'>): void {
   for (const el of Array.from(body.querySelectorAll(REMOVED))) el.remove();
   prepareAnswerFields(body, path);
   const blockIndex = new Map(innermostBlocks(body).map((b, i) => [b as Element, i] as const));
@@ -200,7 +219,21 @@ function addDocument(path: string, body: Element, w: TextWriter, book: Omit<Plai
     return headings.get(table)!;
   };
 
+  // An element with its own dir or lang sets the direction its text is written in.
   const visit = (node: Node): void => {
+    const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : undefined;
+    const lang = el?.getAttribute('lang') ?? el?.getAttribute('xml:lang');
+    const own = el ? (explicitDirection(el.getAttribute('dir')) ?? (lang ? languageDirection(lang) : undefined)) : undefined;
+    if (!own) return visitNode(node);
+    const saved = w.context;
+    w.context = own;
+    try {
+      visitNode(node);
+    } finally {
+      w.context = saved;
+    }
+  };
+  const visitNode = (node: Node): void => {
     if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
       w.text((node as CharacterData).data, pre > 0);
       return;
@@ -365,17 +398,19 @@ export async function buildPlainBook(
   url: (path: string) => string,
 ): Promise<PlainBook> {
   const w = new TextWriter();
-  const book: Omit<PlainBook, 'text' | 'dir'> = { items: [], blocks: [], anchors: new Map(), docs: [] };
+  const book: Omit<PlainBook, 'text' | 'dir' | 'rtl'> = { items: [], blocks: [], anchors: new Map(), docs: [] };
   // How many characters of the book are in documents of each direction.
   const lengths = { ltr: 0, rtl: 0 };
   for (const doc of documents) {
     let body: Element;
+    let docDir: TextDirection = 'ltr';
     try {
       const text = await (await fetch(url(doc.path))).text();
       let lang: string;
       let dir: TextDirection;
       ({ body, lang, dir } = parseBookDocument(text, doc.path, doc.mediaType));
       lengths[dir] += (body.textContent ?? '').length;
+      docDir = dir;
       // Each equation's words are worked out first (the speech engine answers asynchronously).
       await prepareMath(body, lang);
     } catch {
@@ -385,6 +420,7 @@ export async function buildPlainBook(
     const start = w.here;
     book.docs.push({ path: doc.path, start });
     book.items.push({ kind: 'section', start, end: start, label: '' });
+    w.context = docDir;
     addDocument(doc.path, body, w, book);
     // Let the window stay responsive while a long book is read in.
     await new Promise((r) => setTimeout(r, 0));
@@ -392,7 +428,47 @@ export async function buildPlainBook(
   const byStart = (a: { start: number }, b: { start: number }) => a.start - b.start;
   book.items.sort(byStart);
   book.blocks.sort(byStart);
-  return { ...book, text: w.toString(), dir: lengths.rtl > lengths.ltr ? 'rtl' : 'ltr' };
+  const text = w.toString();
+  const dir = lengths.rtl > lengths.ltr ? 'rtl' : 'ltr';
+  return { ...book, text, dir, rtl: rtlLines(text, w.spans, dir) };
+}
+
+/**
+ * The lines of the text that read right to left (see PlainBook.rtl). A line goes the way most
+ * letters of the book's own text in it go; one with letters of both directions is right to left
+ * when that text is written in a right-to-left element or document. A line with no letters
+ * (a separator) goes with the one before it.
+ */
+export function rtlLines(text: string, spans: readonly { start: number; end: number; rtl: boolean }[], base: TextDirection): [number, number][] {
+  const ranges: [number, number][] = [];
+  let previous = base;
+  let first = 0;
+  let start = 0;
+  while (start <= text.length) {
+    const nl = text.indexOf('\n', start);
+    const end = nl < 0 ? text.length : nl;
+    while (first < spans.length && spans[first].end <= start) first++;
+    let own = '';
+    let inRtl = false;
+    for (let i = first; i < spans.length && spans[i].start < end; i++) {
+      const piece = text.slice(Math.max(spans[i].start, start), Math.min(spans[i].end, end));
+      own += piece + ' ';
+      if (spans[i].rtl && piece.trim()) inRtl = true;
+    }
+    let dir = mainDirection(own, 400, 1) ?? mainDirection(text.slice(start, end), 400, 1) ?? previous;
+    if (dir === 'ltr' && inRtl && hasRtlLetter(own)) dir = 'rtl';
+    if (dir === 'rtl') {
+      const last = ranges[ranges.length - 1];
+      // Up to and including the line break, so the paragraph mark carries the direction too.
+      const stop = Math.min(text.length, end + 1);
+      if (last && last[1] === start) last[1] = stop;
+      else ranges.push([start, stop]);
+    }
+    previous = dir;
+    if (nl < 0) break;
+    start = nl + 1;
+  }
+  return ranges;
 }
 
 /** The block holding an offset, or the last one before it. */

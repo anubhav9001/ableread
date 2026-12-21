@@ -1,0 +1,56 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ableread/book_store.dart';
+import 'package:ableread/my_books.dart';
+
+StoredBook book(String id, String title, {List<String> authors = const [], String format = 'epub', String source = 'device', int day = 1, int read = 1, bool finished = false, List<String>? tags}) =>
+    StoredBook(id: id, title: title, authors: authors, addedAt: DateTime(2026, 12, day), lastOpened: DateTime(2026, 12, read), format: format, source: source, finished: finished, tags: tags);
+
+void main() {
+  final books = [
+    book('1', 'Learning Modern Linux', authors: ['Michael Hausenblas'], day: 3, read: 10, tags: ['Computers']),
+    book('2', 'Turning Point', authors: ['A. P. J. Abdul Kalam'], format: 'daisy202', source: 'sugamya', day: 2, read: 20, finished: true),
+    book('3', 'Pride and Prejudice', authors: ['Jane Austen'], source: 'gutenberg', day: 1, read: 5),
+    book('4', 'Sample', day: 4, read: 1),
+  ];
+  List<String> ids(Shelf s) => [for (final b in s.apply(books)) b.id];
+
+  test('sorts by last read, title, author (no author last) and date added', () {
+    final s = Shelf();
+    expect(ids(s), ['2', '1', '3', '4']);
+    expect(ids(s..sort = 'title'), ['1', '3', '4', '2']);
+    expect(ids(s..sort = 'author'), ['2', '3', '1', '4']);
+    expect(ids(s..sort = 'added'), ['4', '1', '2', '3']);
+  });
+
+  test('searches title and author, every word', () {
+    expect(ids(Shelf()..search = 'kalam'), ['2']);
+    expect(ids(Shelf()..search = 'jane pride'), ['3']);
+    expect(ids(Shelf()..search = 'linux kalam'), isEmpty);
+  });
+
+  test('filters by format, source, finished and tag', () {
+    expect(ids(Shelf()..format = 'daisy202'), ['2']);
+    expect(ids(Shelf()..source = 'gutenberg'), ['3']);
+    expect(ids(Shelf()..status = 'finished'), ['2']);
+    expect(ids(Shelf()..status = 'unfinished'), ['1', '3', '4']);
+    expect(ids(Shelf()..tag = 'Computers'), ['1']);
+    expect((Shelf()..tag = 'x'..source = 'device').filters, 2);
+  });
+
+  test('says how many are shown', () {
+    expect(shownText(2, 4), '2 of 4 books shown.');
+    expect(shownText(4, 4), '4 books.');
+    expect(shownText(0, 4), 'No books match.');
+  });
+
+  test('keeps the new details, and reads lists saved before them', () {
+    final b = book('5', 'T', tags: ['Hindi'], finished: true)
+      ..cover = 'OEBPS/cover.jpg'
+      ..accessibility = [(name: 'schema:accessMode', value: 'textual')];
+    final again = StoredBook.fromJson(b.toJson());
+    expect([again.tags, again.finished, again.cover, again.source, again.accessibility.first.value, again.lastOpened],
+        [['Hindi'], true, 'OEBPS/cover.jpg', 'device', 'textual', DateTime(2026, 12, 1)]);
+    final old = StoredBook.fromJson({'id': '6', 'title': 'Old', 'addedAt': '2026-12-01T00:00:00.000'});
+    expect([old.source, old.tags, old.finished, old.lastOpened], ['device', <String>[], false, DateTime(2026, 12, 1)]);
+  });
+}

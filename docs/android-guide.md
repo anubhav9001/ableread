@@ -21,6 +21,23 @@ If you have Samsung's **Dual App** turned on for AbleRead, use the normal AbleRe
   - **Project Gutenberg:** search or browse free classics. Choose a book, then **Download and open**.
 - To remove a book, use its **More options** menu and choose **Remove from phone**.
 
+
+## Find and organise your books
+
+At the top of **My books**:
+
+- **Search My books:** type part of a title or an author's name. When you stop typing, TalkBack says how many books match, for example "3 of 40 books shown".
+- **Sort and filter:** sort by last read, title, author or date added, and show only one format (EPUB, DAISY 2.02, DAISY 3, eBraille), one source (Sugamya Pustakalaya, Project Gutenberg, from this phone), finished or unfinished books, or the books with one of your tags. The button says how many filters are on. **Clear filters** shows every book again. A book is marked finished when reading reaches its end.
+- **Show as grid with covers** or **Show as list**.
+
+Each book's **More options** menu has:
+
+- **Book details:** title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility. (Books added before this version show their details after you open them once.)
+- **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.
+- **Mark as finished** or **Mark as not finished**.
+- **Remove from phone**.
+
+AbleRead remembers your search, sort, filters and view for next time.
 ## Read and listen
 
 At the top of the reader, choose a reading mode:

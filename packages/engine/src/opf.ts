@@ -71,6 +71,13 @@ export function parsePackage(doc: Document, opfPath: string): Package {
     });
   }
 
+  // The cover picture: EPUB 3 marks it in the manifest; EPUB 2 names its id in <meta name="cover">.
+  const items = [...manifest.values()];
+  const cover =
+    items.find((i) => i.properties.includes('cover-image')) ??
+    [manifest.get(named.get('cover') ?? '')].find((i) => i?.mediaType.startsWith('image/'));
+  if (cover) metadata.cover = cover.path;
+
   const spineEl = first(doc, 'spine');
   const spine = spineEl
     ? children(spineEl, 'itemref').flatMap((ref) => {

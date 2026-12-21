@@ -513,7 +513,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       });
       if (mounted) setState(() => _progress = null);
       // The title as the library gives it ("Business study NCERT 11th"), not the file's name.
-      final book = await widget.services.store.import(file.path, '${r.title}.zip');
+      final book = await widget.services.store.import(file.path, '${r.title}.zip', source: 'sugamya');
       if (!mounted) return;
       final got = book.wrappedName;
       if (got != null && sugamyaTitlesDiffer(r.title, got)) {

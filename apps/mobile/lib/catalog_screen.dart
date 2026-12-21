@@ -154,7 +154,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           _announce(downloadProgressText(received, total));
         }
       });
-      final book = await widget.store.import(file.path, '${entry.title}.epub');
+      final book = await widget.store.import(file.path, '${entry.title}.epub', source: 'gutenberg');
       if (entry.authors.isNotEmpty) {
         book.authors = entry.authors;
         await widget.store.save();

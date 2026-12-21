@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { BookInfo, LibraryEntry } from '../shared/api';
+import type { BookInfo, BookSource, LibraryEntry, LibraryPatch } from '../shared/api';
 
 interface StoredEntry {
   id: string;
@@ -13,7 +13,24 @@ interface StoredEntry {
   downloaded: boolean;
   addedAt: number;
   lastOpened: number;
+  /** Where the book came from; missing for books listed before this was kept. */
+  source?: BookSource;
+  tags?: string[];
+  finished?: boolean;
+  language?: string;
+  publisher?: string;
+  narrators?: string[];
+  /** What the book says about its accessibility (schema:accessMode, accessibilitySummary…). */
+  accessibility?: { name: string; value: string }[];
+  /** Has a cover thumbnail in the covers folder (named after the id). */
+  cover?: boolean;
 }
+
+/** Metadata names that describe a book's accessibility. */
+const ACCESSIBILITY = /^(schema:access|a11y:|dcterms:conformsTo$|conformsTo$)/i;
+
+/** A cover thumbnail, made by the caller (Electron's nativeImage lives in main.ts). */
+export type CoverMaker = (bytes: Uint8Array) => Uint8Array | undefined;
 
 /**
  * "My books": every book opened or downloaded, kept in library.json in the app's data
@@ -26,7 +43,12 @@ export class Library {
   constructor(
     private readonly file: string,
     private readonly booksDir: string,
+    private readonly coversDir: string,
   ) {}
+
+  private coverFile(id: string): string {
+    return path.join(this.coversDir, `${id}.jpg`);
+  }
 
   private async load(): Promise<void> {
     if (this.loaded) return;
@@ -70,8 +92,17 @@ export class Library {
     return writeFile(this.file, JSON.stringify(this.entries, null, 2));
   }
 
-  /** Adds a just-opened book, or moves it to the top if it is already listed. */
-  async record(file: string, info: BookInfo): Promise<void> {
+  /**
+   * Adds a just-opened book, or moves it to the top if it is already listed. `source` is given
+   * for downloads; `cover` reads the book's cover picture, if it has one.
+   */
+  async record(
+    file: string,
+    info: BookInfo,
+    source?: BookSource,
+    cover?: () => Promise<Uint8Array | undefined>,
+    makeCover?: CoverMaker,
+  ): Promise<void> {
     await this.load();
     const now = Date.now();
     const existing = this.entries.find((e) => e.file === file);
@@ -89,7 +120,27 @@ export class Library {
     entry.authors = info.metadata.authors;
     entry.format = info.format;
     entry.lastOpened = now;
+    // Books listed before sources were kept: one the app didn't download came from this computer.
+    entry.source = source ?? entry.source ?? (entry.downloaded ? undefined : 'device');
+    entry.language = info.metadata.language;
+    entry.publisher = info.metadata.publisher;
+    entry.narrators = info.metadata.narrators;
+    const accessibility = (info.metadata.entries ?? []).filter((e) => ACCESSIBILITY.test(e.name));
+    entry.accessibility = accessibility.length ? accessibility : undefined;
     if (!existing) this.entries.push(entry);
+    if (!entry.cover && cover && makeCover) {
+      try {
+        const bytes = await cover();
+        const thumb = bytes && makeCover(bytes);
+        if (thumb) {
+          await mkdir(this.coversDir, { recursive: true });
+          await writeFile(this.coverFile(entry.id), thumb);
+          entry.cover = true;
+        }
+      } catch {
+        // A book without a usable cover is listed without one.
+      }
+    }
     await this.save();
   }
 
@@ -98,15 +149,53 @@ export class Library {
     await this.load();
     return [...this.entries]
       .sort((a, b) => b.lastOpened - a.lastOpened)
-      .map(({ id, title, authors, format, downloaded, lastOpened, file }) => ({
-        id,
-        title,
-        authors,
-        format,
-        downloaded,
-        lastOpened,
-        missing: !existsSync(file),
+      .map((e) => ({
+        id: e.id,
+        title: e.title,
+        authors: e.authors,
+        format: e.format,
+        downloaded: e.downloaded,
+        addedAt: e.addedAt,
+        lastOpened: e.lastOpened,
+        missing: !existsSync(e.file),
+        source: e.source ?? (e.downloaded ? undefined : 'device'),
+        tags: e.tags ?? [],
+        finished: e.finished ?? false,
+        language: e.language,
+        publisher: e.publisher,
+        narrators: e.narrators ?? [],
+        accessibility: e.accessibility ?? [],
+        cover: e.cover ? `reader://covers/${e.id}.jpg` : undefined,
       }));
+  }
+
+  /** The cover thumbnail's bytes, for the reader://covers/ address. */
+  async coverBytes(id: string): Promise<Uint8Array | undefined> {
+    if (!/^[\w-]+$/.test(id)) return undefined;
+    try {
+      return await readFile(this.coverFile(id));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Changes a book's tags or finished mark. */
+  async update(id: string, patch: LibraryPatch): Promise<void> {
+    await this.load();
+    const entry = this.entries.find((e) => e.id === id);
+    if (!entry) return;
+    if (patch.tags) entry.tags = [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))];
+    if (patch.finished !== undefined) entry.finished = patch.finished;
+    await this.save();
+  }
+
+  /** Marks the book in this file finished (the reader came to its end). */
+  async finished(file: string): Promise<void> {
+    await this.load();
+    const entry = this.entries.find((e) => e.file === file);
+    if (!entry || entry.finished) return;
+    entry.finished = true;
+    await this.save();
   }
 
   async fileFor(id: string): Promise<string | undefined> {
@@ -122,5 +211,6 @@ export class Library {
     this.entries = this.entries.filter((e) => e !== entry);
     await this.save();
     if (entry.downloaded) await rm(entry.file, { force: true });
+    await rm(this.coverFile(entry.id), { force: true });
   }
 }

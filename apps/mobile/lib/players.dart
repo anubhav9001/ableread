@@ -119,6 +119,10 @@ class RecordedPlayer {
 
   Future<void> pause() async {
     if (!playing) return;
+    // Play carries on from here, not from the start of the recording: in an audio-only DAISY
+    // book one recording can be a long passage (issue 43). Moving elsewhere (seek) forgets it.
+    final audio = index < clips.length ? clips[index].audio : null;
+    if (audio != null && !_loading) _pendingOffset = math.max(0, _player.position.inMicroseconds / 1e6 - audio.begin);
     playing = false;
     _token++;
     await _player.pause();
@@ -177,7 +181,8 @@ class RecordedPlayer {
     final current = clips[index].audio;
     final next = nextAudible(index, 1);
     if (next == null) {
-      pause();
+      // At the end of the book Play starts the last recording again, not its last moment.
+      pause().then((_) => _pendingOffset = 0);
       onEnded();
       return;
     }

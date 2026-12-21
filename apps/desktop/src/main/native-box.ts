@@ -230,21 +230,23 @@ export class NativeBox {
   }
 
   /** Puts the book's text in (line breaks as paragraph breaks, one character each). */
-  setText(text: string): void {
+  setText(text: string, rtl?: [number, number][]): void {
     this.text = text;
     this.api.SendText(this.hwnd, WM_SETTEXT, 0, text);
     if (this.lastStyle) this.style(...this.lastStyle);
-    this.setDirections(text);
+    this.setDirections(text, rtl);
     const length = Number(this.api.SendLength(this.hwnd, EM_GETTEXTLENGTHEX, { flags: 0x8 /* GTL_NUMCHARS */ | 0x4 /* GTL_PRECISE */, codepage: 1200 }, 0));
     if (length !== text.length) this.log.error('native', `Text length differs: box ${length}, book ${text.length}`);
   }
 
   /**
    * Right-to-left paragraphs (Arabic, Urdu, Hebrew...) read and line up right to left; the rest
-   * stay left to right, so an English line in an Urdu book still starts on the left.
+   * stay left to right, so an English line in an Urdu book still starts on the left. The page
+   * says which lines they are when it knows (PlainBook.rtl, judged without AbleRead's own words
+   * such as "Heading level 2: "); otherwise each line is judged by its letters here.
    */
-  private setDirections(text: string): void {
-    const ranges = rtlParagraphs(text, mainDirection(text) ?? 'ltr');
+  private setDirections(text: string, rtl?: [number, number][]): void {
+    const ranges = rtl ?? rtlParagraphs(text, mainDirection(text) ?? 'ltr');
     if (ranges.length === 0) return;
     const { api, k } = this;
     const size = k.sizeof(api.PARAFORMAT2);

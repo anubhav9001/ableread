@@ -25,6 +25,8 @@ const api: ReaderApi = {
   listLibrary: () => ipcRenderer.invoke('library-list'),
   openFromLibrary: (id) => ipcRenderer.invoke('library-open', id),
   removeFromLibrary: (id) => ipcRenderer.invoke('library-remove', id),
+  updateLibrary: (id, patch) => ipcRenderer.invoke('library-update', id, patch),
+  bookFinished: () => ipcRenderer.send('book-finished'),
   initialBook: () => ipcRenderer.invoke('initial-book'),
   version: () => ipcRenderer.invoke('app-version'),
   openAboutLink: (url) => void ipcRenderer.invoke('open-about-link', url),
@@ -44,7 +46,7 @@ const api: ReaderApi = {
   narratorRunning: () => ipcRenderer.invoke('narrator-running'),
   native: {
     available: () => ipcRenderer.invoke('native-available'),
-    setText: (text) => ipcRenderer.invoke('native-text', text),
+    setText: (text, rtl) => ipcRenderer.invoke('native-text', text, rtl),
     setCaret: (offset) => ipcRenderer.send('native-set-caret', offset),
     selection: () => ipcRenderer.invoke('native-selection'),
     layout: (visible, x, y, w, h) => ipcRenderer.send('native-layout', visible, x, y, w, h),

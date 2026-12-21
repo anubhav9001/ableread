@@ -344,8 +344,19 @@ async function chooseTextBox(): Promise<void> {
   applyView();
 }
 
+// Screen reader mode, reading aloud: the cursor stays where it was while the voice reads on. When
+// the keyboard comes back to the text (a dialog or the contents list closed, or back from another
+// window), the cursor goes to the phrase being read, so the screen reader goes on from there and
+// not from where reading started (SR-11, issue 44).
+ui.plain.addEventListener('focus', () => {
+  if (isPlaying()) placeCaret();
+});
+
 if (window.reader) {
   const api = window.reader;
+  api.native.onFocused((focused) => {
+    if (focused && isPlaying()) placeCaret();
+  });
   api.native.onKey((key) => plain.nativeKey(key));
   api.native.onCaret((offset) => plain.nativeCaret(offset));
   api.native.onMenu((letter) => menuBar?.fromOutside(letter ?? undefined));
@@ -749,7 +760,11 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   recorded = new RecordedPlayer(info.narration, timeline, bookUrl, {
     clip: onClip,
     state: onPlayState,
-    ended: () => announce(t('End of book')),
+    ended: () => {
+      announce(t('End of book'));
+      // Read to the end: My books lists it as finished.
+      window.reader.bookFinished();
+    },
   });
   recorded.setRate(rate);
   recorded.skip = settings.readAloud;
@@ -888,8 +903,8 @@ function onTocKey(event: KeyboardEvent): void {
   let handled = true;
   switch (event.key) {
     case 'Escape':
-      // Back to the book where it is now.
-      if (showingPlain()) plain.focus();
+      // Back to the book where it is now: where the voice is, if reading aloud (SR-11, issue 44).
+      if (showingPlain()) focusPlace();
       else handled = false;
       break;
     case 'ArrowDown':
@@ -1195,8 +1210,11 @@ function placeCaret(): void {
 }
 
 function focusPlace(): void {
-  if (showingPlain()) plain.focus();
-  else if (place?.isConnected) place.focus();
+  if (showingPlain()) {
+    // While reading aloud the cursor stays put; coming back to the text, it goes to the voice first.
+    if (isPlaying()) placeCaret();
+    plain.focus();
+  } else if (place?.isConnected) place.focus();
   else view.focus();
 }
 
@@ -1414,7 +1432,16 @@ async function play(): Promise<void> {
   }
 }
 
+/** When Play or pause last acted (see togglePlay). */
+let lastToggle = 0;
+
 function togglePlay(): void {
+  // One key press arrived as two Play or pause commands, 10 ms apart, so reading paused and
+  // started again at once (issue 43): Ctrl+Space ran the menu shortcut, and letting go of Space
+  // also pressed the focused Play button (see issue 39). Nobody presses it twice that fast.
+  const now = performance.now();
+  if (now - lastToggle < 80) return log('Second Play or pause within 80 ms ignored');
+  lastToggle = now;
   if (isPlaying()) {
     recorded?.pause();
     speech.pause();
@@ -1478,6 +1505,7 @@ async function onSpeechFinished(): Promise<void> {
   if (!next) {
     speech.pause();
     announce(t('End of book'));
+    window.reader.bookFinished();
     return;
   }
   await view.show(next.path, next.mediaType);

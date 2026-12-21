@@ -8,24 +8,93 @@ import 'i18n.dart';
 
 /// A book unpacked into the app's storage.
 class StoredBook {
-  StoredBook({required this.id, required this.title, this.authors = const [], required this.addedAt, this.wrappedName});
+  StoredBook({
+    required this.id,
+    required this.title,
+    this.authors = const [],
+    required this.addedAt,
+    this.wrappedName,
+    DateTime? lastOpened,
+    this.source = 'device',
+    List<String>? tags,
+    this.finished = false,
+    this.format,
+    this.language,
+    this.publisher,
+    this.narrators = const [],
+    this.accessibility = const [],
+    this.cover,
+  })  : lastOpened = lastOpened ?? addedAt,
+        tags = tags ?? [];
 
-  factory StoredBook.fromJson(Map<String, dynamic> json) => StoredBook(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        authors: [for (final a in json['authors'] as List? ?? const []) a as String],
-        addedAt: DateTime.parse(json['addedAt'] as String),
-      );
+  factory StoredBook.fromJson(Map<String, dynamic> json) {
+    final addedAt = DateTime.parse(json['addedAt'] as String);
+    List<String> strings(String key) => [for (final a in json[key] as List? ?? const []) a as String];
+    return StoredBook(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      authors: strings('authors'),
+      addedAt: addedAt,
+      lastOpened: DateTime.tryParse(json['lastOpened'] as String? ?? ''),
+      source: json['source'] as String? ?? 'device',
+      tags: strings('tags'),
+      finished: json['finished'] == true,
+      format: json['format'] as String?,
+      language: json['language'] as String?,
+      publisher: json['publisher'] as String?,
+      narrators: strings('narrators'),
+      accessibility: [
+        for (final e in json['accessibility'] as List? ?? const [])
+          (name: (e as Map<String, dynamic>)['name'] as String, value: e['value'] as String)
+      ],
+      cover: json['cover'] as String?,
+    );
+  }
 
   final String id;
   String title;
   List<String> authors;
   final DateTime addedAt;
+  DateTime lastOpened;
+
+  /// Where the book came from: 'sugamya', 'gutenberg' or 'device'.
+  String source;
+
+  /// The reader's own shelves, for example "Class 12".
+  List<String> tags;
+
+  /// Read to the end, or marked finished.
+  bool finished;
+
+  /// What the book is and says about itself, kept when it is opened (null until then).
+  String? format;
+  String? language;
+  String? publisher;
+  List<String> narrators;
+  List<({String name, String value})> accessibility;
+
+  /// The cover picture: a path inside the book's folder.
+  String? cover;
 
   /// Just imported only: the name of the book file found inside a zip of its own (not saved).
   final String? wrappedName;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'authors': authors, 'addedAt': addedAt.toIso8601String()};
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'authors': authors,
+        'addedAt': addedAt.toIso8601String(),
+        'lastOpened': lastOpened.toIso8601String(),
+        'source': source,
+        'tags': tags,
+        'finished': finished,
+        'format': ?format,
+        'language': ?language,
+        'publisher': ?publisher,
+        'narrators': narrators,
+        'accessibility': [for (final e in accessibility) {'name': e.name, 'value': e.value}],
+        'cover': ?cover,
+      };
 }
 
 /// Imports zipped books (EPUB, zipped DAISY) by unpacking them under [root],
@@ -54,7 +123,8 @@ class BookStore {
 
   Directory folder(String id) => Directory(p.join(root.path, id));
 
-  Future<StoredBook> import(String zipPath, String fileName) async {
+  /// Imports a zipped book. [source] says where it came from: 'sugamya', 'gutenberg' or 'device'.
+  Future<StoredBook> import(String zipPath, String fileName, {String source = 'device'}) async {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final target = folder(id);
     String? wrappedName;
@@ -85,7 +155,8 @@ class BookStore {
       if (await unpacked.exists()) await unpacked.delete(recursive: true);
       rethrow;
     }
-    final book = StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName);
+    final book =
+        StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source);
     books.insert(0, book);
     await save();
     return book;

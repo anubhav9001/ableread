@@ -8,7 +8,7 @@ Thank you for testing AbleRead. Use it the way you would normally read, and tell
 
 - Add a book from your device: an EPUB, and a DAISY book if you have one.
 - Search Project Gutenberg in **Online libraries**, download a book and open it.
-- Find a book again in **My books**, and remove one you no longer need.
+- Find a book again in **My books** by searching, sorting and filtering; give books tags, read their details, and remove one you no longer need.
 
 ### Reading
 

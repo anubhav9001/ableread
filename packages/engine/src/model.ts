@@ -17,6 +17,8 @@ export interface Metadata {
   duration?: number;
   /** DAISY multimedia type as declared (e.g. audioFullText, audioNcc, textNcx). */
   multimediaType?: string;
+  /** The book's cover picture: a path inside the book (EPUB cover-image, or the EPUB 2 "cover" meta). */
+  cover?: string;
   /** Everything the book declares about itself, in its own order and names (dc:subject, schema:accessMode…), for Book information. */
   entries?: MetadataEntry[];
 }

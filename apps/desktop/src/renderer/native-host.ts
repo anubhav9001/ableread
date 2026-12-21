@@ -58,8 +58,8 @@ export class NativeHost {
     if (on) this.restyle();
   }
 
-  setText(text: string): Promise<void> {
-    return this.api.setText(text);
+  setText(text: string, rtl?: [number, number][]): Promise<void> {
+    return this.api.setText(text, rtl);
   }
 
   selection(): Promise<{ start: number; end: number }> {

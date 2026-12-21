@@ -7,6 +7,8 @@ Every command is also in the menu bar (press Alt), and F1 shows this list inside
 | Command | Shortcut |
 |---|---|
 | My books | Ctrl+B |
+| In My books: book details | Alt+Enter |
+| In My books: remove the book | Delete |
 | Open book | Ctrl+O |
 | Online libraries | Ctrl+L |
 | Close book (keeps your place) | Ctrl+W |

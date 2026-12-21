@@ -312,7 +312,7 @@ export class PlainReader {
     if (this.native) {
       // The native box holds the whole book.
       this.win = { start: 0, end: text.length };
-      void this.native.setText(text).then(() => this.native?.setCaret(this.native.caret));
+      void this.native.setText(text, this.book.rtl).then(() => this.native?.setCaret(this.native.caret));
       return;
     }
     const size = this.box.size;

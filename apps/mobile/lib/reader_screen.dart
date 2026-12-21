@@ -138,17 +138,26 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         filePath: (path) => p.joinAll([dir, ...(byLower[path.toLowerCase()] ?? path).split('/')]),
         onClip: _onClip,
         onState: _onPlayState,
-        onEnded: () => _announce(t('End of book')),
+        onEnded: _bookEnded,
         clipStarts: book.clipStarts,
       )..skipped = settings.skippedKinds;
 
-      // Keep the library entry's title and authors in step with the book itself.
-      if (book.title.isNotEmpty && book.title != widget.book.title) {
-        widget.book
-          ..title = book.title
-          ..authors = book.authors;
-        await widget.store.save();
-      }
+      // Keep the library entry in step with the book itself, for My books (search, filters, details).
+      final stored = widget.book;
+      if (book.title.isNotEmpty) stored.title = book.title;
+      stored
+        ..authors = book.authors
+        ..lastOpened = DateTime.now()
+        ..format = book.format
+        ..language = book.language
+        ..publisher = book.publisher
+        ..narrators = book.narrators
+        ..accessibility = [
+          for (final e in book.entries)
+            if (RegExp(r'^(schema:)?access|^a11y:|conformsto', caseSensitive: false).hasMatch(e.name)) (name: e.name, value: e.value)
+        ]
+        ..cover = book.cover == null ? null : (byLower[book.cover!.toLowerCase()] ?? book.cover);
+      await widget.store.save();
       await _recorded!.setRate(_rate);
 
       final saved = await _loadPosition();
@@ -259,6 +268,15 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   String _logged(String choice) {
     AppLog.info('reader', 'Menu: $choice');
     return choice;
+  }
+
+  /// Read to the end: says so, and My books lists the book as finished.
+  void _bookEnded() {
+    _announce(t('End of book'));
+    if (!widget.book.finished) {
+      widget.book.finished = true;
+      unawaited(widget.store.save());
+    }
   }
 
   void _announce(String message) {
@@ -457,7 +475,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final next = await _bridge.call<Map<String, dynamic>>('textDocument', [1]);
     if (next == null) {
       await _speech.pause();
-      _announce(t('End of book'));
+      _bookEnded();
       return;
     }
     await _loadDoc(next);

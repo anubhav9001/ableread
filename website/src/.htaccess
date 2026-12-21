@@ -1,0 +1,8 @@
+# AbleRead by Saksham website on Saksham's server (Apache).
+# Send every visit to https://ableread.saksham.org, keeping the path.
+RewriteEngine On
+RewriteCond %{HTTPS} !=on [OR]
+RewriteCond %{HTTP_HOST} !^ableread\.saksham\.org$ [NC]
+RewriteRule ^ https://ableread.saksham.org%{REQUEST_URI} [L,R=301]
+
+ErrorDocument 404 /404.html
