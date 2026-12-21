@@ -101,6 +101,11 @@ class _SugamyaStartScreenState extends State<SugamyaStartScreen> {
               onTap: () => _open(context, SugamyaFormatsScreen(services: services)),
             ),
             ListTile(
+              title: Text(t('Books by language')),
+              subtitle: Text(t('English, Hindi, Gujarati, Kannada and {count} more', {'count': sugamyaLanguages.length - 4})),
+              onTap: () => _open(context, SugamyaLanguagesScreen(services: services)),
+            ),
+            ListTile(
               title: Text(t('Popular books')),
               subtitle: Text(t('Downloaded {times} times or more in the past year', {'times': sugamyaPopularTimes})),
               onTap: () => _open(context, SugamyaListScreen(services: services, title: t('Popular books'), query: SugamyaPopular())),
@@ -152,6 +157,35 @@ class SugamyaFormatsScreen extends StatelessWidget {
       );
 }
 
+/// The languages the library has books in; choosing one lists its books.
+class SugamyaLanguagesScreen extends StatelessWidget {
+  const SugamyaLanguagesScreen({super.key, required this.services});
+
+  final SugamyaServices services;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(t('Books by language'))),
+        body: ListView(
+          children: [
+            Padding(padding: const EdgeInsets.all(16), child: Text(t("Choose a language to list the library's books in it."))),
+            for (final language in sugamyaLanguages)
+              ListTile(
+                title: Text(language.name),
+                subtitle: Text(tp('About {count} book', 'About {count} books', language.books)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => SugamyaListScreen(
+                      services: services, title: t('{language} books', {'language': language.name}), query: SugamyaLanguage(language.name)),
+                )),
+              ),
+          ],
+        ),
+      );
+}
+
+/// Filtered lists read the library's lists this many books at a time.
+const _filterBatch = 200;
+
 /// A list of books, or of category or grade names, one page at a time.
 class SugamyaListScreen extends StatefulWidget {
   const SugamyaListScreen({super.key, required this.services, required this.title, required this.query});
@@ -183,6 +217,38 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
   ];
   final _seen = <String>{};
   bool get _moreInFormat => _sources.any((s) => !s.done);
+
+  /// Filtered books (SugamyaFiltered): where each list it reads has got to; total -1 until known.
+  late final _filterSources = [
+    if (widget.query case final SugamyaFiltered q)
+      for (final s in q.sources) (query: s, page: 0, total: -1)
+  ];
+  bool get _filterDone => _filterSources.every((x) => x.total >= 0 && x.page * _filterBatch >= x.total);
+
+  /// Every book looked at so far (not only the ones shown), counted by language and by format,
+  /// for the Filters lists.
+  final _looked = <String>{};
+  final _byLanguage = <String, int>{};
+  final _byFormat = <String, int>{};
+  int _noLanguage = 0;
+  int _noFormat = 0;
+
+  void _found(Iterable<SugamyaBook> books) {
+    for (final book in books) {
+      if (!_looked.add('${book.id}|${book.format}')) continue;
+      if (book.language.isEmpty || book.language == sugamyaNotAvailable) {
+        _noLanguage++;
+      } else {
+        _byLanguage.update(book.language, (n) => n + 1, ifAbsent: () => 1);
+      }
+      if (book.format.isEmpty || book.format == sugamyaNotAvailable) {
+        _noFormat++;
+      } else {
+        final known = sugamyaBrowseFormats.where((f) => isInSugamyaFormat(book, f.name)).firstOrNull;
+        _byFormat.update(known?.name ?? book.format, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+  }
   int get _count => _isNames ? _names.length : _books.length;
 
   @override
@@ -207,6 +273,8 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
       final query = widget.query;
       if (query is SugamyaInFormat) {
         await _loadInFormat(query);
+      } else if (query is SugamyaFiltered) {
+        await _loadFiltered(query);
       } else if (query is SugamyaNames) {
         final result = await widget.client.names(query, page);
         _names.addAll(result.items);
@@ -215,6 +283,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
         final result = await widget.client.books(query, page);
         _books.addAll(result.items);
         _total = result.total;
+        _found(result.items);
         _fillFormats(result.items.where((b) => b.format.isEmpty).map((b) => b.id).toList());
       }
       _page = page;
@@ -224,6 +293,8 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
           context,
           _count == 0
               ? _emptyText
+              : widget.query is SugamyaFiltered
+                  ? _filterProgress
               : widget.query is SugamyaInFormat
                   ? _moreInFormat
                       ? tp('{title}: {count} book, more may follow', '{title}: {count} books, more may follow', _count, {'title': widget.title})
@@ -264,6 +335,156 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
     }
   }
 
+  /// Up to a page of matches, reading at most 5 batches of each list each time, one list after
+  /// another. As on Windows (renderFiltered).
+  Future<void> _loadFiltered(SugamyaFiltered query) async {
+    var added = 0;
+    for (var round = 0; round < 5 && added < sugamyaPageSize && !_filterDone; round++) {
+      final i = _filterSources.indexWhere((x) => x.total < 0 || x.page * _filterBatch < x.total);
+      final s = _filterSources[i];
+      final page = s.page + 1;
+      final result = await widget.client.books(s.query, page, limit: _filterBatch);
+      _filterSources[i] = (query: s.query, page: page, total: result.items.isEmpty ? 0 : result.total);
+      _found(result.items);
+      for (final book in result.items.where(query.keep)) {
+        if (_seen.add('${book.id}|${book.format}')) {
+          _books.add(book);
+          added++;
+        }
+      }
+    }
+  }
+
+  String get _filterProgress {
+    if (_filterDone) return tp('{count} book found.', '{count} books found.', _books.length);
+    final read = _filterSources.fold(0, (n, x) => n + (x.total < 0 ? 0 : (x.page * _filterBatch).clamp(0, x.total)));
+    final total = _filterSources.fold(0, (n, x) => n + (x.total < 0 ? 0 : x.total));
+    return t('{count} found so far, after looking through {read} of {total} books. Choose More results to look further.',
+        {'count': _books.length, 'read': read, 'total': total});
+  }
+
+  /// Filters: Languages and Formats, each a list of check boxes; Show books applies them. On a
+  /// format's books the Languages list is made from the books loaded so far, and on a language's
+  /// books the Formats list is, each with how many of those books it has; elsewhere both are.
+  Future<void> _showFilters() async {
+    final query = widget.query;
+    final filtered = query is SugamyaFiltered ? query : null;
+    // The list the filters narrow, when they narrow one (a search, a category, popular books…).
+    final within = filtered != null ? filtered.within : (query is SugamyaFormat || query is SugamyaLanguage ? null : query);
+    final withinTitle = filtered != null ? filtered.withinTitle : widget.title;
+    final languages = <String>{
+      if (query is SugamyaLanguage) query.name,
+      ...?filtered?.languages,
+    };
+    final formats = <String>{
+      if (query is SugamyaFormat) query.name,
+      ...?filtered?.formats,
+    };
+    final sourcesAreFormats = filtered != null && filtered.within == null && filtered.sources.first is SugamyaFormat;
+    final liveLanguages = within != null || query is SugamyaFormat || sourcesAreFormats;
+    final liveFormats = within != null || query is SugamyaLanguage || (filtered != null && filtered.within == null && !sourcesAreFormats);
+    final done = query is SugamyaFiltered ? _filterDone : _page * sugamyaPageSize >= _total;
+    final where = done
+        ? tp('in the {count} book in the list', 'in all {count} books in the list', _looked.length)
+        : tp('in the {count} book loaded so far', 'in the {count} books loaded so far', _looked.length);
+    List<({String value, String label})> options(Map<String, int> counts, String Function(String) name, Set<String> ticked) {
+      final list = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value) != 0 ? b.value.compareTo(a.value) : name(a.key).compareTo(name(b.key)));
+      return [
+        for (final e in list) (value: e.key, label: tp('{name}, {count} book', '{name}, {count} books', e.value, {'name': name(e.key)})),
+        // A ticked box is always listed, so it can be unticked.
+        for (final v in ticked)
+          if (!counts.containsKey(v)) (value: v, label: name(v)),
+      ];
+    }
+
+    final languageOptions = liveLanguages
+        ? options(_byLanguage, (v) => v, languages)
+        : [for (final l in sugamyaLanguages) (value: l.name, label: l.name)];
+    final formatOptions = liveFormats
+        ? options(_byFormat, sugamyaFormatName, formats)
+        : [for (final f in sugamyaBrowseFormats) (value: f.name, label: f.label)];
+    final applied = await showModalBottomSheet<({List<String> languages, List<String> formats})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) {
+          Widget group(String title, List<({String value, String label})> list, Set<String> ticked, String note) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+                  ),
+                  if (list.isEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text(t('None found yet. Choose More results to look further.'))),
+                  for (final o in list)
+                    CheckboxListTile(
+                      title: Text(o.label),
+                      value: ticked.contains(o.value),
+                      onChanged: (on) => setSheet(() => on == true ? ticked.add(o.value) : ticked.remove(o.value)),
+                    ),
+                  if (note.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text(note)),
+                ],
+              );
+          return SafeArea(
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.8,
+              builder: (context, controller) => ListView(
+                controller: controller,
+                children: [
+                  group(
+                      liveLanguages ? t('Languages {where}', {'where': where}) : t('Languages'),
+                      languageOptions,
+                      languages,
+                      liveLanguages && _noLanguage > 0
+                          ? tp("{count} book doesn't say its language.", "{count} books don't say their language.", _noLanguage)
+                          : ''),
+                  group(
+                      liveFormats ? t('Formats {where}', {'where': where}) : t('Formats'),
+                      formatOptions,
+                      formats,
+                      liveFormats && _noFormat > 0 ? tp("{count} book doesn't say its format.", "{count} books don't say their format.", _noFormat) : ''),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, (languages: languages.toList(), formats: formats.toList())),
+                      child: Text(t('Show books')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (applied == null || !mounted) return;
+    final chosenLanguages = applied.languages;
+    final chosenFormats = applied.formats;
+    void replace(String title, SugamyaQuery q) => Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => SugamyaListScreen(services: widget.services, title: title, query: q)));
+    if (within != null) {
+      // Within a list: nothing ticked shows the whole list again.
+      if (chosenLanguages.isEmpty && chosenFormats.isEmpty) return replace(withinTitle, within);
+      final q = SugamyaFiltered(languages: chosenLanguages, formats: chosenFormats, within: within, withinTitle: withinTitle);
+      return replace(q.title, q);
+    }
+    if (chosenLanguages.isEmpty && chosenFormats.isEmpty) {
+      _announcer.say(context, t('Tick at least one language or format.'));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Tick at least one language or format.'))));
+      return;
+    }
+    // One language or one format alone is the library's own list, with its count.
+    if (chosenLanguages.length == 1 && chosenFormats.isEmpty) {
+      return replace(t('{language} books', {'language': chosenLanguages.first}), SugamyaLanguage(chosenLanguages.first));
+    }
+    if (chosenFormats.length == 1 && chosenLanguages.isEmpty) {
+      return replace(t('{format} books', {'format': sugamyaFormatName(chosenFormats.first)}), SugamyaFormat(chosenFormats.first));
+    }
+    final q = SugamyaFiltered(languages: chosenLanguages, formats: chosenFormats);
+    replace(q.title, q);
+  }
+
   /// Search results leave out each book's format and language, and each format of a book is a
   /// separate entry, so the same title can appear more than once. Look each one up (a few at a
   /// time) and add its format and language, so the copies can be told apart.
@@ -287,6 +508,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
 
   String get _emptyText => switch (widget.query) {
         SugamyaLatest() => t('No books were added in the last 15 days.'),
+        SugamyaFiltered() => _filterDone ? t('The library has no books that match these filters.') : _filterProgress,
         SugamyaInFormat(:final label, :final terms) => _moreInFormat
             ? t('No {format} books found for {terms} yet. Choose More results to look further.', {'format': label, 'terms': terms})
             : t('No {format} books found for {terms}. The search looks in titles and authors.', {'format': label, 'terms': terms}),
@@ -326,7 +548,12 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
   @override
   Widget build(BuildContext context) {
     final query = widget.query;
-    final more = query is SugamyaInFormat ? _moreInFormat : _page * sugamyaPageSize < _total;
+    final more = query is SugamyaInFormat
+        ? _moreInFormat
+        : query is SugamyaFiltered
+            ? !_filterDone
+            : _page * sugamyaPageSize < _total;
+    final filters = query is SugamyaFiltered ? [...query.languages, ...query.formats.map(sugamyaFormatName)] : const <String>[];
     final format = query is SugamyaFormat ? sugamyaBrowseFormats.where((f) => f.name == query.name).firstOrNull : null;
     return Scaffold(
       appBar: AppBar(
@@ -337,6 +564,12 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
               tooltip: t('Search {format} books by title or author', {'format': format.label}),
               icon: const Icon(Icons.search),
               onPressed: () => _searchInFormat(format.name, format.label),
+            ),
+          if (!_isNames && query is! SugamyaInFormat)
+            IconButton(
+              tooltip: filters.isEmpty ? t('Filters') : t('Filters: {filters}', {'filters': filters.join(', ')}),
+              icon: const Icon(Icons.filter_list),
+              onPressed: _loading && _count == 0 ? null : _showFilters,
             ),
         ],
       ),

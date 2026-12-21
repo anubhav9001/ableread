@@ -224,9 +224,10 @@ const speech = new SpeechPlayer({
   finished: () => void onSpeechFinished(),
   word: onSpeechWord,
   missingVoice: (lang) => {
+    logVoices();
     const name = new Intl.DisplayNames([language()], { type: 'language' }).of(lang.split('-')[0]!) ?? lang;
     announce(
-      t('No Windows voice for {language}, so {language} passages may be skipped. To hear them, add {language} with Speech in Windows Settings, Time and language.', {
+      t('No Windows voice for {language} that AbleRead can use, so {language} passages may be skipped. AbleRead uses the voices in Windows Settings, Time and language, Speech. Voices added only for a screen reader or other programs can\'t be used yet.', {
         language: name,
       }),
     );
@@ -2867,9 +2868,20 @@ $('ui-set-voice').addEventListener('change', (e) => {
   speech.voice = settings.voice;
   saveSettings();
 });
+// The voices Windows gives AbleRead, in the log: testers' "no voice for English" reports need
+// to show which voices the app could see (voices used only by a screen reader don't count).
+let loggedVoices = '';
+function logVoices(): void {
+  const list = speechSynthesis.getVoices().map((v) => `${v.name} (${v.lang})`).join('; ');
+  if (list === loggedVoices) return;
+  loggedVoices = list;
+  log(`Voices: ${list || 'none'}`);
+}
 speechSynthesis.addEventListener('voiceschanged', () => {
+  logVoices();
   if ($<HTMLDialogElement>('ui-settings-dialog').open) fillVoices();
 });
+logVoices();
 $('ui-set-toc-depth').addEventListener('change', (e) => {
   settings.tocDepth = Number((e.target as HTMLSelectElement).value);
   saveSettings();

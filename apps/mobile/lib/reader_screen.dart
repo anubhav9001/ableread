@@ -582,6 +582,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   }
 
   Future<void> _stepPage(int direction) async {
+    // As on Windows: not "No next page", which sounds as if the end was reached.
+    if (!(_book?.hasPages ?? false)) return _announce(t('This book has no page numbers.'));
     if (_usesClips) {
       final r = await _bridge.call<Map<String, dynamic>>('clipNav', ['page', direction, _clipIndex, 0]);
       if (r == null) return _announce(direction > 0 ? t('No next page') : t('No previous page'));

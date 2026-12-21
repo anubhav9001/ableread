@@ -446,9 +446,15 @@ tc('RT-06', 'Fixes in 0.15.1 (retest)', W, 'Text', 'High', True, 'A book open pa
 tc('RT-07', 'Fixes in 0.15.1 (retest)', W, 'Text', 'Medium', True, 'Settings, Display: Highlight while reading aloud, By word.',
    '1. Play a book with the device voice.\n2. Change a display setting (text size), and Play again.\n3. Close and reopen the book, and Play again.',
    'The word being read is highlighted every time.')
-tc('RT-08', 'Fixes in 0.15.1 (retest)', W, 'Any', 'Medium', True, 'A book without page numbers. Toolbar with icons only (Settings).',
-   '1. Press Ctrl+Page Down.\n2. Tab through the toolbar buttons with NVDA.',
-   'It says "This book has no page numbers." Each toolbar button is read once, not twice.')
+tc('RT-08', 'Fixes in 0.15.1 (retest)', BOTH, 'Any', 'Medium', True, 'A book without page numbers (for example A Python Data Analyst\'s Toolkit). Windows: toolbar with icons only (Settings).',
+   '1. Windows: press Ctrl+Page Down, then Tab through the toolbar buttons with NVDA.\n2. Android: in More reading options, choose Next page; or set swipes to move by page and swipe.',
+   'It says "This book has no page numbers." On Windows, each toolbar button is read once, not twice.')
+tc('RT-09', 'Fixes in 0.15.1 (retest)', BOTH, 'Any', 'High', True, 'Signed in or not. Sugamya Pustakalaya open.',
+   '1. Choose Books by language, then Hindi.\n2. Open Filters (Android: the Filters button at the top; Windows: below the list), tick one format, for example DAISY audio, and choose Show books.\n3. Open Popular books, open Filters, and tick a language.',
+   'Each list shows only books in the ticked languages and formats, and says how many were found. The Filters lists say how many books of each language or format are in the list.')
+tc('RT-10', 'Fixes in 0.15.1 (retest)', W, 'Text', 'Medium', True, 'The Windows voice you usually use for English.',
+   '1. Open an English book and press Play.\n2. If AbleRead says there is no Windows voice for English, open Help, Open log folder, and find the line that starts with "Voices:".',
+   'English is read aloud. If not, the message says AbleRead uses the voices in Windows Settings, Time and language, Speech. Please send the "Voices:" line from the log, and the names of the English voices you have installed.')
 
 # New in 0.14.1: Start reading, online libraries, Settings tabs, Android menus
 tc('ST-01', 'Start reading (0.14.1)', W, 'Any', 'High', True, 'AbleRead open.',

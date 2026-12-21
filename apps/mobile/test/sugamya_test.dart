@@ -56,4 +56,30 @@ void main() {
       expect(sugamyaFormatReadable(f), isFalse);
     }
   });
+
+  group('filters', () {
+    SugamyaBook book(String language, String format) => SugamyaBook(
+        id: '1', title: 'T', author: 'A', publisher: '', synopsis: '', format: format, size: '', language: language, isbn: '');
+
+    test('reads the side with fewer books, and keeps the matches', () {
+      // Hindi (10,302) has fewer books than DAISY audio (19,449): read Hindi, keep DAISY audio.
+      final q = SugamyaFiltered(languages: const ['Hindi'], formats: const ['DAISY Audio Only']);
+      expect(q.sources.single, isA<SugamyaLanguage>());
+      expect(q.sources.single.path(1), 'language/Hindi/page/1/limit/20/format/xml');
+      expect(q.keep(book('Hindi', 'DAISY Audio Only')), isTrue);
+      expect(q.keep(book('Hindi', 'EPUB Text Only')), isFalse);
+      // EPUB text (8,399) has fewer than English (13,944): read the format.
+      final e = SugamyaFiltered(languages: const ['English'], formats: const ['EPUB Text Only']);
+      expect(e.sources.single, isA<SugamyaFormat>());
+      expect(e.title, 'English books in EPUB text');
+    });
+
+    test('within another list, that list is read', () {
+      const popular = SugamyaLatest();
+      final q = SugamyaFiltered(languages: const ['Urdu', 'Hindi'], formats: const [], within: popular, withinTitle: 'Latest books');
+      expect(q.sources.single, same(popular));
+      expect(q.title, 'Latest books: Urdu and Hindi books');
+      expect(q.keep(book('urdu', 'EPUB Text Only')), isTrue);
+    });
+  });
 }

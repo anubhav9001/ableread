@@ -163,17 +163,114 @@ bool isInSugamyaFormat(SugamyaBook book, String format) {
 /// books first, then braille, which Reader lists but can't open. The counts are from November 2026. As in the engine's
 /// SUGAMYA_BROWSE_FORMATS (desktop).
 /// A getter, so the labels are in the reader's language (name is the library's own, never translated).
-List<({String name, String label, String about})> get sugamyaBrowseFormats => [
-      (name: 'DAISY Audio Only', label: t('DAISY audio'), about: t('Recorded audio, about 19,000 books')),
-      (name: 'EPUB Text Only', label: t('EPUB text'), about: t('Text, ready in seconds, about 8,000 books')),
-      (name: 'Structured Epub without proofreading', label: t('Structured EPUB'), about: t('Text with headings, ready in seconds, about 1,700 books')),
-      (name: 'DAISY Text Only', label: t('DAISY text'), about: t('Text, about 800 books')),
-      (name: 'DAISY Multimedia', label: t('DAISY text and audio'), about: t('Text with recorded audio, about 350 books')),
-      (name: 'EPUB Audio', label: t('EPUB audio'), about: t('About 20 books')),
-      (name: 'EPUB with Media Overlay', label: t('EPUB text and audio'), about: t('Text with recorded audio, about 10 books')),
-      (name: 'Formatted Braille', label: t('Formatted braille'), about: t("About 1,200 books, for a braille display or embosser. AbleRead can't open braille files")),
-      (name: 'Braille with tactile', label: t('Braille with tactile graphics'), about: t("About 2 books. AbleRead can't open braille files")),
+List<({String name, String label, String about, int books})> get sugamyaBrowseFormats => [
+      (name: 'DAISY Audio Only', label: t('DAISY audio'), about: t('Recorded audio, about 19,000 books'), books: 19449),
+      (name: 'EPUB Text Only', label: t('EPUB text'), about: t('Text, ready in seconds, about 8,000 books'), books: 8399),
+      (name: 'Structured Epub without proofreading', label: t('Structured EPUB'), about: t('Text with headings, ready in seconds, about 1,700 books'), books: 1724),
+      (name: 'DAISY Text Only', label: t('DAISY text'), about: t('Text, about 800 books'), books: 789),
+      (name: 'DAISY Multimedia', label: t('DAISY text and audio'), about: t('Text with recorded audio, about 350 books'), books: 353),
+      (name: 'EPUB Audio', label: t('EPUB audio'), about: t('About 20 books'), books: 20),
+      (name: 'EPUB with Media Overlay', label: t('EPUB text and audio'), about: t('Text with recorded audio, about 10 books'), books: 9),
+      (name: 'Formatted Braille', label: t('Formatted braille'), about: t("About 1,200 books, for a braille display or embosser. AbleRead can't open braille files"), books: 1200),
+      (name: 'Braille with tactile', label: t('Braille with tactile graphics'), about: t("About 2 books. AbleRead can't open braille files"), books: 2),
     ];
+
+/// The label for a format name the library uses: AbleRead's own for the formats above.
+String sugamyaFormatName(String name) {
+  for (final f in sugamyaBrowseFormats) {
+    if (_norm(f.name) == _norm(name)) return f.label;
+  }
+  final other = sugamyaFormatLabel(name);
+  return other.isEmpty ? other : other[0].toUpperCase() + other.substring(1);
+}
+
+String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
+/// Languages the library has books in, most books first, as language/ names them (December
+/// 2026). Counts change. As SUGAMYA_LANGUAGES in the engine (desktop).
+const sugamyaLanguages = <({String name, int books})>[
+  (name: 'English', books: 13944),
+  (name: 'Hindi', books: 10302),
+  (name: 'Gujarati', books: 3501),
+  (name: 'Kannada', books: 2768),
+  (name: 'Punjabi', books: 290),
+  (name: 'Marathi', books: 236),
+  (name: 'Telugu', books: 230),
+  (name: 'Sanskrit', books: 226),
+  (name: 'Odia', books: 160),
+  (name: 'Tamil', books: 105),
+  (name: 'Malayalam', books: 65),
+  (name: 'Urdu', books: 36),
+  (name: 'Assamese', books: 25),
+  (name: 'Khasi', books: 17),
+  (name: 'Nepali', books: 9),
+  (name: 'Bengali', books: 8),
+  (name: 'Maithili', books: 6),
+  (name: 'French', books: 5),
+  (name: 'German', books: 4),
+  (name: 'Sindhi', books: 3),
+  (name: 'Kashmiri', books: 2),
+  (name: 'Bodo', books: 1),
+  (name: 'Dogri', books: 1),
+  (name: 'Konkani', books: 1),
+  (name: 'Spanish', books: 1),
+];
+
+/// Books in one language, by the name the library uses (see [sugamyaLanguages]).
+class SugamyaLanguage extends SugamyaQuery {
+  const SugamyaLanguage(this.name);
+  final String name;
+  @override
+  String path(int page) => 'language/${Uri.encodeComponent(name.trim())}/${_tail(page)}';
+}
+
+/// Whether a book is in one of [languages] and one of [formats] (an empty list allows any).
+bool matchesSugamyaFilters(SugamyaBook book, List<String> languages, List<String> formats) =>
+    (languages.isEmpty || languages.any((l) => _norm(l) == _norm(book.language))) &&
+    (formats.isEmpty || formats.any((f) => isInSugamyaFormat(book, f)));
+
+/// Books in the ticked languages and formats, or within another list ([within]) when there is
+/// one. The library has no call for both a language and a format, so AbleRead reads the side with
+/// fewer books in all, one list per language or format, and keeps the books that match the other
+/// side. As sugamyaFilterSources in the engine (desktop).
+class SugamyaFiltered extends SugamyaQuery {
+  const SugamyaFiltered({required this.languages, required this.formats, this.within, this.withinTitle = ''});
+  final List<String> languages;
+  final List<String> formats;
+  final SugamyaQuery? within;
+  final String withinTitle;
+
+  List<SugamyaQuery> get sources {
+    if (within != null) return [within!];
+    int count(Iterable<({String name, int books})> list, String name) =>
+        list.where((x) => _norm(x.name) == _norm(name)).firstOrNull?.books ?? 100000;
+    final formatCounts = sugamyaBrowseFormats.map((f) => (name: f.name, books: f.books));
+    final inLanguages = languages.fold(0, (n, l) => n + count(sugamyaLanguages, l));
+    final inFormats = formats.fold(0, (n, f) => n + count(formatCounts, f));
+    return formats.isNotEmpty && (languages.isEmpty || inFormats <= inLanguages)
+        ? [for (final f in formats) SugamyaFormat(f)]
+        : [for (final l in languages) SugamyaLanguage(l)];
+  }
+
+  bool keep(SugamyaBook book) => matchesSugamyaFilters(book, languages, formats);
+
+  /// "Hindi and Marathi books in DAISY audio and EPUB text", for the list's title.
+  String get title {
+    String list(List<String> items) => items.length < 2
+        ? (items.firstOrNull ?? '')
+        : t('{first} and {last}', {'first': items.sublist(0, items.length - 1).join(', '), 'last': items.last});
+    final formatNames = formats.map(sugamyaFormatName).toList();
+    final filters = formats.isEmpty
+        ? t('{languages} books', {'languages': list(languages)})
+        : languages.isEmpty
+            ? t('{formats} books', {'formats': list(formatNames)})
+            : t('{languages} books in {formats}', {'languages': list(languages), 'formats': list(formatNames)});
+    return within == null ? filters : t('{title}: {filters}', {'title': withinTitle, 'filters': filters});
+  }
+
+  @override
+  String path(int page) => throw UnsupportedError('Filtered books come from several lists; see sources.');
+}
 
 String _tail(int page) => 'page/$page/limit/$sugamyaPageSize/format/xml';
 
@@ -246,8 +343,8 @@ class SugamyaClient {
     return body;
   }
 
-  Future<SugamyaPage<SugamyaBook>> books(SugamyaQuery query, int page) async =>
-      parseSugamyaBooks(await _get(query.path(page)));
+  Future<SugamyaPage<SugamyaBook>> books(SugamyaQuery query, int page, {int limit = sugamyaPageSize}) async => parseSugamyaBooks(
+      await _get(limit == sugamyaPageSize ? query.path(page) : query.path(page).replaceFirst('/limit/$sugamyaPageSize/', '/limit/$limit/')));
 
   Future<SugamyaPage<String>> names(SugamyaNames query, int page) async =>
       parseSugamyaNames(await _get(query.path(page)));
