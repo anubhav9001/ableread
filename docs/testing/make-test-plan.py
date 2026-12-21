@@ -1,4 +1,4 @@
-"""AbleRead 0.15.0 test plan and test cases workbook."""
+"""AbleRead 0.15.1 test plan and test cases workbook."""
 import sys
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
@@ -34,20 +34,20 @@ ws.sheet_properties.tabColor = '17306B'
 ws.column_dimensions['A'].width = 28
 ws.column_dimensions['B'].width = 100
 rows = [
-    ('h1', 'AbleRead 0.15.0: test plan'),
+    ('h1', 'AbleRead 0.15.1: test plan'),
     ('p', 'Prepared by', 'Anubhav Mitra, Saksham'),
-    ('p', 'Version under test', 'AbleRead 0.15.0 (Android build 33), released 13 December 2026'),
-    ('p', 'Please return by', 'Monday 21 December 2026, or tell us if you need longer'),
+    ('p', 'Version under test', 'AbleRead 0.15.1 (Android build 34), released 21 December 2026'),
+    ('p', 'Please return by', 'Monday 28 December 2026, or tell us if you need longer'),
     ('h2', '1. Purpose'),
-    ('p', 'Why we test', 'This version adds swipe gestures for moving through a book (Android, and Windows touch screens and touchpads), actions on the Play button for TalkBack, and an App language setting, ready for translations. Almost every piece of text in both apps was changed to make translation possible, so we need to know that every screen, button and message still reads correctly. We have not yet received results for 0.14.0 or 0.14.1, so this plan includes all their test cases too: right-to-left languages, reading-aloud controls, highlights and notes, answers in exercises, the Start reading screen, fewer Tab stops in online libraries, Settings in tabs, and the grouped menus on Android.'),
+    ('p', 'Why we test', 'This version fixes the problems you reported in 0.15.0 (the RT rows: please check each one first), and adds search, sort, filters, tags, book details and covers to My books (the MB rows). 0.15.0 added swipe gestures for moving through a book (Android, and Windows touch screens and touchpads), actions on the Play button for TalkBack, and an App language setting, ready for translations. Almost every piece of text in both apps was changed to make translation possible, so we need to know that every screen, button and message still reads correctly. We have not yet received results for 0.14.0 or 0.14.1, so this plan includes all their test cases too: right-to-left languages, reading-aloud controls, highlights and notes, answers in exercises, the Start reading screen, fewer Tab stops in online libraries, Settings in tabs, and the grouped menus on Android.'),
     ('h2', '2. What to test'),
     ('p', 'In scope', 'Installing over your version; swipe gestures and TalkBack actions; App language and the text of every screen; the 0.14.1 changes (Start reading, online libraries, Settings tabs, Android menus and Settings); right-to-left languages; sleep timer, skip by seconds, go to a time and what is read aloud; a voice for each language; listening with the screen off (Android); highlights and notes; answering exercises; getting books; the reading modes; reading aloud; every navigation command; table of contents, bookmarks, Go back; screen reader mode on Windows; reading with TalkBack on Android; settings and display; eBraille; help and the app log.'),
-    ('p', 'If you have little time', 'Do these first, in this order: INS (install), TX (the text of every screen), GS (gestures), ST, OL and SE (0.14.1 changes), then the other green High rows. A short report on a few test cases is much more useful to us than none.'),
-    ('p', 'Most important this time', 'Test cases marked "Yes" in the column "New since 0.12.1" (green rows): everything new or changed in 0.13.0, 0.14.0, 0.14.1 and 0.15.0, none of which has been tested yet. Please do these first.'),
+    ('p', 'If you have little time', 'Do these first, in this order: INS (install), RT (the fixes for your reports), MB (My books), then TX (the text of every screen), GS (gestures), ST, OL and SE (0.14.1 changes), then the other green High rows. A short report on a few test cases is much more useful to us than none.'),
+    ('p', 'Most important this time', 'Test cases marked "Yes" in the column "New since 0.12.1" (green rows): everything new or changed in 0.13.0 to 0.15.1. If you already tested a green row in 0.15.0 and it passed, you don\'t need to test it again: mark it Pass and write "passed in 0.15.0".'),
     ('p', 'Not in scope', 'Other app languages: none is translated yet, so App language offers only English for now. Tactile graphics in eBraille PDFs and searching Sugamya by language: known limits, listed in the release notes.'),
     ('h2', '3. What you need'),
     ('p', 'Devices', 'A Windows 10 or 11 PC (64-bit), a Windows PC with an ARM processor if you have one, and/or an Android phone with Android 7 or later. You don\'t need all of them: test what you have.'),
-    ('p', 'Files', 'From Reader tester builds / 0.15.0 (Saksham OneDrive) or Reader experimental app / 0.15.0 (DAISY SharePoint): AbleRead-Setup-0.15.0.exe (Windows), AbleRead-Setup-0.15.0-arm64.exe (Windows on ARM), AbleRead-0.15.0.apk (Android). Sample books are in the Sample books folder. For gestures: a phone, or a Windows PC with a touch screen or precision touchpad.'),
+    ('p', 'Files', 'From Reader tester builds / 0.15.1 (Saksham OneDrive): AbleRead-Setup-0.15.1.exe (Windows), AbleRead-Setup-0.15.1-arm64.exe (Windows on ARM), AbleRead-0.15.1.apk (Android). Sample books are in the Sample books folder. For gestures: a phone, or a Windows PC with a touch screen or precision touchpad.'),
     ('p', 'Screen readers', 'NVDA (with and without the SentenceNav add-on if you use it), JAWS or Narrator on Windows; TalkBack on Android. Note which one you used on the "Tester details" sheet.'),
     ('p', 'Books', 'The sample books in the Sample books folder (Exercises, Languages and Structures samples, and an Urdu or Arabic book if you have one), at least one EPUB with headings and page numbers, one DAISY book (a Sugamya DAISY book is ideal), and if you can, an eBraille book and a book with recorded narration. Sugamya Pustakalaya books work well: for example The Making of Modern South Africa has page numbers.'),
     ('h2', '4. How to fill in this workbook'),
@@ -59,7 +59,7 @@ rows = [
     ('p', 'Step 6', 'The "Summary" sheet counts your results and new bugs as you go. You don\'t need to fill it in.'),
     ('p', 'Step 7', 'Reply to the tester mail with this workbook and the app log attached. Windows: Help, Open log folder, attach reader.log (and reader.old.log if there is one). Android: Help, Copy the app log, then paste it into the mail.'),
     ('p', 'Yellow cells', 'Only the yellow cells are for you to fill in. Everything else (the test cases themselves, the green rows, this plan and the summary) is locked so it can\'t be changed by mistake. You can still move to and read every cell with your screen reader; if you try to type in a locked cell, Excel says the cell is protected.'),
-    ('p', 'Green rows', 'New or changed since 0.12.1 (in 0.13.0, 0.14.0, 0.14.1 or 0.15.0), none tested yet. Please test these first. They are locked like the rest of the test text; only their yellow cells are for you.'),
+    ('p', 'Green rows', 'New or changed since 0.12.1 (in 0.13.0 to 0.15.1). Please test these first. They are locked like the rest of the test text; only their yellow cells are for you.'),
     ('p', 'Screen reader tip', 'In Excel, each sheet\'s first row holds the column names, and the test cases and new bugs are Excel tables, so NVDA and JAWS read the column name as you move across a row. Ctrl+Home goes to the top; Ctrl+Down Arrow goes to the last row; Ctrl+Page Down and Ctrl+Page Up move between sheets. Every cell can be read with the arrow keys, locked or not.'),
     ('h2', '5. Example of a filled-in row'),
     ('p', 'Test case', 'SR-08: Next page in screen reader mode, paused'),
@@ -107,8 +107,8 @@ details = [
     ('Date you tested', '', '8 December 2026'),
     ('Device and model', '', 'Surface Pro 7, ARM processor'),
     ('Windows or Android version', '', 'Windows 11 24H2'),
-    ('AbleRead file you installed', '', 'AbleRead-Setup-0.15.0-arm64.exe'),
-    ('Version shown in Help, About AbleRead (Android: bottom of My books)', '', '0.15.0'),
+    ('AbleRead file you installed', '', 'AbleRead-Setup-0.15.1-arm64.exe'),
+    ('Version shown in Help, About AbleRead (Android: bottom of My books)', '', '0.15.1'),
     ('Version you installed over', '', 'AbleRead 0.14.1'),
     ('Screen reader and version', '', 'NVDA 2026.3.2'),
     ('Screen reader add-ons', '', 'SentenceNav'),
@@ -133,11 +133,11 @@ def tc(id_, area, platform, mode, prio, new, pre, steps, expected):
 
 # Install and the new name
 tc('INS-01', 'Install and new name', W, 'Any', 'High', True, 'AbleRead 0.14.1, or Reader 0.12.1 or earlier, installed and closed.',
-   '1. Run AbleRead-Setup-0.15.0.exe (on an ARM PC, AbleRead-Setup-0.15.0-arm64.exe).\n2. If Windows warns, choose More info, then Run anyway.\n3. Wait for it to finish.',
+   '1. Run AbleRead-Setup-0.15.1.exe (on an ARM PC, AbleRead-Setup-0.15.1-arm64.exe).\n2. If Windows warns, choose More info, then Run anyway.\n3. Wait for it to finish.',
    'Installs without asking for administrator rights. The Start menu and desktop shortcuts are called AbleRead. The old Reader shortcuts are gone.')
 tc('INS-02', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
    '1. Open AbleRead from the Start menu.\n2. Listen to the window title.\n3. Open Help, About AbleRead.',
-   'The window is called AbleRead (with the book title when a book is open). About says "AbleRead version 0.15.0".')
+   'The window is called AbleRead (with the book title when a book is open). About says "AbleRead version 0.15.1".')
 tc('INS-03', 'Install and new name', W, 'Any', 'High', True, 'INS-01 done.',
    '1. Open My books (Ctrl+B).\n2. Open a book you were reading before.\n3. Open Bookmarks (Ctrl+Shift+B).',
    'All your books are listed. The book opens at the place you left it. Your bookmarks are still there.')
@@ -146,13 +146,13 @@ tc('INS-04', 'Install and new name', W, 'Any', 'Medium', True, 'You were signed 
    'You are still signed in; no password is asked for.')
 tc('INS-05', 'Install and new name', W, 'Any', 'Medium', True, 'INS-01 done.',
    '1. Open Windows Settings, Apps, Installed apps.\n2. Search for AbleRead, then for Reader.',
-   'One entry, "AbleRead 0.15.0". No separate Reader entry.')
+   'One entry, "AbleRead 0.15.1". No separate Reader entry.')
 tc('INS-06', 'Install and new name', A, 'Any', 'High', True, 'Reader installed on the phone.',
-   '1. Open AbleRead-0.15.0.apk and install it.\n2. If Play Protect warns, choose More details, then Install anyway.\n3. Find the app on the home screen or in the app list.',
+   '1. Open AbleRead-0.15.1.apk and install it.\n2. If Play Protect warns, choose More details, then Install anyway.\n3. Find the app on the home screen or in the app list.',
    'It installs over Reader (no second app). It is called AbleRead. Your books and places are kept.')
 tc('INS-07', 'Install and new name', A, 'Any', 'High', True, 'INS-06 done.',
    '1. Open AbleRead.\n2. Go to the bottom of My books.',
-   'The version shown is 0.15.0.')
+   'The version shown is 0.15.1.')
 tc('INS-08', 'Install and new name', BOTH, 'Any', 'Low', True, 'A sighted helper, if available.',
    '1. Ask a sighted helper to look at the app icon on the desktop, taskbar or home screen.',
    'The icon is a dark blue square with a white open book shaped like the letter A, braille dots, print lines, an amber dot and sound waves.')
@@ -176,6 +176,27 @@ tc('BK-05', 'Getting books', BOTH, 'Any', 'High', False, 'BK-04 done.',
 tc('BK-06', 'Getting books', BOTH, 'Any', 'Medium', False, 'At least two books in My books.',
    '1. Open My books.\n2. Find a book and remove it (Android: More options, Remove from phone).',
    'The book is removed; the others stay.')
+tc('MB-01', 'My books: find and organise', BOTH, 'Any', 'High', True, 'Five or more books in My books, from more than one place.',
+   '1. Open My books.\n2. Type part of a title or author in Search My books, and stop typing.\n3. Clear the search.',
+   'After you stop typing, the screen reader says how many books match ("2 of 8 books shown"). Only matching books are listed. Clearing shows them all again.')
+tc('MB-02', 'My books: find and organise', BOTH, 'Any', 'High', True, 'MB-01 done.',
+   '1. Sort by title, then author, then date added, then last read (Android: Sort and filter).\n2. Filter by a format, then a source, then Finished.\n3. Clear the filters.',
+   'The order changes each time. Each filter shows only the matching books, and the number shown is said. All books come back.')
+tc('MB-03', 'My books: find and organise', BOTH, 'Any', 'High', True, 'MB-01 done.',
+   '1. On a book, choose Tags (Android: More options, Tags).\n2. Type two new tags separated by a comma, and Save.\n3. Give a second book one of those tags.\n4. Filter by that tag.',
+   'The tags are saved and read in the book\'s line. The Tag filter lists them, and shows just the two books.')
+tc('MB-04', 'My books: find and organise', BOTH, 'Any', 'Medium', True, 'MB-01 done.',
+   '1. On a book, choose Book details (Windows: Alt+Enter; Android: More options, Book details).\n2. Read every line, then close it.',
+   'Title, author, language, format, source, dates, tags, finished, and the book\'s accessibility information (or that it has none) are read clearly. Focus returns to the same book.')
+tc('MB-05', 'My books: find and organise', BOTH, 'Any', 'Medium', True, 'A short book, such as the sample book.',
+   '1. Read the book aloud to its end.\n2. Open My books.\n3. On another book, choose Mark as finished, then Mark as not finished.',
+   'The book read to the end says "finished". Marking another book finished and not finished is said, and the focus stays where it was.')
+tc('MB-06', 'My books: find and organise', W, 'Text', 'High', True, 'MB-01 done. NVDA, JAWS or Narrator.',
+   '1. In My books, Tab from the search box through the fields to the books.\n2. Use Up, Down, Home and End.\n3. Tab once more.',
+   'The books are one Tab stop. Arrow keys move book by book, reading each title and details. The next Tab goes to Book details, Tags, Mark as finished and Remove, which act on the book you were on.')
+tc('MB-07', 'My books: find and organise', BOTH, 'Display', 'Medium', True, 'Books with covers (for example EPUB books from a publisher).',
+   '1. Choose Show as grid with covers.\n2. Move through the grid, open a book, and come back.\n3. Close and open AbleRead again.',
+   'Covers show where the book has one; others show their format. Screen readers still read each book\'s title and details. The grid view, search, sort and filters are remembered.')
 tc('BK-07', 'Getting books', BOTH, 'Any', 'Medium', False, 'A book open, part way through.',
    '1. Close the book (Windows: Ctrl+W; Android: More reading options, Close book).\n2. Open it again from My books.',
    'You return to My books. The book reopens at the same place.')
@@ -402,6 +423,32 @@ tc('FX-03', 'Fixes for your reports', W, 'Any', 'High', True, 'AbleRead open wit
 tc('FX-04', 'Fixes for your reports', W, 'Text', 'High', True, 'Two or more books in My books.',
    '1. Open a book.\n2. Open My books (Ctrl+B) and open another book.\n3. Do it again, back to the first book.',
    'Each time, the screen reader starts in the book text at the place you left it, not at the end of the window.')
+
+# Fixes in 0.15.1 for your 0.15.0 reports: please retest these first
+tc('RT-01', 'Fixes in 0.15.1 (retest)', BOTH, 'Audio', 'High', True, 'An audio-only DAISY book with long recordings (for example Turning Point).',
+   '1. Play for at least 20 seconds into a recording.\n2. Pause, wait, then Play.\n3. Do it a few times, with Ctrl+Space on Windows.',
+   'Play carries on from where you paused, not from the start of the recording. Each key press pauses or plays once. (Issue 43)')
+tc('RT-02', 'Fixes in 0.15.1 (retest)', W, 'Screen reader', 'High', True, 'Screen reader mode on. NVDA or JAWS. A book with a contents list.',
+   '1. Press Play and let it read for a while.\n2. Press Ctrl+T, then Escape.\n3. Read the current line (NVDA: Insert+Up Arrow).',
+   'The cursor is on the phrase being read, not where reading started, and reading goes on. (Issue 44, SR-11)')
+tc('RT-03', 'Fixes in 0.15.1 (retest)', W, 'Screen reader', 'High', True, 'Screen reader mode on. The Arabic sample books (The Fruit of Conflict, Sanaa in Space).',
+   '1. Move through the headings and picture descriptions.\n2. Look at which side they are on, or check with the screen reader\'s alignment.',
+   'Every Arabic heading and picture description is on the right, like the rest of the text. (Issues 36 and 42)')
+tc('RT-04', 'Fixes in 0.15.1 (retest)', W, 'Screen reader', 'High', True, 'Screen reader mode on. A precision touchpad.',
+   '1. In the book text, swipe sideways with two fingers.',
+   'Each swipe moves one step, as with screen reader mode off. (Issue 38)')
+tc('RT-05', 'Fixes in 0.15.1 (retest)', W, 'Any', 'High', True, 'A book open. NVDA.',
+   '1. Open Settings and move to a check box.\n2. Press Ctrl+Space.\n3. Close Settings, and press Play in screen reader mode.',
+   'Ctrl+Space plays or pauses without ticking the check box. When Play starts, NVDA does not read the phrase over the voice. (Issues 39 and 40)')
+tc('RT-06', 'Fixes in 0.15.1 (retest)', W, 'Text', 'High', True, 'A book open part way through a chapter.',
+   '1. Switch the reading mode (Text only, Text and audio), and screen reader mode on and off.\n2. Press Play.',
+   'The place stays where it was each time; Play starts there, not at the start of the chapter. (Issue 41)')
+tc('RT-07', 'Fixes in 0.15.1 (retest)', W, 'Text', 'Medium', True, 'Settings, Display: Highlight while reading aloud, By word.',
+   '1. Play a book with the device voice.\n2. Change a display setting (text size), and Play again.\n3. Close and reopen the book, and Play again.',
+   'The word being read is highlighted every time.')
+tc('RT-08', 'Fixes in 0.15.1 (retest)', W, 'Any', 'Medium', True, 'A book without page numbers. Toolbar with icons only (Settings).',
+   '1. Press Ctrl+Page Down.\n2. Tab through the toolbar buttons with NVDA.',
+   'It says "This book has no page numbers." Each toolbar button is read once, not twice.')
 
 # New in 0.14.1: Start reading, online libraries, Settings tabs, Android menus
 tc('ST-01', 'Start reading (0.14.1)', W, 'Any', 'High', True, 'AbleRead open.',
