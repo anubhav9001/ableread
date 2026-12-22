@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'announcer.dart';
+import 'app_theme.dart';
 import 'app_log.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
@@ -553,16 +554,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         ]),
       ),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(t('Try again'))),
-                ]),
-              ),
-            )
+          ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : requests == null
               ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
               : requests.isEmpty

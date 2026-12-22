@@ -23,7 +23,7 @@ import {
   type TextRef,
   languageDirection,
 } from '@ableread/engine';
-import type { BookInfo, Command, LanguageInfo, ReaderApi } from '../shared/api';
+import type { AppTheme, BookInfo, Command, LanguageInfo, ReaderApi } from '../shared/api';
 import { language, setLanguage, t, tp } from '../shared/i18n';
 import { translateDom } from './translate-dom';
 import {
@@ -689,7 +689,16 @@ function writePosition(): void {
   } catch {
     // Storage unavailable: the position is simply not remembered.
   }
+  // How far, for the progress bar in My books.
+  const percent = Math.round(percentThrough() ?? NaN);
+  if (book.libraryId && !Number.isNaN(percent) && percent !== sentPercent) {
+    sentPercent = percent;
+    void window.reader.updateLibrary(book.libraryId, { percent });
+  }
 }
+
+/** The progress My books was last given for the open book. */
+let sentPercent: number | undefined;
 
 /**
  * Saves the place within a second. A steady stream of moves (a screen reader reading on)
@@ -742,6 +751,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   plain.clear();
 
   book = info;
+  sentPercent = undefined;
   // The last book's paragraphs and place go with it: its chapters may have the same file names
   // (OEBPS/ch1.xhtml), and focus then went to a paragraph no longer on the page, leaving the
   // screen reader at the end of the window (issue 16).
@@ -907,7 +917,7 @@ function onTocKey(event: KeyboardEvent): void {
   switch (event.key) {
     case 'Escape':
       // Back to the book where it is now: where the voice is, if reading aloud (SR-11, issue 44).
-      if (showingPlain()) focusPlace();
+      if (showingPlain() || narrow.matches) focusPlace();
       else handled = false;
       break;
     case 'ArrowDown':
@@ -2155,6 +2165,18 @@ function setHighlightsShown(on: boolean): void {
   announce(on ? t('Highlights shown') : t('Highlights hidden. They are still kept, and listed with Control Shift H.'));
 }
 
+/** How far through the book the reader is, 0 to 100. */
+function percentThrough(): number | undefined {
+  if (!book) return undefined;
+  if (showingPlain() && plain.ready) return plain.percentThrough();
+  if (usesClips()) return timeline.duration > 0 ? (timeline.startOf(clipIndex) / timeline.duration) * 100 : undefined;
+  const at = book.readingOrder.findIndex((r) => r.path.toLowerCase() === view.currentPath?.toLowerCase());
+  if (at < 0) return undefined;
+  const blocks = docBlocks();
+  const within = blocks.length ? blockIndexFor(blocks, place ?? view.current) / blocks.length : 0;
+  return ((at + within) / book.readingOrder.length) * 100;
+}
+
 /** Where the reader is, for a highlight's place in the list. */
 function whereNow(): string {
   const { heading, page, time } = location();
@@ -2387,16 +2409,7 @@ function whereAmISections(): InfoSection[] {
     ? order.findIndex((r) => r.path.toLowerCase() === book!.narration[clipIndex]?.text?.path.toLowerCase())
     : order.findIndex((r) => r.path.toLowerCase() === view.currentPath?.toLowerCase());
   const lastPage = book.pageList.at(-1)?.label;
-  let percent: number | undefined;
-  if (showingPlain() && plain.ready) {
-    percent = plain.percentThrough();
-  } else if (usesClips() && timeline.duration > 0) {
-    percent = (timeline.startOf(clipIndex) / timeline.duration) * 100;
-  } else if (sectionAt >= 0) {
-    const blocks = docBlocks();
-    const within = blocks.length ? blockIndexFor(blocks, place ?? view.current) / blocks.length : 0;
-    percent = ((sectionAt + within) / order.length) * 100;
-  }
+  const percent = percentThrough();
   const elapsed = usesClips() && timeline.duration > 0 ? timeline.startOf(clipIndex) : undefined;
   const left = elapsed === undefined ? undefined : timeline.duration - elapsed;
   const stats = readingStats.current();
@@ -2492,6 +2505,7 @@ const ICONS: Record<string, string> = {
   'prev-phrase': 'M6 6v12M18 6l-9 6 9 6z',
   'next-phrase': 'M18 6v12M6 6l9 6-9 6z',
   'next-heading': 'M5 20h14M12 4v12M7 11l5 5 5-5',
+  contents: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   goto: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
 };
 
@@ -2533,6 +2547,7 @@ function showSettings(): void {
   $<HTMLInputElement>('ui-set-read-notes').checked = settings.readAloud.notes;
   $<HTMLInputElement>('ui-set-read-sidebars').checked = settings.readAloud.sidebars;
   $<HTMLInputElement>('ui-set-read-pictures').checked = settings.readAloud.pictures;
+  void window.reader.getTheme().then((theme) => ($<HTMLSelectElement>('ui-set-theme').value = theme));
   display.refresh();
   openDialog(dialog, () => $('ui-settings-title'));
 }
@@ -2562,7 +2577,35 @@ async function showAbout(): Promise<void> {
   openDialog(dialog, () => $('ui-about-title'));
 }
 
+/**
+ * In a narrow or zoomed-in window the contents would squeeze the book's text into a thin column
+ * (WCAG 1.4.10), so they are folded away (styles.css) and open over the text while in use.
+ */
+const narrow = window.matchMedia('(max-width: 52em)');
+let boxCovered = false;
+function showContents(open: boolean): void {
+  if (open === document.body.classList.contains('toc-open')) return;
+  document.body.classList.toggle('toc-open', open);
+  // The Windows text box is drawn above the page, so it makes way for the contents.
+  if (open && narrow.matches) {
+    nativeHost?.cover(true);
+    boxCovered = true;
+  } else if (!open && boxCovered) {
+    boxCovered = false;
+    nativeHost?.cover(false);
+  }
+}
+ui.toc.addEventListener('focusout', (e) => {
+  // Not when the whole window loses focus: the contents are still there on coming back.
+  if (document.hasFocus() && !ui.toc.contains(e.relatedTarget as Node | null)) showContents(false);
+});
+// The panel is hidden when narrow, so make sure the keyboard isn't left inside it.
+narrow.addEventListener('change', () => {
+  if (narrow.matches && ui.toc.contains(document.activeElement)) showContents(true);
+});
+
 function focusToc(): void {
+  showContents(true);
   const current = tocItems.findIndex(({ el }) => el.getAttribute('aria-current') === 'location');
   if (tocItems.length) focusTocItem(current >= 0 ? current : 0);
   else ui.toc.focus();
@@ -2700,6 +2743,7 @@ function labelToolbar(): void {
     [ui.nextPhrase, t('Next phrase'), 'next-phrase'],
     [ui.nextHeading, t('Next heading'), 'next-heading'],
     [ui.goto, t('Go to page'), 'goto'],
+    [$<HTMLButtonElement>('ui-contents'), t('Contents'), 'contents'],
   ] as const) {
     setButton(button, label, icon);
   }
@@ -2740,7 +2784,7 @@ applyToolbarText();
 // The toolbar is one Tab stop; Left and Right (and Home, End) move between its buttons.
 {
   const toolbar = $('ui-library').parentElement!;
-  const tools = () => [...toolbar.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled);
+  const tools = () => [...toolbar.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled && b.offsetParent !== null);
   const current = (b: HTMLButtonElement) => {
     for (const t of tools()) t.tabIndex = t === b ? 0 : -1;
   };
@@ -2769,6 +2813,7 @@ $('ui-set-native').addEventListener('change', (e) => {
   saveSettings();
   void chooseTextBox();
 });
+$('ui-set-theme').addEventListener('change', (e) => void window.reader.setTheme((e.target as HTMLSelectElement).value as AppTheme));
 $('ui-set-open-last').addEventListener('change', (e) => {
   settings.openLast = (e.target as HTMLInputElement).checked;
   saveSettings();
@@ -2900,6 +2945,7 @@ $('ui-start-open').addEventListener('click', () => handle('open'));
 $('ui-start-catalogs').addEventListener('click', () => handle('catalogs'));
 $('ui-start-library').addEventListener('click', () => handle('library'));
 $('ui-start-sample').addEventListener('click', () => void openSample());
+$('ui-contents').addEventListener('click', () => handle('focus-toc'));
 ui.play.addEventListener('click', () => handle('toggle-play'));
 ui.prevHeading.addEventListener('click', () => handle('prev-heading'));
 ui.prevPhrase.addEventListener('click', () => handle('prev-phrase'));
@@ -2940,6 +2986,9 @@ window.readerDebug = {
     caretLine: plain.ready ? plain.lineAt(plain.caret).slice(0, 60) : undefined,
   }),
 };
+
+// The theme changed (Windows' or Settings): the Windows text box takes the page's new colours.
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => nativeHost?.restyle());
 
 void chooseTextBox();
 

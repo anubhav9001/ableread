@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'announcer.dart';
+import 'app_theme.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
 import 'i18n.dart';
@@ -185,26 +186,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ),
       bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () {
-                        setState(() => _error = null);
-                        _load(widget.url);
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: Text(t('Try again')),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: () {
+                setState(() => _error = null);
+                _load(widget.url);
+              })
           : feed == null
               ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
               : download != null

@@ -623,6 +623,11 @@ const methods = {
     displaySettings = normalizeDisplay(value);
     showDisplay();
   },
+
+  /** The app's theme, for the book's "Follow the app" colours. */
+  theme(dark: boolean) {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  },
 };
 
 async function useView(textOnly: boolean) {

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
 import 'book_store.dart';
 import 'i18n.dart';
 import 'info_screen.dart';
@@ -119,8 +120,17 @@ class BookCover extends StatelessWidget {
     final file = cover == null ? null : File(p.joinAll([store.folder(book.id).path, ...cover.split('/')]));
     final placeholder = Container(
       alignment: Alignment.center,
-      decoration: BoxDecoration(border: Border.all(color: theme.colorScheme.outline)),
-      child: Text(formatLabels[book.format] ?? '', textAlign: TextAlign.center, style: theme.textTheme.labelSmall),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        border: Border.all(color: theme.colorScheme.outline),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      // The short name (DAISY, not DAISY 2.02), made to fit the cover's width.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text((formatLabels[book.format] ?? '').split(' ').first, style: theme.textTheme.labelSmall),
+      ),
     );
     return ExcludeSemantics(
       child: SizedBox(
@@ -280,11 +290,45 @@ Widget bookDetailsScreen(BuildContext context, StoredBook book) {
   ]);
 }
 
-/// One line about a book under its title: author, format, finished, tags.
+/// "Finished", "38% read" or "New"; empty when AbleRead doesn't know yet.
+String bookStateText(StoredBook book) => switch (book) {
+      StoredBook(finished: true) => t('Finished'),
+      StoredBook(percent: null) => '',
+      StoredBook(percent: 0) => t('New'),
+      StoredBook(:final percent) => t('{percent}% read', {'percent': percent}),
+    };
+
+/// How far a book has been read: a bar and the words, or a tick when it is finished.
+class BookProgress extends StatelessWidget {
+  const BookProgress({super.key, required this.book});
+
+  final StoredBook book;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final words = Text(bookStateText(book),
+        style: Theme.of(context).textTheme.bodySmall!.copyWith(fontWeight: FontWeight.w600, color: book.finished ? scheme.tertiary : scheme.onSurface));
+    if (book.finished) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        ExcludeSemantics(child: Icon(Icons.check, size: 18, color: scheme.tertiary)),
+        const SizedBox(width: 4),
+        Flexible(child: words),
+      ]);
+    }
+    if ((book.percent ?? 0) == 0) return words;
+    // The bar gives way to the words at large text sizes.
+    return Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      SizedBox(width: 110, child: OutlinedProgress(value: book.percent! / 100)),
+      words,
+    ]);
+  }
+}
+
+/// One line about a book under its title: author, format, tags. How far it is read is beside it (BookProgress).
 String bookDetailLine(StoredBook book) => [
       if (book.authors.isNotEmpty) t('By {authors}', {'authors': book.authors.join(', ')}),
       ?formatLabels[book.format],
-      if (book.finished) t('finished'),
       if (book.tags.isNotEmpty) t('tags: {tags}', {'tags': book.tags.join(', ')}),
     ].join('. ');
 
@@ -300,6 +344,7 @@ class BookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final detail = bookDetailLine(book);
+    final state = bookStateText(book);
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -308,7 +353,7 @@ class BookCard extends StatelessWidget {
             onTap: onOpen,
             child: Semantics(
               button: true,
-              label: [book.title, if (detail.isNotEmpty) detail].join('. '),
+              label: [book.title, if (detail.isNotEmpty) detail, if (state.isNotEmpty) state].join('. '),
               excludeSemantics: true,
               child: Padding(
                 padding: const EdgeInsets.all(8),
@@ -317,6 +362,7 @@ class BookCard extends StatelessWidget {
                     Expanded(child: Center(child: BookCover(store: store, book: book, width: 110, height: 156))),
                     const SizedBox(height: 6),
                     BookText(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                    if (state.isNotEmpty) ...[const SizedBox(height: 4), BookProgress(book: book)],
                   ],
                 ),
               ),

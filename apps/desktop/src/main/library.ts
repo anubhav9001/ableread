@@ -17,6 +17,8 @@ interface StoredEntry {
   source?: BookSource;
   tags?: string[];
   finished?: boolean;
+  /** How far through the book the reader is, 0 to 100; missing until the book is next read. */
+  percent?: number;
   language?: string;
   publisher?: string;
   narrators?: string[];
@@ -102,7 +104,7 @@ export class Library {
     source?: BookSource,
     cover?: () => Promise<Uint8Array | undefined>,
     makeCover?: CoverMaker,
-  ): Promise<void> {
+  ): Promise<string> {
     await this.load();
     const now = Date.now();
     const existing = this.entries.find((e) => e.file === file);
@@ -142,6 +144,7 @@ export class Library {
       }
     }
     await this.save();
+    return entry.id;
   }
 
   /** Most recently read first. */
@@ -161,6 +164,7 @@ export class Library {
         source: e.source ?? (e.downloaded ? undefined : 'device'),
         tags: e.tags ?? [],
         finished: e.finished ?? false,
+        percent: e.percent,
         language: e.language,
         publisher: e.publisher,
         narrators: e.narrators ?? [],
@@ -179,13 +183,14 @@ export class Library {
     }
   }
 
-  /** Changes a book's tags or finished mark. */
+  /** Changes a book's tags, finished mark or how far it has been read. */
   async update(id: string, patch: LibraryPatch): Promise<void> {
     await this.load();
     const entry = this.entries.find((e) => e.id === id);
     if (!entry) return;
     if (patch.tags) entry.tags = [...new Set(patch.tags.map((t) => t.trim()).filter(Boolean))];
     if (patch.finished !== undefined) entry.finished = patch.finished;
+    if (patch.percent !== undefined && Number.isFinite(patch.percent)) entry.percent = Math.min(100, Math.max(0, Math.round(patch.percent)));
     await this.save();
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
 import 'display_settings.dart';
 import 'i18n.dart';
 import 'scrolling_page.dart';
@@ -183,6 +184,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (choice != null && choice != languageChoice) await chooseLanguage(choice);
   }
 
+  String _themeLabel(ThemeMode mode) => switch (mode) {
+        ThemeMode.system => t('Same as the phone'),
+        ThemeMode.light => t('Light'),
+        ThemeMode.dark => t('Dark'),
+      };
+
+  Future<void> _chooseTheme() async {
+    final mode = await _choose(t('App theme'), [for (final m in ThemeMode.values) (m, _themeLabel(m))], appThemeMode.value);
+    if (mode != null) await chooseTheme(mode);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _chooseSpeed() async {
     final r = await _choose(t('Reading speed'), [for (final r in AppSettings.rates) (r, AppSettings.speedLabel(r))], _s.rate);
     if (r != null) setState(() => _s.rate = r);
@@ -258,7 +271,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+              Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium!.copyWith(color: Theme.of(context).colorScheme.primary))),
               if (about != null) Text(about, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
@@ -362,6 +375,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (by != null) setState(() => _s.swipeMovesBy = by);
               },
             ),
+          section(t('Appearance')),
+          ListTile(title: Text(t('App theme')), subtitle: Text(_themeLabel(appThemeMode.value)), onTap: _chooseTheme),
           section(t('Language')),
           ListTile(
             title: Text(t('App language')),

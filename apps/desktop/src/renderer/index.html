@@ -16,10 +16,15 @@
     <div id="ui-menubar" class="ui-menubar" role="menubar" aria-label="Menu bar"></div>
     <a class="skip-link" href="#ui-text">Skip to book text</a>
     <header class="ui-header">
-      <div>
+      <div class="ui-appbar">
+        <!-- For the eye only: the window's title already says the app's name. -->
+        <span class="ui-brand" aria-hidden="true"><img src="logo.svg" alt="" width="36" height="36" /><span>AbleRead <span>by Saksham</span></span></span>
+        <div class="ui-book-title">
         <h1 id="ui-title" dir="auto">No book open</h1>
         <p id="ui-meta">Open a book to start: the buttons below, or Control O to open a book, Control B for My books.</p>
+        </div>
       </div>
+      <div class="ui-toolbar-row">
       <div class="ui-controls" role="toolbar" aria-label="Reading controls">
         <button id="ui-library" type="button" aria-keyshortcuts="Control+B">My books</button>
         <button id="ui-open" type="button" aria-keyshortcuts="Control+O">Open book</button>
@@ -31,6 +36,7 @@
         <button id="ui-next-phrase" type="button" aria-keyshortcuts="Alt+ArrowRight">Next phrase</button>
         <button id="ui-next-heading" type="button" aria-keyshortcuts="Alt+ArrowDown">Next heading</button>
         <button id="ui-goto" type="button" aria-keyshortcuts="Control+G">Go to page</button>
+        <button id="ui-contents" type="button" aria-keyshortcuts="Control+T">Contents</button>
       </div>
       <fieldset id="ui-modes" class="ui-modes">
         <legend>Reading mode</legend>
@@ -40,6 +46,7 @@
         <span class="ui-modes-divider" aria-hidden="true"></span>
         <label><input id="ui-sr-mode" type="checkbox" aria-keyshortcuts="Control+Shift+R" /> Screen reader mode (plain text)</label>
       </fieldset>
+      </div>
     </header>
     <div class="ui-layout">
       <nav id="ui-toc" aria-labelledby="ui-toc-heading" tabindex="-1">
@@ -51,10 +58,10 @@
           <h2 id="ui-start-heading">Start reading</h2>
           <p>Choose where your book comes from.</p>
           <div class="ui-start-actions">
-            <button id="ui-start-open" type="button" aria-keyshortcuts="Control+O">Open a book on this computer<span>EPUB, DAISY or eBraille (Control O)</span></button>
-            <button id="ui-start-catalogs" type="button" aria-keyshortcuts="Control+L">Find a book in an online library<span>Sugamya Pustakalaya or Project Gutenberg (Control L)</span></button>
-            <button id="ui-start-library" type="button" aria-keyshortcuts="Control+B">My books<span>Books you have opened before (Control B)</span></button>
-            <button id="ui-start-sample" type="button">Try a sample book<span>A short book with text and recorded audio</span></button>
+            <button id="ui-start-open" type="button" aria-keyshortcuts="Control+O"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 9h18"/></svg>Open a book on this computer<span>EPUB, DAISY or eBraille (Control O)</span></button>
+            <button id="ui-start-catalogs" type="button" class="primary" aria-keyshortcuts="Control+L"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/></svg>Find a book in an online library<span>Sugamya Pustakalaya or Project Gutenberg (Control L)</span></button>
+            <button id="ui-start-library" type="button" aria-keyshortcuts="Control+B"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h3v16H4zM10 4h3v16h-3zM15.5 5l2.9-.8 3.6 15-2.9.8z"/></svg>My books<span>Books you have opened before (Control B)</span></button>
+            <button id="ui-start-sample" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/></svg>Try a sample book<span>A short book with text and recorded audio</span></button>
           </div>
         </section>
         <section class="ui-now" aria-labelledby="ui-now-label">
@@ -292,6 +299,12 @@
         </fieldset>
         <fieldset>
           <legend>Appearance</legend>
+          <label for="ui-set-theme">App theme</label>
+          <select id="ui-set-theme">
+            <option value="system">Same as Windows</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
           <label class="ui-check"><input id="ui-set-toolbar-text" type="checkbox" /> Show text on toolbar buttons (otherwise icons only)</label>
         </fieldset>
       </div>

@@ -6,6 +6,8 @@ const api: ReaderApi = {
   openSampleBook: () => ipcRenderer.invoke('open-sample-book'),
   getLanguage: () => ipcRenderer.invoke('language-get'),
   setLanguage: (choice: string) => ipcRenderer.invoke('language-set', choice),
+  getTheme: () => ipcRenderer.invoke('theme-get'),
+  setTheme: (choice) => ipcRenderer.invoke('theme-set', choice),
   fetchCatalog: (url) => ipcRenderer.invoke('catalog-fetch', url),
   fetchSugamya: (path) => ipcRenderer.invoke('sugamya-fetch', path),
   sugamya: {

@@ -1,5 +1,5 @@
 import type { BookInfo, BookSource, LibraryEntry, ReaderApi } from '../shared/api';
-import { language, t } from '../shared/i18n';
+import { language, t, tp } from '../shared/i18n';
 import { openDialog } from './open-dialog';
 import { sayStatus } from './status-speech';
 
@@ -245,6 +245,7 @@ export class LibraryView {
     ] as const) {
       button.type = 'button';
       button.textContent = label;
+      button.classList.toggle('danger', button === this.remove);
       if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut);
       button.addEventListener('click', act);
       this.actions.append(button);
@@ -318,7 +319,7 @@ export class LibraryView {
     const filtered = shown.length < total;
     const count = filtered
       ? t('{shown} of {total} books shown.', { shown: shown.length, total })
-      : t('{total} books.', { total });
+      : tp('{count} book.', '{count} books.', total);
 
     if (shown.length) {
       // Not again if they are already there: moving the buttons would lose the keyboard on them.
@@ -352,7 +353,7 @@ export class LibraryView {
       img.loading = 'lazy';
       cover.append(img);
     } else {
-      cover.textContent = FORMAT_LABELS[entry.format];
+      cover.textContent = FORMAT_LABELS[entry.format].replace(/ .*/, '');
     }
 
     const text = document.createElement('span');
@@ -366,7 +367,6 @@ export class LibraryView {
     detail.textContent = [
       entry.authors.length ? t('By {authors}', { authors: entry.authors.join(', ') }) : '',
       FORMAT_LABELS[entry.format],
-      entry.finished ? t('finished') : '',
       entry.tags.length ? t('tags: {tags}', { tags: entry.tags.join(', ') }) : '',
       t('last read {date}', { date: dateFormat().format(entry.lastOpened) }),
       entry.missing ? t('file not found') : '',
@@ -374,10 +374,34 @@ export class LibraryView {
       .filter(Boolean)
       .join('. ');
     text.append(title, detail);
+    const state = this.renderState(entry);
+    if (state) text.append(state);
     open.append(cover, text);
     open.addEventListener('click', () => void this.openEntry(entry));
     li.append(open);
     return li;
+  }
+
+  /** How far the book has been read: words, and a bar that only repeats them (hidden from screen readers). */
+  private renderState(entry: LibraryEntry): HTMLElement | undefined {
+    const { finished, percent } = entry;
+    if (!finished && percent === undefined) return undefined;
+    const state = document.createElement('span');
+    state.className = 'library-state';
+    state.classList.toggle('finished', finished);
+    if (!finished && percent) {
+      const bar = document.createElement('span');
+      bar.className = 'library-progress';
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('span');
+      fill.style.width = `${percent}%`;
+      bar.append(fill);
+      state.append(bar);
+    }
+    const words = document.createElement('span');
+    words.textContent = finished ? t('Finished') : percent ? t('{percent}% read', { percent }) : t('New');
+    state.append(words);
+    return state;
   }
 
   private items(): HTMLElement[] {
@@ -392,6 +416,7 @@ export class LibraryView {
   private updateTabStop(): void {
     for (const li of this.items()) {
       li.querySelector<HTMLButtonElement>('.library-open')!.tabIndex = li.dataset.id === this.current ? 0 : -1;
+      li.classList.toggle('current', li.dataset.id === this.current);
     }
     const entry = this.currentEntry();
     if (!entry) return;

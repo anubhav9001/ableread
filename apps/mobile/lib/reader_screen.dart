@@ -1,4 +1,5 @@
 import 'app_log.dart';
+import 'app_theme.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -77,6 +78,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   bool _gesturesSent = false;
   Map<String, bool> _readAloud = const {};
   bool _playing = false;
+  bool? _pageDark;
   String _heading = '';
   String _page = '';
   String _time = '';
@@ -124,6 +126,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       _speech.voice = settings.voice;
       await _speech.setRate(_rate);
       await _bridge.call('display', [settings.display]);
+      if (mounted) await _bridge.call('theme', [_pageDark = Theme.of(context).brightness == Brightness.dark]);
       await _bridge.call('readAloud', [_readAloud]);
       final opened =
           await _bridge.call<Map<String, dynamic>>('open', [widget.server.bookUrl(widget.book.id), files, _textOnly, settings.brailleAsPrint]);
@@ -339,13 +342,39 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     return raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
   }
 
+  /// How far through the book the reader is, 0 to 100, as Where am I says.
+  double? _percentThrough() {
+    final book = _book;
+    if (book == null) return null;
+    if (_usesClips) {
+      return book.duration > 0 && _clipIndex < book.clipStarts.length ? book.clipStarts[_clipIndex] / book.duration * 100 : null;
+    }
+    final doc = _doc;
+    final section = doc == null ? -1 : book.readingOrder.indexWhere((r) => r.toLowerCase() == doc.path.toLowerCase());
+    if (doc == null || section < 0) return null;
+    return (section + (doc.blocks.isEmpty ? 0.0 : doc.index / doc.blocks.length)) / book.readingOrder.length * 100;
+  }
+
+  /// The progress in My books has changed since it was last written.
+  bool _percentChanged = false;
+
   void _scheduleSave() {
+    // Straight away, so My books is right however soon the reader goes back to it.
+    final percent = _percentThrough()?.round().clamp(0, 100);
+    if (percent != null && percent != widget.book.percent) {
+      widget.book.percent = percent;
+      _percentChanged = true;
+    }
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 1), _save);
   }
 
   Future<void> _save() async {
     if (_book == null) return;
+    if (_percentChanged) {
+      _percentChanged = false;
+      unawaited(widget.store.save());
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         _positionKey, jsonEncode({'mode': _mode.name, 'clipIndex': _clipIndex, 'docPath': _doc?.path, 'block': _doc?.index}));
@@ -1399,6 +1428,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final book = _book;
     // Swipes on or off as the book opens and as TalkBack is turned on or off.
     MediaQuery.of(context).accessibleNavigation;
+    // The page follows the app's theme, which may not be the phone's.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (book != null && dark != _pageDark) unawaited(_bridge.call('theme', [_pageDark = dark]));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _applyGestures();
     });
@@ -1423,7 +1455,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ],
       ),
       body: Listener(onPointerDown: (_) => _stats.active(), child: _error != null
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
+          ? ErrorPanel(message: _error!)
           : Column(
               children: [
                 if (book != null) _modeSelector(book),

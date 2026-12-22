@@ -18,6 +18,7 @@ class StoredBook {
     this.source = 'device',
     List<String>? tags,
     this.finished = false,
+    this.percent,
     this.format,
     this.language,
     this.publisher,
@@ -39,6 +40,7 @@ class StoredBook {
       source: json['source'] as String? ?? 'device',
       tags: strings('tags'),
       finished: json['finished'] == true,
+      percent: (json['percent'] as num?)?.round(),
       format: json['format'] as String?,
       language: json['language'] as String?,
       publisher: json['publisher'] as String?,
@@ -66,6 +68,9 @@ class StoredBook {
   /// Read to the end, or marked finished.
   bool finished;
 
+  /// How far through the book the reader is, 0 to 100; null for books not read since AbleRead kept this.
+  int? percent;
+
   /// What the book is and says about itself, kept when it is opened (null until then).
   String? format;
   String? language;
@@ -88,6 +93,7 @@ class StoredBook {
         'source': source,
         'tags': tags,
         'finished': finished,
+        'percent': ?percent,
         'format': ?format,
         'language': ?language,
         'publisher': ?publisher,
@@ -156,7 +162,7 @@ class BookStore {
       rethrow;
     }
     final book =
-        StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source);
+        StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source, percent: 0);
     books.insert(0, book);
     await save();
     return book;

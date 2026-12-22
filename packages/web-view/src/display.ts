@@ -195,6 +195,8 @@ export function displayCss(scope: string, s: DisplaySettings, base: number, pad 
   // The line length, as side margins that keep the text in a centred column.
   const width = s.width === 'narrow' ? '34em' : normalWidth;
   const side = s.width === 'full' ? pad : `max(${pad}, calc((100% - ${width}) / 2))`;
+  // The same width, for a page drawn behind the text (the desktop app's paper column).
+  rules.push(`${scope} { --text-width: ${s.width === 'full' ? '100%' : width}; }`);
   rules.push(`${scope} { padding-left: ${side} !important; padding-right: ${side} !important; }`);
   const colours = displayColours(s);
   if (colours) {
@@ -220,6 +222,14 @@ export function displayCss(scope: string, s: DisplaySettings, base: number, pad 
     : 'background-color: transparent !important; color: inherit !important; text-decoration: underline 3px !important; text-underline-offset: 3px;';
   if (s.highlight === 'phrase') {
     rules.push(`${scope} .current-phrase, ${scope} .current-phrase * { ${look} }`);
+    // Pale yellow on white is only 1.3:1, so the phrase is marked by a dark line too: under words
+    // inside a line, and at the start edge of a whole paragraph (a line under all of it is hard to read).
+    if (mark) {
+      const inline = ':is(span, a, em, strong, i, b, u, small, cite, q)';
+      rules.push(`${scope} ${inline}.current-phrase { text-decoration: underline 2px #8a4f00 !important; text-underline-offset: 4px; }`);
+      rules.push(`${scope} .current-phrase:not(${inline}) { box-shadow: -6px 0 0 #8a4f00; }`);
+      rules.push(`${scope} .current-phrase:not(${inline}):dir(rtl) { box-shadow: 6px 0 0 #8a4f00; }`);
+    }
     if (!mark) rules.push(`${scope} .current-phrase { outline: none !important; }`);
   } else {
     // The phrase stays marked only by a thin outline, so a sighted helper sees where reading is.

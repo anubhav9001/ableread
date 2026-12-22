@@ -15,6 +15,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ableread/about_screen.dart';
+import 'package:ableread/app_theme.dart';
 import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
 import 'package:ableread/display_settings.dart';
@@ -55,8 +56,8 @@ late CatalogClient _catalog;
 Future<BookStore> _storeWithBooks(Directory root) async {
   await root.create(recursive: true);
   await File(p.join(root.path, 'books.json')).writeAsString(jsonEncode([
-    {'id': '1', 'title': 'The Making of Modern South Africa', 'authors': <String>[], 'addedAt': '2026-12-01T10:00:00.000'},
-    {'id': '2', 'title': 'Gitanjali', 'authors': ['Rabindranath Tagore'], 'addedAt': '2026-12-02T10:00:00.000'},
+    {'id': '1', 'title': 'The Making of Modern South Africa', 'authors': <String>[], 'addedAt': '2026-12-01T10:00:00.000', 'format': 'daisy202', 'percent': 38},
+    {'id': '2', 'title': 'Gitanjali', 'authors': ['Rabindranath Tagore'], 'addedAt': '2026-12-02T10:00:00.000', 'format': 'epub', 'finished': true},
   ]));
   return BookStore.open(root);
 }
@@ -89,6 +90,14 @@ Future<void> _meetsGuidelines(WidgetTester tester) async {
 final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester)?)>{
   'My books, empty': (() => LibraryScreen(store: _emptyStore, server: _server), null),
   'My books, with books': (() => LibraryScreen(store: _store, server: _server), null),
+  'My books, grid': (
+    () => LibraryScreen(store: _store, server: _server),
+    (tester) async {
+      await tester.tap(find.byTooltip('Show as grid with covers'));
+      await tester.pumpAndSettle();
+    }
+  ),
+  'An error panel': (() => Scaffold(body: ErrorPanel(message: 'No connection.', retryLabel: 'Try again', onRetry: () {})), null),
   'Online libraries': (
     () => LibraryScreen(store: _store, server: _server),
     (tester) async {
@@ -233,6 +242,37 @@ void main() {
       expect(find.bySemanticsLabel('Add book'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Gitanjali')), findsWidgets);
       semantics.dispose();
+    });
+
+    testWidgets('My books: how far each book has been read is said in words', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      expect(find.bySemanticsLabel(RegExp(r'South Africa[\s\S]*38% read')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Gitanjali[\s\S]*Finished')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('My books, empty: each place a book can come from is one button', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, LibraryScreen(store: _emptyStore, server: _server));
+      for (final name in ['Add a book from this phone', 'Find a book in an online library']) {
+        final card = find.bySemanticsLabel(RegExp('^$name'));
+        expect(card, findsOneWidget, reason: name);
+        expect(tester.getSemantics(card), isSemantics(isButton: true, hasTapAction: true), reason: name);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('Settings: App theme changes the theme and says which is in use', (tester) async {
+      addTearDown(() => appThemeMode.value = ThemeMode.system);
+      await _show(tester, SettingsScreen(settings: _settings));
+      await tester.scrollUntilVisible(find.text('App theme'), 200);
+      await tester.tap(find.text('App theme'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(appThemeMode.value, ThemeMode.dark);
+      expect(find.widgetWithText(ListTile, 'Dark'), findsOneWidget);
     });
 
     testWidgets('Settings: section titles are headings, and the switches say whether they are on', (tester) async {

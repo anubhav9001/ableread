@@ -3,14 +3,28 @@
   --fg: #1a1a1a;
   --highlight-bg: #ffe066;
   --highlight-fg: #000000;
+  --here: #8a4f00;
   --font-scale: 1;
   color-scheme: light dark;
 }
 
+/* The app's own theme (Settings, App theme), which the app passes on: reader.ts, theme(). */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #18234a;
+  --fg: #f2f4fa;
+  --here: #ffc233;
+  color-scheme: dark;
+}
+
+/* Until the app has said. */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121212;
-    --fg: #f0f0f0;
+  :root:not([data-theme]) {
+    --bg: #18234a;
+    --fg: #f2f4fa;
   }
 }
 
@@ -71,7 +85,7 @@ body {
 
 /* "You are here": follows the screen reader, so a sighted helper can see the place. */
 .text-only #text .reader-place {
-  outline: 3px solid #1a73e8;
+  outline: 3px solid var(--here);
   outline-offset: 3px;
   border-radius: 2px;
 }

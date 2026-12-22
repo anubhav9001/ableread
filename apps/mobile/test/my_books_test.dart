@@ -53,4 +53,14 @@ void main() {
     final old = StoredBook.fromJson({'id': '6', 'title': 'Old', 'addedAt': '2026-12-01T00:00:00.000'});
     expect([old.source, old.tags, old.finished, old.lastOpened], ['device', <String>[], false, DateTime(2026, 12, 1)]);
   });
+
+  test('how far a book has been read is kept, and said in words', () {
+    final b = book('6', 'T')..percent = 38;
+    final again = StoredBook.fromJson(b.toJson());
+    expect([again.percent, bookStateText(again)], [38, '38% read']);
+    expect(bookStateText(book('7', 'T')..percent = 0), 'New');
+    expect(bookStateText(book('8', 'T', finished: true)..percent = 90), 'Finished');
+    // A book from before this was kept: nothing is claimed.
+    expect(bookStateText(book('9', 'T')), '');
+  });
 }

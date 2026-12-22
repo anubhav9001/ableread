@@ -1,7 +1,13 @@
 import type { PublicationData, SugamyaBook, SugamyaPage, SugamyaRequest } from '@ableread/engine';
 
 /** A publication as sent to the reader window. Its files are served at reader://book/<path>. */
-export type BookInfo = PublicationData;
+export type BookInfo = PublicationData & {
+  /** Its entry in My books, for keeping how far it has been read. */
+  libraryId?: string;
+};
+
+/** The app's theme: "system" is the same as Windows. */
+export type AppTheme = 'system' | 'light' | 'dark';
 
 /** Commands sent from the application menu (and its keyboard shortcuts) to the reader window. */
 export const COMMANDS = [
@@ -83,6 +89,8 @@ export interface LibraryEntry {
   tags: string[];
   /** Read to the end, or marked finished. */
   finished: boolean;
+  /** How far through the book the reader is, 0 to 100; undefined for books not read since AbleRead kept this. */
+  percent?: number;
   language?: string;
   publisher?: string;
   narrators: string[];
@@ -99,6 +107,7 @@ export type BookSource = 'sugamya' | 'gutenberg' | 'device';
 export interface LibraryPatch {
   tags?: string[];
   finished?: boolean;
+  percent?: number;
 }
 
 /** One entry of the app's menu, as the in-window menu bar draws it. */
@@ -123,6 +132,9 @@ export interface ReaderApi {
   getLanguage(): Promise<LanguageInfo>;
   /** Changes the app's language; the menus change at once, and the window applies the answer. */
   setLanguage(choice: string): Promise<LanguageInfo>;
+  /** The app's theme: the same as Windows, light or dark. */
+  getTheme(): Promise<AppTheme>;
+  setTheme(choice: AppTheme): Promise<void>;
   /** Fetches an online catalogue feed (OPDS) as text. */
   fetchCatalog(url: string): Promise<string>;
   /** Fetches a Sugamya Pustakalaya result page (XML); the path comes from sugamyaPath(). */

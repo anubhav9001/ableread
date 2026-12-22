@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'announcer.dart';
+import 'app_theme.dart';
 import 'i18n.dart';
 import 'opds.dart';
 import 'sugamya.dart';
@@ -575,16 +576,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
       ),
       bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(t('Try again'))),
-                ]),
-              ),
-            )
+          ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : _count == 0
               ? Center(child: _loading ? CircularProgressIndicator(semanticsLabel: t('Loading')) : Text(_emptyText))
               : ListView.builder(
@@ -661,16 +653,7 @@ class _SugamyaBookScreenState extends State<SugamyaBookScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(book?.title ?? widget.title, overflow: TextOverflow.ellipsis)),
       body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_error!, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(t('Try again'))),
-                ]),
-              ),
-            )
+          ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : book == null
               ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
               : ListView(

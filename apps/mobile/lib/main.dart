@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'app_log.dart';
 import 'book_server.dart';
-import 'app_version.dart';
+import 'app_theme.dart';
 import 'book_store.dart';
 import 'catalog_screen.dart';
 import 'help_screen.dart';
@@ -49,13 +49,10 @@ Future<void> main() async {
   await server.start();
   // The language first, so the notification channel is named in it.
   await initLanguage();
+  await initTheme();
   await startPlaybackService();
   runApp(ReaderApp(store: store, server: server));
 }
-
-/// The app's colours, light or dark (the accessibility tests check both).
-ThemeData appTheme(Brightness brightness) =>
-    ThemeData(colorSchemeSeed: const Color(0xFF0B57D0), brightness: brightness, useMaterial3: true);
 
 class ReaderApp extends StatelessWidget {
   const ReaderApp({super.key, required this.store, required this.server});
@@ -72,18 +69,22 @@ class ReaderApp extends StatelessWidget {
         // Material's own words (Back, OK) in the language if Flutter has them, else English.
         final locale = Locale.fromSubtags(languageCode: code.split('-').first);
         final material = GlobalMaterialLocalizations.delegate.isSupported(locale) ? locale : const Locale('en');
-        return MaterialApp(
-          key: ValueKey(code),
-          title: t('AbleRead'),
-          theme: appTheme(Brightness.light),
-          darkTheme: appTheme(Brightness.dark),
-          locale: material,
-          supportedLocales: {const Locale('en'), material}.toList(),
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          // Right-to-left app languages (Urdu, Arabic) even where Material has no words for them.
-          builder: (context, child) =>
-              Directionality(textDirection: isRtlLanguage ? TextDirection.rtl : TextDirection.ltr, child: child!),
-          home: LibraryScreen(store: store, server: server),
+        return ValueListenableBuilder<ThemeMode>(
+          valueListenable: appThemeMode,
+          builder: (context, mode, _) => MaterialApp(
+            key: ValueKey(code),
+            themeMode: mode,
+            title: t('AbleRead'),
+            theme: appTheme(Brightness.light),
+            darkTheme: appTheme(Brightness.dark),
+            locale: material,
+            supportedLocales: {const Locale('en'), material}.toList(),
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            // Right-to-left app languages (Urdu, Arabic) even where Material has no words for them.
+            builder: (context, child) =>
+                Directionality(textDirection: isRtlLanguage ? TextDirection.rtl : TextDirection.ltr, child: child!),
+            home: LibraryScreen(store: store, server: server),
+          ),
         );
       },
     );
@@ -198,7 +199,44 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
   }
 
-  /// With no books yet: where a book can come from, as labelled buttons.
+  /// One place a book can come from: an icon, its name and a line about it, on a card.
+  Widget _startCard(IconData icon, String name, String about, VoidCallback? onTap, {bool main = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final ink = main ? scheme.onPrimary : scheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        color: main ? scheme.primary : null,
+        clipBehavior: Clip.antiAlias,
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            enabled: onTap != null,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(icon, size: 32, color: main ? ink : scheme.primary),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, style: text.titleMedium!.copyWith(color: ink)),
+                      const SizedBox(height: 2),
+                      Text(about, style: text.bodySmall!.copyWith(color: main ? ink : scheme.onSurfaceVariant)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// With no books yet: the app's name, and where a book can come from.
   Widget _emptyLibrary() => Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -207,6 +245,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: ExcludeSemantics(
+                    child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('assets/brand/logo.png', width: 80, height: 80)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // The product's name: the same in every language.
+                Text('AbleRead by Saksham', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 20),
                 Semantics(
                   header: true,
                   child: Text(t('Start reading'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
@@ -214,25 +261,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const SizedBox(height: 8),
                 Text(t('You have no books yet. Choose where your book comes from.'), textAlign: TextAlign.center),
                 const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: _importing ? null : _addBook,
-                  icon: const Icon(Icons.file_open_outlined),
-                  label: Text(t('Add a book from this phone')),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _browseOnline,
-                  icon: const Icon(Icons.travel_explore),
-                  label: Text(t('Find a book in an online library')),
-                ),
-                if (_hasSample) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _importing ? null : _addSample,
-                    icon: const Icon(Icons.auto_stories_outlined),
-                    label: Text(t('Try a sample book')),
-                  ),
-                ],
+                _startCard(Icons.file_open_outlined, t('Add a book from this phone'), t('EPUB, DAISY or eBraille'), _importing ? null : _addBook),
+                _startCard(Icons.public, t('Find a book in an online library'), t('Sugamya Pustakalaya or Project Gutenberg'), _browseOnline,
+                    main: true),
+                if (_hasSample)
+                  _startCard(Icons.auto_stories_outlined, t('Try a sample book'), t('A short book with text and recorded audio'),
+                      _importing ? null : _addSample),
               ],
             ),
           ),
@@ -271,10 +305,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(t('Remove book?')),
-        content: Text('"${book.title}" will be deleted from this phone.'),
+        content: Text(t('"{title}" will be deleted from this phone.', {'title': book.title})),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(t('Remove'))),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error, foregroundColor: Theme.of(context).colorScheme.onError),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('Remove')),
+          ),
         ],
       ),
     );
@@ -395,6 +434,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
       );
 
+  /// With room under the last book, so Add book never covers it.
+  static const _booksPadding = EdgeInsets.fromLTRB(12, 12, 12, 96);
+
   Widget _books(Shelf shelf) {
     final shown = shelf.apply(widget.store.books);
     if (shown.isEmpty) {
@@ -405,24 +447,41 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     if (shelf.grid) {
       return GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, childAspectRatio: 0.62, mainAxisSpacing: 8, crossAxisSpacing: 8),
+        padding: _booksPadding,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 180,
+          // The cover, and room for the title and progress at the reader's text size.
+          mainAxisExtent: 200 + MediaQuery.textScalerOf(context).scale(14) * 6,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
         itemCount: shown.length,
         itemBuilder: (context, i) =>
             BookCard(store: widget.store, book: shown[i], onOpen: () => _open(shown[i]), menu: _bookMenu(shown[i])),
       );
     }
     return ListView.builder(
+      padding: _booksPadding,
       itemCount: shown.length,
       itemBuilder: (context, i) {
         final book = shown[i];
         final detail = bookDetailLine(book);
-        return ListTile(
-          leading: BookCover(store: widget.store, book: book, width: 40, height: 56),
-          title: BookText(book.title),
-          subtitle: detail.isEmpty ? null : Text(detail),
-          onTap: () => _open(book),
-          trailing: _bookMenu(book),
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4, top: 4, bottom: 4),
+              leading: BookCover(store: widget.store, book: book, width: 40, height: 56),
+              title: BookText(book.title, style: Theme.of(context).textTheme.titleMedium),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (detail.isNotEmpty) Text(detail),
+                if (bookStateText(book).isNotEmpty) ...[const SizedBox(height: 6), BookProgress(book: book)],
+              ]),
+              onTap: () => _open(book),
+              trailing: _bookMenu(book),
+            ),
+          ),
         );
       },
     );
@@ -458,9 +517,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           : shelf == null
               ? const SizedBox.shrink()
               : Column(children: [_controls(shelf), Expanded(child: _books(shelf))]),
-      bottomNavigationBar: const SafeArea(
-        child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: AppVersionText(textAlign: TextAlign.center)),
-      ),
       // With no books, the screen's own buttons do this (and more).
       floatingActionButton: books.isEmpty
           ? null

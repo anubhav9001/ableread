@@ -1,25 +1,57 @@
+/*
+ * The AbleRead by Saksham colours (docs/design/visual-review.md), with their contrast there. Text is
+ * 4.5:1 or more on every surface it is used on; field borders, focus and state marks 3:1 or more.
+ */
 :root {
+  --canvas: #f4f6fb;
   --bg: #ffffff;
+  --panel: #e8ecf5;
   --fg: #1a1a1a;
-  --muted: #4a4a4a;
-  --border: #c8c8c8;
-  --panel: #f4f4f4;
-  --accent: #0b57d0;
+  --muted: #3d4452;
+  --primary: #17306b;
+  --primary-strong: #0b1a40;
+  --on-primary: #ffffff;
+  --accent: #ffc233;
+  --on-accent: #111111;
+  --border: #8792ac;
+  --field: #5a6478;
+  --track: #ffffff;
+  --focus: #8a4f00;
+  --selected-bg: #fff4d6;
+  --selected-edge: #a67c00;
+  --danger: #b3261e;
+  --success: #1e6b34;
+  --bar: #17306b;
+  --on-bar: #ffffff;
   --highlight-bg: #ffe066;
   --highlight-fg: #000000;
+  --shadow-card: 0 1px 2px rgb(16 35 79 / 8%);
+  --shadow-raised: 0 8px 24px rgb(16 35 79 / 18%);
   color-scheme: light dark;
 }
 
+/* Settings, App theme: the main process decides this (nativeTheme.themeSource). */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121212;
-    --fg: #f0f0f0;
-    --muted: #c0c0c0;
-    --border: #444444;
-    --panel: #1e1e1e;
-    --accent: #8ab4f8;
-    --highlight-bg: #ffe066;
-    --highlight-fg: #000000;
+    --canvas: #0e1630;
+    --bg: #18234a;
+    --panel: #22305e;
+    --fg: #f2f4fa;
+    --muted: #c5cbda;
+    --primary: #ffc233;
+    --primary-strong: #ffd56b;
+    --on-primary: #111111;
+    --border: #6c7dae;
+    --field: #9aa8ce;
+    --track: #0e1630;
+    --focus: #ffc233;
+    --selected-bg: #3a2f0a;
+    --selected-edge: #b8952a;
+    --danger: #ffb4ab;
+    --success: #8fd9a0;
+    --bar: #13244f;
+    --shadow-card: none;
+    --shadow-raised: none;
   }
 }
 
@@ -36,14 +68,16 @@ body {
 body {
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--fg);
   font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
 }
 
+/* A double ring, so it shows on any background: yellow highlights and amber buttons too. */
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 /* Elements with the hidden attribute stay hidden, whatever their own display rule. */
@@ -54,6 +88,7 @@ body {
 /* ---- menu bar, drawn in the window so it behaves like a Windows menu ---- */
 .ui-menubar {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 2px 6px;
   background: var(--bg);
@@ -82,8 +117,9 @@ body {
 }
 
 .ui-menubar > .ui-menu-top:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
+  box-shadow: none;
 }
 
 .ui-menu {
@@ -95,7 +131,7 @@ body {
   border-radius: 6px;
   background: var(--bg);
   color: var(--fg);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+  box-shadow: var(--shadow-raised);
 }
 
 .ui-menu-item {
@@ -109,8 +145,8 @@ body {
 
 .ui-menu-item:focus,
 .ui-menu-item:hover {
-  background: var(--accent);
-  color: var(--bg);
+  background: var(--primary);
+  color: var(--on-primary);
   outline: none;
 }
 
@@ -168,23 +204,63 @@ body {
 }
 
 .ui-header {
+  border-bottom: 1px solid var(--border);
+}
+
+/* The navy band: the brand, then the open book. */
+.ui-appbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
   align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--panel);
+  padding: 10px 20px;
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.ui-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ui-brand img {
+  border-radius: 8px;
+}
+
+.ui-brand span span {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--accent);
+}
+
+.ui-book-title {
+  flex: 1 1 20em;
+  min-width: 0;
 }
 
 .ui-header h1 {
   margin: 0;
   font-size: 1.25rem;
+  line-height: 1.3;
 }
 
 .ui-header p {
   margin: 0;
-  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.ui-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  padding: 10px 20px;
+  background: var(--panel);
 }
 
 .ui-controls {
@@ -198,7 +274,17 @@ button,
 select,
 input {
   font: inherit;
-  min-height: 36px;
+  min-height: 40px;
+}
+
+select,
+textarea,
+input:not([type='checkbox'], [type='radio'], [type='color']) {
+  padding: 4px 10px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background-color: var(--bg);
+  color: var(--fg);
 }
 
 /* Tick boxes and radio buttons: their own size, centred on their label's text. */
@@ -209,16 +295,78 @@ input[type='radio'] {
   min-height: 0;
   margin: 0;
   flex-shrink: 0;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 
 button {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 4px 14px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
   background: var(--bg);
   color: var(--fg);
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--panel);
+  border-color: var(--primary);
+}
+
+button:disabled {
+  cursor: default;
+}
+
+/* The main thing to do: filled navy (amber in dark). */
+button.primary,
+.ui-dialog-buttons > button:is([value='ok'], [value='go'], [value='set']),
+.ui-catalog-search button {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled),
+.ui-dialog-buttons > button:is([value='ok'], [value='go'], [value='set']):hover,
+.ui-catalog-search button:hover {
+  background: var(--primary-strong);
+}
+
+/* Takes something away. */
+button.danger,
+#ui-bookmarks-delete,
+#ui-highlights-delete {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.ui-controls #ui-play {
+  padding-inline: 18px;
+  border-color: var(--field);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* A little space between the library's buttons and the reading ones. */
+.ui-controls #ui-settings {
+  margin-inline-end: 12px;
+}
+
+.ui-controls #ui-play svg {
+  fill: currentColor;
+}
+
+/* Contents is in the toolbar only when its panel is folded away (see the end of this file). */
+.ui-controls #ui-contents {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition: background-color 150ms, border-color 150ms;
+  }
 }
 
 .ui-controls button {
@@ -277,13 +425,18 @@ button {
   gap: 8px 20px;
   align-items: center;
   margin: 0;
-  padding: 6px 14px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 4px 14px 10px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
 }
 
 .ui-modes legend {
-  padding: 0 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .ui-modes label,
@@ -306,14 +459,16 @@ button {
 
 .ui-version {
   color: var(--muted);
-  font-size: 0.9em;
+  font-size: 0.9375rem;
 }
 
 .ui-sr-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
+  margin: 0 0 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--selected-edge);
+  border-inline-start-width: 4px;
+  border-radius: 6px;
+  background: var(--selected-bg);
   color: var(--fg);
   font-weight: 600;
 }
@@ -325,11 +480,12 @@ button {
 }
 
 #ui-toc {
-  width: 300px;
+  width: clamp(14rem, 24vw, 22rem);
   flex-shrink: 0;
   overflow: auto;
-  padding: 12px 16px;
-  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+  border-inline-end: 1px solid var(--border);
+  background: var(--bg);
 }
 
 #ui-toc h2 {
@@ -338,29 +494,47 @@ button {
 }
 
 #ui-toc [role='treeitem'] {
-  padding-block: 3px;
-  padding-inline-end: 4px;
-  border-radius: 4px;
+  padding-block: 6px;
+  padding-inline-end: 8px;
+  border-inline-start: 4px solid transparent;
+  border-radius: 6px;
   cursor: pointer;
 }
 
+#ui-toc [role='treeitem']:hover {
+  background: var(--panel);
+}
+
+/* A chevron, drawn: down when open, towards the text when closed. */
 #ui-toc [role='treeitem'][aria-expanded]::before {
-  content: '▾ ';
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline: 2px 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-3px) rotate(45deg);
 }
 
 #ui-toc [role='treeitem'][aria-expanded='false']::before {
-  content: '▸ ';
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+#ui-toc [role='treeitem'][aria-expanded='false']:dir(rtl)::before {
+  transform: translateY(-1px) rotate(135deg);
 }
 
 #ui-toc [role='treeitem']:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
+  box-shadow: none;
 }
 
 #ui-toc [role='treeitem'][aria-current] {
-  font-weight: 600;
-  background: var(--highlight-bg);
-  color: var(--highlight-fg);
+  font-weight: 700;
+  border-inline-start-color: var(--selected-edge);
+  background: var(--selected-bg);
 }
 
 main {
@@ -386,6 +560,14 @@ main {
   max-width: 44em;
 }
 
+.ui-start:not([hidden]) ~ .ui-now {
+  border: 0;
+}
+
+.ui-start:not([hidden]) ~ #ui-text {
+  background: var(--canvas);
+}
+
 .ui-start[hidden] {
   display: none;
 }
@@ -402,7 +584,7 @@ main {
 .ui-start-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16em, 1fr));
-  gap: 12px;
+  gap: 16px;
 }
 
 .ui-start-actions button {
@@ -411,9 +593,35 @@ main {
   align-items: flex-start;
   justify-content: flex-start;
   padding: 14px 16px;
-  font-size: 1.05em;
+  border-color: var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  font-size: 1.0625rem;
   font-weight: 600;
   text-align: start;
+}
+
+.ui-start-actions button:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.ui-start-actions svg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-start-actions button.primary svg {
+  stroke: currentColor;
+}
+
+.ui-start-actions button.primary span {
+  color: inherit;
 }
 
 .ui-start-actions button span {
@@ -430,6 +638,13 @@ main {
   padding: 24px max(24px, calc((100% - 46em) / 2));
   font-size: 1.15rem;
   line-height: 1.7;
+  /* The page: a sheet of paper as wide as the lines of text (--text-width, from display.ts), with
+     an edge. The book's own colour themes (Settings, Display) replace it. */
+  --sheet: calc(var(--text-width, 46em) + 112px);
+  background:
+    linear-gradient(var(--bg), var(--bg)) center / min(100%, var(--sheet)) 100% no-repeat,
+    linear-gradient(var(--border), var(--border)) center / min(100%, calc(var(--sheet) + 2px)) 100% no-repeat,
+    var(--canvas);
 }
 
 /* Screen reader mode: the book as plain text in a read-only text box, like Paperback. */
@@ -452,7 +667,7 @@ main {
 }
 
 .ui-plain:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: -3px;
 }
 
@@ -474,14 +689,23 @@ main {
 }
 
 dialog {
+  max-width: calc(100vw - 32px);
+  padding: 24px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--bg);
   color: var(--fg);
+  box-shadow: var(--shadow-raised);
+}
+
+dialog::backdrop {
+  background: rgb(11 26 64 / 45%);
 }
 
 dialog h2 {
   margin-top: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 dialog input {
@@ -551,12 +775,17 @@ dialog input {
     background: Highlight;
     color: HighlightText;
   }
+
+  .library-progress span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 .ui-catalog {
   width: min(720px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
-  padding: 16px 20px;
+  padding: 24px;
 }
 
 .ui-catalog-bar,
@@ -650,10 +879,26 @@ dialog input {
   margin-bottom: 4px;
 }
 
+/* As the bars in My books: an outline, and an unfilled part unlike the filled one. */
+.ui-download progress::-webkit-progress-bar {
+  background: var(--track);
+}
+
+.ui-download progress::-webkit-progress-value {
+  background: var(--primary);
+}
+
+.ui-download progress:not(:indeterminate) {
+  appearance: none;
+  overflow: hidden;
+  border: 2px solid var(--field);
+  border-radius: 999px;
+}
+
 .ui-download progress {
   width: 100%;
   height: 1.25em;
-  accent-color: var(--accent, currentColor);
+  accent-color: var(--primary);
 }
 
 .catalog-list {
@@ -665,19 +910,27 @@ dialog input {
 .catalog-entry {
   display: block;
   width: 100%;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
+  padding: 12px 16px;
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
   text-align: start;
+}
+
+.catalog-entry:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .catalog-entry-title {
   display: block;
+  font-size: 1.0625rem;
   font-weight: 600;
 }
 
 .catalog-entry-detail {
   display: block;
   color: var(--muted);
-  font-size: 0.9em;
+  font-size: 0.9375rem;
 }
 
 .library-item {
@@ -730,7 +983,7 @@ dialog input {
 .ui-help {
   width: min(820px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
-  padding: 16px 20px;
+  padding: 24px;
 }
 
 .ui-help table {
@@ -769,7 +1022,7 @@ dialog input {
 .ui-tabs [role='tab'] {
   margin-bottom: -1px;
   padding: 6px 16px;
-  border-radius: 6px 6px 0 0;
+  border-radius: 10px 10px 0 0;
   border-color: transparent;
   background: transparent;
   color: var(--muted);
@@ -777,7 +1030,7 @@ dialog input {
 
 .ui-tabs [role='tab'][aria-selected='true'] {
   border-color: var(--border);
-  border-bottom-color: var(--bg);
+  border-bottom: 4px solid var(--primary);
   background: var(--bg);
   color: var(--fg);
   font-weight: 600;
@@ -797,10 +1050,15 @@ dialog input {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px 16px;
   align-items: center;
-  margin: 0 0 12px;
-  padding: 8px 14px 12px;
+  margin: 0 0 16px;
+  padding: 8px 16px 16px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 14px;
+}
+
+.ui-settings legend {
+  padding: 0 6px;
+  font-weight: 600;
 }
 
 .ui-settings label,
@@ -954,18 +1212,67 @@ dialog input {
   min-width: 0;
 }
 
+.library-item.current .library-open {
+  border-color: var(--selected-edge);
+  border-inline-start-width: 4px;
+  padding-inline-start: 13px;
+  background: var(--selected-bg);
+}
+
 .library-cover {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 56px;
+  width: 56px;
+  height: 78px;
   overflow: hidden;
-  border: 1px solid var(--muted);
-  font-size: 0.6em;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 0.75rem;
+  font-weight: 600;
   text-align: center;
-  color: var(--muted);
+}
+
+/* How far the book has been read. The words always say it too. */
+.library-state {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.library-state.finished {
+  color: var(--success);
+}
+
+.library-state.finished::before {
+  content: '';
+  width: 6px;
+  height: 11px;
+  margin: 0 -2px 3px 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.library-progress {
+  flex: 0 1 220px;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid var(--field);
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.library-progress span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
 }
 
 .library-cover img {
@@ -993,6 +1300,25 @@ dialog input {
   width: 120px;
   height: 170px;
   font-size: 1em;
+}
+
+.library-grid .library-state {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.library-grid .library-text {
+  width: 100%;
+}
+
+.library-grid .library-state.finished {
+  flex-direction: row;
+  justify-content: center;
+}
+
+.library-grid .library-progress {
+  flex: none;
+  width: 100%;
 }
 
 /* Not shown under the covers, but still read by screen readers. */
@@ -1041,4 +1367,55 @@ dialog input {
 
 .library-tags legend {
   font-weight: 600;
+}
+
+/*
+ * A narrow or zoomed-in window (WCAG 1.4.10): the contents fold away, so the book's text keeps the
+ * width, and open over it (Ctrl+T, the Navigate menu, or Contents in the toolbar) while in use.
+ */
+@media (max-width: 52em) {
+  .ui-layout {
+    position: relative;
+  }
+
+  .ui-controls #ui-contents {
+    display: inline-flex;
+  }
+
+  #ui-toc {
+    display: none;
+  }
+
+  .toc-open #ui-toc {
+    display: block;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 5;
+    width: min(22rem, 100%);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .ui-appbar,
+  .ui-toolbar-row {
+    padding-inline: 12px;
+  }
+}
+
+/* A short window: the controls scroll, so they never push the book's text out of it. */
+@media (max-height: 34em) {
+  .ui-header {
+    flex-shrink: 0;
+    max-height: 30vh;
+    overflow: auto;
+  }
+
+  .ui-now {
+    padding-block: 2px;
+  }
+
+  .ui-now p {
+    display: inline;
+    margin-inline-end: 12px;
+  }
 }

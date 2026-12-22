@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
+import type { AppTheme, BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
 import { availableLanguages, language, resolveLanguage, setLanguage, t } from '../shared/i18n';
 import { FileCache, mimeType, openContainer } from './book-files';
 import { Library } from './library';
@@ -65,8 +65,8 @@ async function loadBook(file: string, source?: BookSource): Promise<BookInfo> {
   currentFile = file;
   const cover = info.metadata.cover;
   const coverBytes = cover ? () => c.readBytes(cover) : undefined;
-  if (!smoke) await library?.record(file, info, source, coverBytes, coverThumbnail);
-  return info;
+  const libraryId = smoke ? undefined : await library?.record(file, info, source, coverBytes, coverThumbnail);
+  return { ...info, libraryId };
 }
 
 ipcMain.handle('library-list', () => library?.list() ?? []);
@@ -288,6 +288,14 @@ function buildMenu(): void {
     click: send(command),
   });
 
+  const themeItem = (choice: AppTheme, label: string): MenuItemConstructorOptions => ({
+    id: `theme-${choice}`,
+    type: 'radio',
+    label,
+    checked: nativeTheme.themeSource === choice,
+    click: () => setTheme(choice),
+  });
+
   const template: MenuItemConstructorOptions[] = [
     {
       label: t('&File'),
@@ -375,6 +383,10 @@ function buildMenu(): void {
         { id: 'sr-mode', type: 'checkbox', label: t('&Screen reader mode'), accelerator: 'CmdOrCtrl+Shift+R', click: send('sr-mode') },
         item(t('eBraille: switch &braille or print text'), 'braille-print', 'CmdOrCtrl+Shift+T'),
         { id: 'show-highlights', type: 'checkbox', label: t('Show &highlights'), checked: true, click: send('show-highlights') },
+        {
+          label: t('App &theme'),
+          submenu: [themeItem('system', t('&Same as Windows')), themeItem('light', t('&Light')), themeItem('dark', t('&Dark'))],
+        },
         { type: 'separator' },
         { role: 'zoomIn', label: t('Zoom &in') },
         { role: 'zoomOut', label: t('Zoom &out') },
@@ -568,7 +580,7 @@ function createWindow(): void {
     height: 800,
     // Shown once the page has painted, in the page's own colour, so there is no blank white flash.
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#121212' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0e1630' : '#f4f6fb',
     title: 'AbleRead',
     autoHideMenuBar: false,
     webPreferences: {
@@ -662,6 +674,32 @@ ipcMain.handle('language-set', (_event, choice: string) => {
   buildMenu();
   return languageInfo();
 });
+
+// The app's theme: "system" follows Windows; light and dark hold whatever Windows uses. Kept by the
+// main process, so the window opens in the right colours. The page follows prefers-color-scheme,
+// which nativeTheme.themeSource decides.
+const themeFile = () => path.join(app.getPath('userData'), 'theme.json');
+const asTheme = (value: unknown): AppTheme => (value === 'light' || value === 'dark' ? value : 'system');
+function loadTheme(): void {
+  try {
+    nativeTheme.themeSource = asTheme(JSON.parse(readFileSync(themeFile(), 'utf8')).choice);
+  } catch {
+    nativeTheme.themeSource = 'system';
+  }
+}
+function setTheme(choice: AppTheme): void {
+  nativeTheme.themeSource = choice;
+  try {
+    writeFileSync(themeFile(), JSON.stringify({ choice }));
+  } catch (err) {
+    log.write('warn', 'app', `Theme not saved: ${err}`);
+  }
+  log.info('app', `Theme: ${choice}`);
+  const entry = Menu.getApplicationMenu()?.getMenuItemById(`theme-${choice}`);
+  if (entry) entry.checked = true;
+}
+ipcMain.handle('theme-get', () => nativeTheme.themeSource);
+ipcMain.handle('theme-set', (_event, choice: unknown) => setTheme(asTheme(choice)));
 
 ipcMain.handle('initial-book', async () => {
   if (!initialPath) return null;
@@ -771,6 +809,7 @@ app.whenReady().then(() => {
   library = new Library(path.join(app.getPath('userData'), 'library.json'), booksDir(), path.join(app.getPath('userData'), 'covers'));
   registerProtocol();
   loadLanguage();
+  loadTheme();
   buildMenu();
   createWindow();
 });

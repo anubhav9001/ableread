@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'i18n.dart';
 
 // Download progress for both libraries. Mirrors packages/engine/src/progress.ts, so the two apps
@@ -53,12 +54,19 @@ class DownloadProgressBar extends StatelessWidget {
           // The bar carries these words for TalkBack; shown here for everyone else.
           ExcludeSemantics(child: Text(t('Downloading {title}: {progress}', {'title': title, 'progress': text}))),
           const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: total > 0 ? (received / total).clamp(0.0, 1.0) : null,
-            minHeight: 8,
-            semanticsLabel: t('Downloading {title}', {'title': title}),
-            semanticsValue: text,
-          ),
+          if (total > 0)
+            Semantics(
+              container: true,
+              label: t('Downloading {title}', {'title': title}),
+              value: text,
+              child: OutlinedProgress(value: received / total),
+            )
+          else
+            LinearProgressIndicator(
+              minHeight: 8,
+              semanticsLabel: t('Downloading {title}', {'title': title}),
+              semanticsValue: text,
+            ),
         ],
       ),
     );
