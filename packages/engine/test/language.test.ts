@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dominantScript, passageLanguage, primaryLanguage } from '../src/index.js';
+import { canonicalLanguage, dominantScript, languageDirection, passageLanguage, primaryLanguage } from '../src/index.js';
 
 describe('the language a passage is read in', () => {
   it('finds the main script of a passage', () => {
@@ -41,5 +41,25 @@ describe('the language a passage is read in', () => {
   it('reads the first part of a tag', () => {
     expect(primaryLanguage('en-IN')).toBe('en');
     expect(primaryLanguage('HI_in')).toBe('hi');
+  });
+
+  it('knows three-letter codes as their two-letter ones (issue 47)', () => {
+    expect(primaryLanguage('eng')).toBe('en');
+    expect(primaryLanguage('hin')).toBe('hi');
+    expect(primaryLanguage('eng-IN')).toBe('en');
+    // Languages with only a three-letter code keep it.
+    expect(primaryLanguage('sat')).toBe('sat');
+    expect(passageLanguage('eng', 'An English sentence.', 'eng')).toBe('en');
+    expect(passageLanguage('eng', 'An English sentence.', 'en-IN')).toBe('en-IN');
+    expect(passageLanguage('eng', 'यह हिंदी का अनुच्छेद है।', 'eng')).toBe('hi');
+    expect(passageLanguage('hin', 'This paragraph is in English.', 'hin')).toBe('en');
+    expect(languageDirection('urd')).toBe('rtl');
+    expect(languageDirection('eng')).toBe('ltr');
+  });
+
+  it('keeps a tag that is not valid, and an empty one', () => {
+    expect(canonicalLanguage('')).toBe('');
+    expect(canonicalLanguage('hin_in')).toBe('hi-IN');
+    expect(canonicalLanguage('not a language')).toBe('not a language');
   });
 });

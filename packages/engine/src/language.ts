@@ -3,6 +3,7 @@
 // in a Hindi book), so the voice for that language reads it.
 
 import { guessRtlLanguage } from './direction.js';
+import { canonicalLanguage } from './language-tag.js';
 
 /** Writing systems, and the language a passage in one is read in when the book doesn't say. */
 const SCRIPTS: [script: string, test: RegExp, language: string][] = [
@@ -60,9 +61,9 @@ written('Hangul', 'ko');
 written('Kana', 'ja');
 written('Han', 'zh');
 
-/** The first part of a language tag, lower case: "en" for "en-IN". */
+/** The first part of a language tag, lower case: "en" for "en-IN" and for "eng". */
 export function primaryLanguage(lang: string): string {
-  return lang.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return canonicalLanguage(lang).toLowerCase().split('-')[0] ?? '';
 }
 
 /**
@@ -102,10 +103,12 @@ export function dominantScript(text: string, share = 0.6, fewest = 3): string | 
  * the passage is clearly in a script that language isn't written in: then the book's language if
  * it is written in that script, else the script's usual language (Urdu, Persian or Hebrew guessed
  * from the letters for right-to-left text). A result in the book's language comes back as the
- * book's full tag, so "en" in an en-IN book is read by the Indian English voice.
+ * book's full tag, so "en" in an en-IN book is read by the Indian English voice. Tags come back
+ * in their standard form ("en" for "eng"), the one voices are listed by.
  */
 export function passageLanguage(stated: string, text: string, bookLang = stated): string {
-  const own = stated || bookLang;
+  bookLang = canonicalLanguage(bookLang);
+  const own = canonicalLanguage(stated) || bookLang;
   const script = dominantScript(text);
   let lang = own;
   const ownScript = LANGUAGE_SCRIPT[primaryLanguage(own)];

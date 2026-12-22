@@ -1,6 +1,7 @@
 import {
   HttpContainer,
   NarrationTimeline,
+  canonicalLanguage,
   currentHeading,
   currentPage,
   defaultReadingMode,
@@ -156,7 +157,7 @@ function describeDoc(index: number): TextDoc {
   return {
     path: view.currentPath!,
     index,
-    lang: view.lang,
+    lang: canonicalLanguage(view.lang),
     // The text as on screen, equations as their words (data-speech; see math.ts), from the same
     // map the word highlight uses (speech-text.ts), so the voice's word positions match the page.
     blocks: blocks.map((b) => {

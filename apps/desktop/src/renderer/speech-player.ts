@@ -1,7 +1,7 @@
-import { passageLanguage, primaryLanguage } from '@ableread/engine';
+import { canonicalLanguage, passageLanguage, primaryLanguage } from '@ableread/engine';
 import { blockLanguage, isSkippedBlock, spokenText, type SpokenText } from '@ableread/web-view';
 
-const sameLanguage = (a: string, b: string) => a.replace('_', '-').toLowerCase() === b.replace('_', '-').toLowerCase();
+const sameLanguage = (a: string, b: string) => canonicalLanguage(a).toLowerCase() === canonicalLanguage(b).toLowerCase();
 
 /**
  * The Windows voice for a passage in `lang`: the chosen voice (`name`) if it speaks that language

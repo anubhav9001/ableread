@@ -892,6 +892,8 @@ function syncTocVisibility(): void {
 }
 
 function onTocKey(event: KeyboardEvent): void {
+  // Shortcuts are the menu's: Ctrl+Space pauses, it doesn't open the entry as Space does (issue 46).
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
   const i = tocItems.findIndex((t) => t.el === document.activeElement);
   if (i < 0) return;
   const here = tocItems[i]!;
@@ -950,7 +952,7 @@ function onTocKey(event: KeyboardEvent): void {
       void goToNav(here.item, true);
       break;
     default:
-      if (event.key.length === 1 && /\S/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      if (event.key.length === 1 && /\S/.test(event.key)) {
         const letter = event.key.toLowerCase();
         for (let k = 1; k <= tocItems.length; k++) {
           const j = (i + k) % tocItems.length;

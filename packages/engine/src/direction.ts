@@ -1,5 +1,7 @@
 // Text direction: right to left (Arabic, Urdu, Persian, Hebrew...) or left to right.
 
+import { canonicalLanguage } from './language-tag.js';
+
 export type TextDirection = 'ltr' | 'rtl';
 
 /** Letters of the scripts written right to left. */
@@ -19,7 +21,7 @@ const RTL_LANGUAGES = new Set([
  * when the tag doesn't say (empty, or a language written either way).
  */
 export function languageDirection(lang: string | undefined): TextDirection | undefined {
-  const tag = (lang ?? '').trim().toLowerCase().replace(/_/g, '-');
+  const tag = canonicalLanguage(lang ?? '').toLowerCase();
   if (!tag) return undefined;
   const [primary = '', ...rest] = tag.split('-');
   // A script subtag decides: Punjabi in Shahmukhi (pa-Arab) is right to left, Kashmiri in Devanagari isn't.

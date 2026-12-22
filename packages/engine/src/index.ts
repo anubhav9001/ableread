@@ -20,6 +20,7 @@ export {
   rtlParagraphs,
   type TextDirection,
 } from './direction.js';
+export { canonicalLanguage } from './language-tag.js';
 export { dominantScript, passageLanguage, primaryLanguage } from './language.js';
 export {
   BUILT_IN_CATALOGS,

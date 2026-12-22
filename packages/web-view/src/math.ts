@@ -5,6 +5,8 @@
  * (sre.js) and one rule file per language in mathmaps/. Nothing is fetched from the internet.
  */
 
+import { primaryLanguage } from '@ableread/engine';
+
 export const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
 /** The part of Speech Rule Engine Reader uses (the global its script defines). */
@@ -63,7 +65,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /** The locale Reader uses for a language tag ("hi-IN" → "hi"; unknown → "en"). */
 export function mathLocale(lang: string): string {
-  const base = lang.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  const base = primaryLanguage(lang);
   return LOCALES.includes(base) ? base : 'en';
 }
 
