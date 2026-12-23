@@ -108,6 +108,7 @@ Then add a Sugamya test account's user ID and password there. **Someone at Saksh
 - Users interact or exchange content: No. Shares location: No. Digital purchases: No.
 - "Does the app let users access unmoderated content from the internet, such as a web browser?": No. The app shows books only from the two libraries and the reader's own files.
 - Expected result: 3+ / Everyone (PEGI 3, ESRB Everyone).
+- **To review (23 December 2026):** these answers leave out the books offered from the two online libraries. For the Microsoft Store, IARC's help says such books count, and the answers there are Yes (see `docs/microsoft-store`, Age rating). Check what was sent to Google Play and correct it if needed.
 
 **Target audience and content:** ages **13 to 15, 16 to 17, 18 and over**. Don't choose an age under 13: that brings in the Families policy and its extra review. Appeals to children: No.
 

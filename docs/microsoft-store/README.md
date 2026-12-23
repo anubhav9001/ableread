@@ -4,7 +4,7 @@ Everything needed to put the Windows app on the Microsoft Store, in order. Micro
 
 ## The route
 
-**An MSIX package, from a company account, tested by a private audience first.**
+**An MSIX package, from a company account, published as a beta for everyone.** Decided on 23 December 2026; before that, the plan was a private audience first.
 
 | | MSIX package (chosen) | Our present installer (.exe) |
 |---|---|---|
@@ -36,7 +36,7 @@ The package must contain these values, exactly. They are not secret.
 
     npm --prefix apps/desktop run dist:store
 
-makes two packages in `apps/desktop/release/store`: x64 (Intel and AMD) and arm64. Upload both. They are not signed; Microsoft signs them.
+makes two packages of the current code in `apps/desktop/release/store`: x64 (Intel and AMD) and arm64. Upload both. They are not signed; Microsoft signs them.
 
 - Settings: `apps/desktop/electron-builder.store.mjs`. The installer (`npm run dist`) is not affected.
 - Icons: `npx electron docs/brand/make-store-icons.mjs` draws them from the logo into `apps/desktop/assets/appx`.
@@ -45,7 +45,7 @@ makes two packages in `apps/desktop/release/store`: x64 (Intel and AMD) and arm6
 
 ### Checks on the installed package
 
-Done on 23 December 2026 with the arm64 package of 0.15.1, on Windows 11 with Developer Mode on:
+Done on 23 December 2026 with an arm64 package of the new look (then numbered 0.15.1), on Windows 11 with Developer Mode on:
 
 - [x] Installs, starts from the Start menu, and shows its books.
 - [x] Opening an EPUB from Windows ("Open with"): AbleRead starts and receives the file.
@@ -53,7 +53,8 @@ Done on 23 December 2026 with the arm64 package of 0.15.1, on Windows 11 with De
 - [x] The Sugamya Pustakalaya sign-in is remembered after a restart (tested with a made-up account, without contacting the library).
 - [x] The app can save a file in Documents.
 - [x] NVDA's library and the Windows text box load.
-- [x] **Listen with NVDA** in the installed app (reads fine, 23 December 2026).
+- [x] **Listen with NVDA** in the installed app (reads fine, 23 December 2026, but with the new look).
+- [ ] **Listen with NVDA** in the 0.15.1 package being sent.
 - [ ] **Listen with JAWS and Narrator** in the installed app.
 - [ ] The x64 package, installed on an Intel or AMD computer.
 
@@ -71,10 +72,16 @@ What to tell testers:
 | Category | Books & reference |
 | Privacy policy | https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md |
 | Website | https://saksham.org |
-| Support contact | info@saksham.org |
-| Audience at first | Private audience |
+| Support contact | The account's own details (address, phone, helpline@saksham.org), shown on the Store page |
+| Audience | Public, and discoverable in the Store |
+| Subcategory | E-reader |
+| Personal information | Yes (the library sign-in), with the privacy policy address above |
+| OneDrive backup of the app's data | No: the privacy policy says it stays on the device |
+| "Tested to meet accessibility guidelines" | Not ticked yet: JAWS and Narrator are still to be checked |
 
 **Description**
+
+    AbleRead by Saksham. BETA: this is an early version of AbleRead. It works, and we are still improving it. Please tell us about any problem from Help, Report a problem.
 
     AbleRead is a book reader made for people who read with a screen reader, by voice, or in braille. It opens DAISY, EPUB and eBraille books, reads them aloud, and works with NVDA, JAWS and Narrator.
 
@@ -106,9 +113,16 @@ What to tell testers:
 
     AbleRead is free, from Saksham, a non-profit organization working with persons with disabilities in India. It is also being made for Android.
 
-**Screenshots:** take these from the new design, once it is final: My books, reading aloud with the phrase highlighted, contents, screen reader mode, online libraries, Settings. No copyrighted book covers.
+The Store title is **AbleRead by Saksham**: the Store's rules don't allow descriptive words in a title, so "beta" is said in the description.
 
-**Age rating:** the same answers as for Google Play (`docs/play-store`, Content rating).
+**Screenshots:** in `docs/microsoft-store/screenshots`, 1920 x 1080, taken from the version being sent, with the app's own sample book. Take new ones when the new look is sent.
+
+**Age rating** (IARC questionnaire, 23 December 2026). App type: *All Other App Types*.
+
+- Rating-relevant content in the app package: No. Users share content, location, digital goods, rewards, age-restricted products, web browser, news or educational product: No. Ratings from a board or physical media: No.
+- **Online content: Yes.** IARC counts content offered from an online catalogue, so the books in Project Gutenberg and Sugamya Pustakalaya count. Books people open from their own computer don't.
+- Those books can contain violence, sexual material, offensive language (all four kinds) and drugs: Yes, in text and in pictures. Gory images and nudity: Yes. Pornographic images: No. None of it is the purpose of the app.
+- Ratings in the preview: IARC and Microsoft 12+, ESRB Teen, PEGI Parental Guidance Recommended, USK 16+, Brazil 16, Chile 14, Russia 18+.
 
 **Restricted capability:** the package uses `runFullTrust`, as every desktop app in MSIX does. If Partner Center asks why:
 
@@ -120,16 +134,16 @@ What to tell testers:
 
 Microsoft asks for a working test account if any part needs a sign-in. **Someone at Saksham enters it in Partner Center; it is not written here.**
 
-## 5. Test privately, then go public
+## 5. A public beta
 
-- **Private audience:** a list of testers' email addresses. Only they can see and install the app.
-- Each tester needs a **personal Microsoft account**. Work and school accounts don't work for this.
-- They install from a link that Partner Center gives us.
-- To go public later, send a new submission with the audience changed to Public. A public app can't be made private again.
+- Anyone can find and install it. **A public app can't be changed to a private audience later**, but it can be hidden from search or made unavailable to new people.
+- The beta ends when version 1.0 is sent: take the BETA lines out of the description.
 
 ## Decisions
 
-**When.** Proposed: the first Store package is the same build as the next tester build, with all three phases of the new look.
+**Status.** The tested 0.15.1 was sent for certification on 23 December 2026. It is published automatically once Microsoft approves it.
+
+**Which version.** The first Store version is the **0.15.1 that testers have** (commit `4c4e334`, Store version 1.15.1.0), with one change: the Open log folder fix. It was built in a separate copy of that commit and compared with the testers' installers, file by file. The new look follows as 0.16.0, once testers have tried it. **Never send a package built from newer code under an old version number:** raise the version in `apps/desktop/package.json` first.
 
 ## Links
 
