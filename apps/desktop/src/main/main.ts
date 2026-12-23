@@ -2,7 +2,7 @@ import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ab
 import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -411,7 +411,8 @@ function buildMenu(): void {
         { label: t('Report a &problem…'), click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/issues/new/choose') },
         { label: t('Pri&vacy policy'), click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/blob/main/docs/privacy-policy.md') },
         ...(log.enabled
-          ? [{ label: t('Open &log folder'), click: () => void shell.openPath(log.dir) } as MenuItemConstructorOptions]
+          // The Microsoft Store version's data can be in a folder of its own, which File Explorer finds only by its real path.
+          ? [{ label: t('Open &log folder'), click: () => void shell.openPath(realpathSync.native(log.dir)) } as MenuItemConstructorOptions]
           : []),
         item(t('&About AbleRead'), 'about'),
       ],
