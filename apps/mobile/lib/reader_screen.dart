@@ -23,6 +23,7 @@ import 'go_to.dart';
 import 'help_screen.dart';
 import 'i18n.dart';
 import 'info_screen.dart';
+import 'mode_buttons.dart';
 import 'models.dart';
 import 'playback_service.dart';
 import 'players.dart';
@@ -1525,27 +1526,21 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ]),
       );
 
-  Widget _modeButtons(OpenedBook book) => SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: [
-            for (final m in ReadingMode.values)
-              ButtonSegment(
-                value: m.name,
-                enabled: book.option(m).available,
-                tooltip: m.label,
-                label: Text(m.shortLabel, semanticsLabel: m.label),
-              ),
-            ButtonSegment(
-              value: _screenReaderChoice,
-              enabled: book.hasText,
-              tooltip: t('Screen reader mode: the whole book as one page of plain text'),
-              label: Text(t('Screen reader'),
-                  textAlign: TextAlign.center, maxLines: 2, semanticsLabel: t('Screen reader mode')),
-            ),
-          ],
-          selected: {_textOnly ? _screenReaderChoice : _mode.name},
-          onSelectionChanged: (s) => _choose(s.first),
-        );
+  Widget _modeButtons(OpenedBook book) => ModeButtons(
+        choices: [
+          for (final m in ReadingMode.values)
+            ModeChoice(value: m.name, label: m.shortLabel, name: m.label, tooltip: m.label, enabled: book.option(m).available),
+          ModeChoice(
+            value: _screenReaderChoice,
+            label: t('Screen reader'),
+            name: t('Screen reader mode'),
+            tooltip: t('Screen reader mode: the whole book as one page of plain text'),
+            enabled: book.hasText,
+          ),
+        ],
+        selected: _textOnly ? _screenReaderChoice : _mode.name,
+        onChosen: _choose,
+      );
 
   Widget _locationBar() {
     final text = [_heading, _page, _time].where((s) => s.isNotEmpty).join(' · ');

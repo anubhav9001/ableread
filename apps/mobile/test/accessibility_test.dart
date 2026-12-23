@@ -22,6 +22,7 @@ import 'package:ableread/display_settings.dart';
 import 'package:ableread/help_screen.dart';
 import 'package:ableread/highlights.dart';
 import 'package:ableread/main.dart';
+import 'package:ableread/mode_buttons.dart';
 import 'package:ableread/opds.dart';
 import 'package:ableread/settings.dart';
 import 'package:ableread/sugamya.dart';
@@ -86,6 +87,27 @@ Future<void> _meetsGuidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
 
+Widget _modes({String selected = 'both', ValueChanged<String>? onChosen}) => Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: ModeButtons(
+            choices: [
+              for (final (value, label, name) in [
+                ('text', 'Text', 'Text only'),
+                ('audio', 'Audio', 'Audio only'),
+                ('both', 'Both', 'Text and audio'),
+                ('sr', 'Screen reader', 'Screen reader mode'),
+              ])
+                ModeChoice(value: value, label: label, name: name, tooltip: name, enabled: true),
+            ],
+            selected: selected,
+            onChosen: onChosen ?? (_) {},
+          ),
+        ),
+      ),
+    );
+
 /// Each screen, and how to reach it (some are opened from another screen).
 final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester)?)>{
   'My books, empty': (() => LibraryScreen(store: _emptyStore, server: _server), null),
@@ -97,6 +119,7 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
       await tester.pumpAndSettle();
     }
   ),
+  'Reading mode buttons': (() => _modes(), null),
   'An error panel': (() => Scaffold(body: ErrorPanel(message: 'No connection.', retryLabel: 'Try again', onRetry: () {})), null),
   'Online libraries': (
     () => LibraryScreen(store: _store, server: _server),
