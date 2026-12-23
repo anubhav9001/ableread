@@ -179,7 +179,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       }
     } catch (e, stack) {
       AppLog.error('book', 'Could not open this book: $e', stack);
-      setState(() => _error = t('Could not open this book: {error}', {'error': e}));
+      setState(() => _error = t('Could not open this book: {error}', {'error': BookProblem.from(e)}));
     }
   }
 

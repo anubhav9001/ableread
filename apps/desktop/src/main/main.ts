@@ -50,9 +50,21 @@ function coverThumbnail(bytes: Uint8Array): Uint8Array | undefined {
   return (height > 240 ? image.resize({ height: 240, quality: 'good' }) : image).toJPEG(80);
 }
 
+/** Reads a book file. What goes wrong is said in plain words; the technical reason is in the app log. */
+async function readBook(file: string) {
+  try {
+    return await openPublication(await openContainer(file), xmldomPlatform);
+  } catch (err) {
+    log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+    // Windows' own errors (ENOENT, EACCES…) are about the file, not what is in it.
+    const code = (err as NodeJS.ErrnoException | undefined)?.code;
+    if (typeof code === 'string' && /^E[A-Z]+$/.test(code)) throw new Error(t('The book file could not be opened. It may have been moved or deleted.'));
+    throw new Error(t('The file may be damaged, or it may not be a book AbleRead can open. AbleRead opens EPUB, DAISY and eBraille books.'));
+  }
+}
+
 async function loadBook(file: string, source?: BookSource): Promise<BookInfo> {
-  const opened = await openContainer(file);
-  const { container: c, ...info } = await openPublication(opened, xmldomPlatform);
+  const { container: c, ...info } = await readBook(file);
   container = c;
   cache.clear();
   log.info(
@@ -73,11 +85,7 @@ ipcMain.handle('library-list', () => library?.list() ?? []);
 ipcMain.handle('library-open', async (_event, id: string) => {
   const file = await library?.fileFor(id);
   if (!file) throw new Error(t('This book is no longer in My books.'));
-  try {
-    return await loadBook(file);
-  } catch {
-    throw new Error(t('The book file could not be opened. It may have been moved or deleted.'));
-  }
+  return loadBook(file);
 });
 ipcMain.handle('library-remove', (_event, id: string) => library?.remove(id));
 ipcMain.handle('library-update', (_event, id: string, patch: LibraryPatch) => library?.update(String(id), patch));
@@ -623,7 +631,6 @@ async function loadOrTell(file: string): Promise<BookInfo | null> {
   try {
     return await loadBook(file);
   } catch (err) {
-    log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
     if (smoke) app.exit(2);
     else dialog.showErrorBox(t('Could not open book'), err instanceof Error ? err.message : String(err));
     return null;

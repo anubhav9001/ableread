@@ -4,7 +4,32 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 
+import 'app_log.dart';
 import 'i18n.dart';
+
+/// Why a book can't be added or opened, in plain words.
+class BookProblem implements Exception {
+  BookProblem(this.message);
+
+  /// The technical reason goes in the app log.
+  factory BookProblem.from(Object error) {
+    if (error is BookProblem) return error;
+    AppLog.error('book', error);
+    if (error is FileSystemException) {
+      // 28: no space left on the device.
+      return BookProblem(error.osError?.errorCode == 28
+          ? t('There is not enough space on this phone.')
+          : t('The book file could not be opened. It may have been moved or deleted.'));
+    }
+    return BookProblem(
+        t('The file may be damaged, or it may not be a book AbleRead can open. AbleRead opens EPUB, DAISY and eBraille books.'));
+  }
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// A book unpacked into the app's storage.
 class StoredBook {
@@ -143,7 +168,7 @@ class BookStore {
         final inner = wrappedBookPath(files);
         if (inner == null) break;
         wrappedName = p.posix.basenameWithoutExtension(inner);
-        if (!p.isWithin(target.path, p.join(target.path, inner))) throw FormatException(t('Unsafe file path in archive.'));
+        if (!p.isWithin(target.path, p.join(target.path, inner))) throw const FormatException('Unsafe file path in archive.');
         final unpacked = Directory('${target.path}.inner');
         if (await unpacked.exists()) await unpacked.delete(recursive: true);
         await extractFileToDisk(p.join(target.path, inner), unpacked.path);
@@ -151,15 +176,15 @@ class BookStore {
         await unpacked.rename(target.path);
         files = await listFiles(id);
       }
-      if (files.isEmpty) throw FormatException(t('The file is empty or not a zip archive.'));
+      if (files.isEmpty) throw const FormatException('The file is empty or not a zip archive.');
       for (final f in files) {
-        if (!p.isWithin(target.path, p.join(target.path, f))) throw FormatException(t('Unsafe file path in archive.'));
+        if (!p.isWithin(target.path, p.join(target.path, f))) throw const FormatException('Unsafe file path in archive.');
       }
-    } catch (_) {
+    } catch (e) {
       if (await target.exists()) await target.delete(recursive: true);
       final unpacked = Directory('${target.path}.inner');
       if (await unpacked.exists()) await unpacked.delete(recursive: true);
-      rethrow;
+      throw BookProblem.from(e);
     }
     final book =
         StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source, percent: 0);

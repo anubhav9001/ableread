@@ -66,7 +66,15 @@ void main() {
   test('rejects a file that is not a zip', () async {
     final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
     final notZip = File(p.join(temp.path, 'notes.txt'))..writeAsStringSync('hello');
-    await expectLater(store.import(notZip.path, 'notes.txt'), throwsA(anything));
+    // In plain words, with nothing technical ("FormatException").
+    await expectLater(
+        store.import(notZip.path, 'notes.txt'),
+        throwsA(isA<BookProblem>().having((e) => '$e', 'message', startsWith('The file may be damaged'))));
+    final damaged = File(p.join(temp.path, 'damaged.epub'))..writeAsStringSync('not a book');
+    await expectLater(store.import(damaged.path, 'damaged.epub'), throwsA(isA<BookProblem>()));
+    final cutShort = File(_writeZip(temp, {'ncc.html': 'x' * 5000}));
+    cutShort.writeAsBytesSync(cutShort.readAsBytesSync().sublist(0, 40));
+    await expectLater(store.import(cutShort.path, 'cut.zip'), throwsA(isA<BookProblem>()));
     expect(store.books, isEmpty);
   });
 
