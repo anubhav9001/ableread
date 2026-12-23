@@ -37,7 +37,9 @@ In **My books**, above the books:
 - **Tag:** show only the books with one of your tags.
 - **Show as:** a list, or a grid with covers.
 
-The books are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, and Enter opens a book. After the books come buttons for the book you are on:
+The book you read last is under **Continue reading**, above the others, until you finish it, with its own buttons. It is shown only there: the rest are under **Other books**. When you search or filter, every match is in one list.
+
+The books in the list are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, and Enter opens a book. After the books come buttons for the book you are on:
 
 - **Book details** (Alt+Enter): title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility.
 - **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.
@@ -47,19 +49,25 @@ The books are one Tab stop. Up and Down arrow move between them (in the grid, Le
 AbleRead remembers your search, sort, filters and view for next time.
 ## The window
 
-From top to bottom:
+AbleRead opens at **My books**. Opening a book puts the book in its place; **My books** (Ctrl+B) comes back to the list with the book still open, and Escape or **Back to the book** returns to it. If the book is being read aloud, it goes on, and the player stays at the bottom.
 
-1. The book title, and a toolbar of buttons with icons and labels: My books, Open book, Online libraries, Settings, Play, the phrase and heading buttons and Go to page. Settings can hide the labels. The toolbar is one Tab stop: use Left and Right to move between its buttons, and Home and End for the first and last.
-2. The reading mode choice, with the Screen reader mode checkbox in the same group.
-3. The table of contents, under the heading Contents. It is a tree: one Tab stop, then Up and Down to move, Right and Left to open and close a part, Home and End, a letter to jump to an entry starting with it, and Enter to go there. The entry you are reading is marked as current.
-4. Where you are: the heading, page and time.
-5. The book text.
+In a book:
+
+1. A toolbar: My books, Contents, Bookmarks, Highlights, Display and Settings. Settings can hide the labels. The toolbar is one Tab stop: use Left and Right to move between its buttons, and Home and End for the first and last. (In My books it has My books, Open book, Online libraries, Settings and Help.)
+2. The table of contents, under the heading Contents. It is a tree: one Tab stop, then Up and Down to move, Right and Left to open and close a part, Home and End, a letter to jump to an entry starting with it, and Enter to go there. The entry you are reading is marked as current.
+3. Where you are: the heading and page.
+4. The book text.
+5. The player:
+   - **Place in the book**, a slider. The arrow keys move by page in a book with recorded pages, and by 1 percent in other books. It says, for example, "38 percent, page 38 of 101".
+   - The reading controls: Previous heading, Previous phrase, Play, Next phrase, Next heading and Go to page. One Tab stop, starting on Play.
+   - **Speed.**
+   - The reading mode, with the Screen reader mode checkbox in the same group.
 
 Every command is also in the menu bar. Press Alt or F10 to reach it, or Alt with a menu's underlined letter (Alt+F for File) to open that menu. Use the arrow keys to move; Tab stays in the menu. Escape goes back one step: from a submenu to its menu, from a menu to the menu bar, then back to where you were. Press F1 for the full list, or see [keyboard shortcuts](keyboard-shortcuts.md).
 
 ## Settings
 
-Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **Reading aloud**, **Display**, **Navigation**, **Screen reader** and **General**. The tabs are one Tab stop: use Left and Right Arrow to move between them, and the tab's settings show straight away. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
+Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **Reading aloud**, **Display**, **Navigation**, **Screen reader** and **General**. The tabs are one Tab stop: use the arrow keys to move between them, and the tab's settings show straight away. In Display, sample text at the top shows your choices. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
@@ -120,7 +128,7 @@ AbleRead follows your screen reader and remembers the paragraph you reached. Whe
 - Ctrl+Space starts reading aloud from there.
 - Ctrl+I (Where am I?) announces the heading, page, time, mode and speed.
 
-Stepping by phrase or heading with the keyboard moves your screen reader into the text to read the new phrase. Shift+Tab or the menu bar gets you back to the toolbar.
+Stepping by phrase or heading with the keyboard moves your screen reader into the text to read the new phrase. Shift+Tab or the menu bar gets you back to the toolbar, and Tab goes on to the player.
 
 ## Screen reader mode
 
@@ -143,9 +151,9 @@ In the text box, single keys move the cursor through the book's structure. Shift
 | L / I | Next list / list item |
 | G / F / S | Next image / figure / separator |
 | ] / [ | Next / previous section (a part or chapter file of the book) |
+| = | Says how far through the book you are, and the page |
 
 These keys search the whole book, not just the chapter in the text box.
-| = | Says how far through the book you are, and the page |
 
 Ctrl+Space plays from the cursor, H and Shift+H move by heading (Alt+Up and Alt+Down are left to your screen reader here, so add-ons such as sentenceNav can use them for sentences), the table of contents moves the cursor to the chapter and marks the chapter you are in, and while AbleRead reads aloud the cursor follows the voice.
 

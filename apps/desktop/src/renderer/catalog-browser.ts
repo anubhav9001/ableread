@@ -11,6 +11,7 @@ import { browserPlatform } from '@ableread/engine/browser';
 import { t, tp } from '../shared/i18n';
 import { sayAfterFocus, sayError, sayStatus } from './status-speech';
 import type { BookInfo, ReaderApi } from '../shared/api';
+import { bookCover } from './book-cover';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
 import { makeRovingList } from './roving-list';
@@ -135,6 +136,14 @@ export class CatalogBrowser {
       small.className = 'catalog-entry-detail';
       small.textContent = detail;
       button.append(small);
+    }
+    // A book (it has an author), not a shelf of them.
+    if (entry.authors.length) {
+      const text = document.createElement('span');
+      text.className = 'library-text';
+      text.append(...button.childNodes);
+      button.classList.add('result-card');
+      button.append(bookCover({ title: entry.title }), text);
     }
     button.addEventListener('click', () => void this.load(entry.navigation!.href));
     li.append(button);

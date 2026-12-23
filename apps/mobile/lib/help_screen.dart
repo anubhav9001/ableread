@@ -20,16 +20,19 @@ class HelpScreen extends StatelessWidget {
     (
       t('Reading modes'),
       [
-        (t('Text'), t('Shows the book text. Play reads it aloud with the phone\'s voice.')),
-        (t('Audio'), t('Plays the book\'s recorded narration, or the phone\'s voice if it has none. The text is hidden.')),
-        (t('Both'), t('Plays the narration and highlights each phrase in the text as it is read.')),
-        (t('Screen reader'), t('Shows the whole book as one page of plain text, without pictures or styling, but with its headings, lists, tables and links. Read straight through with TalkBack or VoiceOver, or use their reading controls to move by heading, link or table. An outline marks where you are, and the app opens the book there next time. Play reads aloud from your place.')),
-        (t('Unavailable modes'), t('A mode the book cannot support is dimmed, for example Text for a book with audio only.')),
+        (t('Choosing a mode'), t('The button under Play says the mode in use. Tap it for the others, with what each one does.')),
+        (t('Text only'), t('Shows the book text. Play reads it aloud with the phone\'s voice.')),
+        (t('Audio only'), t('Plays the book\'s recorded narration, or the phone\'s voice if it has none. The text is hidden.')),
+        (t('Text and audio'), t('Plays the narration and highlights each phrase in the text as it is read.')),
+        (t('Screen reader mode'), t('Shows the whole book as one page of plain text, without pictures or styling, but with its headings, lists, tables and links. Read straight through with TalkBack or VoiceOver, or use their reading controls to move by heading, link or table. An outline marks where you are, and the app opens the book there next time. Play reads aloud from your place.')),
+        (t('Unavailable modes'), t('A mode the book cannot support is dimmed, for example Text only for a book with audio only.')),
       ],
     ),
     (
       t('Buttons at the bottom of the reader'),
       [
+        (t('Place in the book'), t('A slider for the whole book. Drag it, or with TalkBack swipe up or down on it: by page in a book with recorded pages, by 5 percent in other books.')),
+        (t('Reading speed'), t('The button beside the reading mode. The same as in Settings.')),
         (t('Play or Pause'), t('Starts or stops reading from the current phrase.')),
         (t('Previous phrase and Next phrase'), t('Move back or forward one phrase or paragraph.')),
         (t('With the screen off'), t("Reading goes on when the screen is off or you are in another app. Play, Pause, and Skip back and forward (or Previous and Next phrase with the phone's voice) are on the lock screen and in the notification, and on headphone and Bluetooth buttons. Reading pauses for phone calls and when headphones are unplugged.")),

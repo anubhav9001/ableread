@@ -5,11 +5,14 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'app_theme.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
 import 'i18n.dart';
 import 'opds.dart';
+import 'result_card.dart';
+import 'scrolling_page.dart';
 import 'text_direction.dart';
 
 /// Browses one page of an online catalogue: categories, search results, or a single
@@ -115,7 +118,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           controller: controller,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: InputDecoration(labelText: t('Title, author or subject')),
+          decoration: InputDecoration(label: FieldLabel(t('Title, author or subject'), controller: controller)),
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
@@ -201,6 +204,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget _list() {
     if (_entries.isEmpty) return Center(child: Text(t('Nothing found.')));
     return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       itemCount: _entries.length + (_next != null ? 1 : 0),
       itemBuilder: (context, i) {
         if (i == _entries.length) {
@@ -216,6 +220,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
         }
         final entry = _entries[i];
         final detail = entry.authors.isNotEmpty ? entry.authors.join(', ') : entry.summary;
+        if (entry.authors.isNotEmpty) {
+          return ResultCard(
+              title: entry.title,
+              spoken: detail ?? '',
+              author: detail ?? '',
+              onTap: entry.navigation == null ? null : () => _open(entry.navigation!.href));
+        }
         return ListTile(
           title: BookText(entry.title),
           subtitle: detail == null ? null : Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -227,7 +238,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _bookDetails(OpdsEntry entry, OpdsLink link) {
     final size = link.length == null ? 0 : (link.length! / 1024).round().clamp(1, 1 << 30);
-    return ListView(
+    return ScrollingPage(
       padding: const EdgeInsets.all(16),
       children: [
         BookText(entry.title, style: Theme.of(context).textTheme.headlineSmall),

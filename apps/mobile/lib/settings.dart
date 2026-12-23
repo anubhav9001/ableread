@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'display_settings.dart';
+import 'help_screen.dart';
 import 'i18n.dart';
 import 'scrolling_page.dart';
 
@@ -265,131 +266,137 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final voice = _s.voice;
-    // A heading, with a line on what the group is for.
-    Widget section(String title, [String? about]) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium!.copyWith(color: Theme.of(context).colorScheme.primary))),
-              if (about != null) Text(about, style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-        );
     return Scaffold(
       appBar: AppBar(title: Text(t('Settings'))),
       body: ScrollingPage(
         children: [
-          section(t('Text and colours'), t("How the book's text looks")),
-          ListTile(
-            title: Text(t('Text size')),
-            subtitle: Text(displayLabel(_s, 'size')),
-            onTap: () async {
-              await chooseDisplay(context, _s, 'size', t('Text size'));
-              setState(() {});
-            },
-          ),
-          ListTile(
-            title: Text(t('Text and background colours')),
-            subtitle: Text(displayLabel(_s, 'colours')),
-            onTap: () async {
-              await chooseDisplay(context, _s, 'colours', t('Text and background colours'));
-              setState(() {});
-            },
-          ),
-          ListTile(
-            title: Text(t('More display options')),
-            subtitle: Text(t('Typeface, bold, spacing, margins, your own colours, highlighting and page numbers')),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DisplaySettingsScreen(settings: _s)));
-              setState(() {});
-            },
-          ),
-          section(t('Reading aloud'), t('Speed and voice, for the phone voice and recorded audio')),
-          ListTile(title: Text(t('Reading speed')), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),
-          ListTile(
-            title: Text(t('Voice for reading aloud')),
-            subtitle: Text(voice == null ? t("Automatic (matches the book's language)") : '${voice['locale']}: ${voice['name']}'),
-            onTap: _chooseVoice,
-          ),
-          ListTile(
-            title: Text(t('Skip back and forward by')),
-            subtitle: Text(t('{seconds} seconds of recorded audio', {'seconds': _s.skipSeconds})),
-            onTap: _chooseSkip,
-          ),
-          section(t('What is read aloud'), t('Leave out parts of the book when reading aloud')),
-          SwitchListTile(
-            title: Text(t('Page numbers')),
-            value: _s.readPageNumbers,
-            onChanged: (on) => setState(() => _s.readPageNumbers = on),
-          ),
-          SwitchListTile(
-            title: Text(t('Footnotes and note references')),
-            value: _s.readNotes,
-            onChanged: (on) => setState(() => _s.readNotes = on),
-          ),
-          SwitchListTile(
-            title: Text(t("Sidebars and producer's notes")),
-            value: _s.readSidebars,
-            onChanged: (on) => setState(() => _s.readSidebars = on),
-          ),
-          SwitchListTile(
-            title: Text(t('Picture descriptions')),
-            subtitle: Text(t('Read by the device voice where a picture is')),
-            value: _s.readPictures,
-            onChanged: (on) => setState(() => _s.readPictures = on),
-          ),
-          section(t('Navigation'), t('How far the heading and contents commands go')),
-          ListTile(
-            title: Text(t('Heading depth')),
-            subtitle: Text(t('{depth}. Next and previous heading stop at these.', {'depth': AppSettings.depthLabel(_s.headingDepth)})),
-            onTap: _chooseDepth,
-          ),
-          ListTile(
-            title: Text(t('Contents: levels listed')),
-            subtitle: Text(AppSettings.depthLabel(_s.contentsDepth)),
-            onTap: _chooseContents,
-          ),
-          section(t('Screen reader'), t('For reading with TalkBack or VoiceOver')),
-          SwitchListTile(
-            title: Text(t('Screen reader mode')),
-            subtitle: Text(t('The whole book as one page of plain text, for TalkBack and VoiceOver')),
-            value: _s.screenReaderMode,
-            onChanged: (on) => setState(() => _s.screenReaderMode = on),
-          ),
-          section(t('Touch gestures'), t('On the book text, when TalkBack is off')),
-          SwitchListTile(
-            title: Text(t('Swipe gestures')),
-            subtitle: Text(t('Swipe left or right to move on or back. Swipe with two fingers to move by heading. Tap with two fingers to play or pause.')),
-            value: _s.gestures,
-            onChanged: (on) => setState(() => _s.gestures = on),
-          ),
-          if (_s.gestures)
+          SettingsGroup(title: t('Text and colours'), about: t("How the book's text looks"), children: [
             ListTile(
-              title: Text(t('One-finger swipe moves by')),
-              subtitle: Text(AppSettings.swipeLabel(_s.swipeMovesBy)),
+              title: Text(t('Text size')),
+              subtitle: Text(displayLabel(_s, 'size')),
               onTap: () async {
-                final by = await _choose(
-                    t('One-finger swipe moves by'), [for (final c in AppSettings.swipeChoices) (c, AppSettings.swipeLabel(c))], _s.swipeMovesBy);
-                if (by != null) setState(() => _s.swipeMovesBy = by);
+                await chooseDisplay(context, _s, 'size', t('Text size'));
+                setState(() {});
               },
             ),
-          section(t('Appearance')),
-          ListTile(title: Text(t('App theme')), subtitle: Text(_themeLabel(appThemeMode.value)), onTap: _chooseTheme),
-          section(t('Language')),
-          ListTile(
-            title: Text(t('App language')),
-            subtitle: Text(_languageLabel(languageChoice)),
-            onTap: _chooseLanguage,
-          ),
-          section(t('Starting the app')),
-          SwitchListTile(
-            title: Text(t('Open the last book when the app starts')),
-            subtitle: Text(t('Instead of starting at My books')),
-            value: _s.openLastBook,
-            onChanged: (on) => setState(() => _s.openLastBook = on),
-          ),
+            ListTile(
+              title: Text(t('Text and background colours')),
+              subtitle: Text(displayLabel(_s, 'colours')),
+              onTap: () async {
+                await chooseDisplay(context, _s, 'colours', t('Text and background colours'));
+                setState(() {});
+              },
+            ),
+            ListTile(
+              title: Text(t('More display options')),
+              subtitle: Text(t('Typeface, bold, spacing, margins, your own colours, highlighting and page numbers')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DisplaySettingsScreen(settings: _s)));
+                setState(() {});
+              },
+            ),
+          ]),
+          SettingsGroup(title: t('Reading aloud'), about: t('Speed and voice, for the phone voice and recorded audio'), children: [
+            ListTile(title: Text(t('Reading speed')), subtitle: Text(AppSettings.speedLabel(_s.rate)), onTap: _chooseSpeed),
+            ListTile(
+              title: Text(t('Voice for reading aloud')),
+              subtitle: Text(voice == null ? t("Automatic (matches the book's language)") : '${voice['locale']}: ${voice['name']}'),
+              onTap: _chooseVoice,
+            ),
+            ListTile(
+              title: Text(t('Skip back and forward by')),
+              subtitle: Text(t('{seconds} seconds of recorded audio', {'seconds': _s.skipSeconds})),
+              onTap: _chooseSkip,
+            ),
+          ]),
+          SettingsGroup(title: t('What is read aloud'), about: t('Leave out parts of the book when reading aloud'), children: [
+            SwitchListTile(
+              title: Text(t('Page numbers')),
+              value: _s.readPageNumbers,
+              onChanged: (on) => setState(() => _s.readPageNumbers = on),
+            ),
+            SwitchListTile(
+              title: Text(t('Footnotes and note references')),
+              value: _s.readNotes,
+              onChanged: (on) => setState(() => _s.readNotes = on),
+            ),
+            SwitchListTile(
+              title: Text(t("Sidebars and producer's notes")),
+              value: _s.readSidebars,
+              onChanged: (on) => setState(() => _s.readSidebars = on),
+            ),
+            SwitchListTile(
+              title: Text(t('Picture descriptions')),
+              subtitle: Text(t('Read by the device voice where a picture is')),
+              value: _s.readPictures,
+              onChanged: (on) => setState(() => _s.readPictures = on),
+            ),
+          ]),
+          SettingsGroup(title: t('Navigation'), about: t('How far the heading and contents commands go'), children: [
+            ListTile(
+              title: Text(t('Heading depth')),
+              subtitle: Text(t('{depth}. Next and previous heading stop at these.', {'depth': AppSettings.depthLabel(_s.headingDepth)})),
+              onTap: _chooseDepth,
+            ),
+            ListTile(
+              title: Text(t('Contents: levels listed')),
+              subtitle: Text(AppSettings.depthLabel(_s.contentsDepth)),
+              onTap: _chooseContents,
+            ),
+          ]),
+          SettingsGroup(title: t('Screen reader'), about: t('For reading with TalkBack or VoiceOver'), children: [
+            SwitchListTile(
+              title: Text(t('Screen reader mode')),
+              subtitle: Text(t('The whole book as one page of plain text, for TalkBack and VoiceOver')),
+              value: _s.screenReaderMode,
+              onChanged: (on) => setState(() => _s.screenReaderMode = on),
+            ),
+          ]),
+          SettingsGroup(title: t('Touch gestures'), about: t('On the book text, when TalkBack is off'), children: [
+            SwitchListTile(
+              title: Text(t('Swipe gestures')),
+              subtitle: Text(t('Swipe left or right to move on or back. Swipe with two fingers to move by heading. Tap with two fingers to play or pause.')),
+              value: _s.gestures,
+              onChanged: (on) => setState(() => _s.gestures = on),
+            ),
+            if (_s.gestures)
+              ListTile(
+                title: Text(t('One-finger swipe moves by')),
+                subtitle: Text(AppSettings.swipeLabel(_s.swipeMovesBy)),
+                onTap: () async {
+                  final by = await _choose(
+                      t('One-finger swipe moves by'), [for (final c in AppSettings.swipeChoices) (c, AppSettings.swipeLabel(c))], _s.swipeMovesBy);
+                  if (by != null) setState(() => _s.swipeMovesBy = by);
+                },
+              ),
+          ]),
+          SettingsGroup(title: t('Appearance'), children: [
+            ListTile(title: Text(t('App theme')), subtitle: Text(_themeLabel(appThemeMode.value)), onTap: _chooseTheme),
+          ]),
+          SettingsGroup(title: t('Language'), children: [
+            ListTile(
+              title: Text(t('App language')),
+              subtitle: Text(_languageLabel(languageChoice)),
+              onTap: _chooseLanguage,
+            ),
+          ]),
+          SettingsGroup(title: t('Starting the app'), children: [
+            SwitchListTile(
+              title: Text(t('Open the last book when the app starts')),
+              subtitle: Text(t('Instead of starting at My books')),
+              value: _s.openLastBook,
+              onChanged: (on) => setState(() => _s.openLastBook = on),
+            ),
+          ]),
+          SettingsGroup(title: t('Help'), children: [
+            ListTile(
+              title: Text(t('Help: reading commands')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+            ),
+          ]),
+          const SizedBox(height: 24),
         ],
       ),
     );

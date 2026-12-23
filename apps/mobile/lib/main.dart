@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app_log.dart';
+import 'field_label.dart';
 import 'book_server.dart';
 import 'app_theme.dart';
 import 'book_store.dart';
@@ -20,6 +21,7 @@ import 'i18n.dart';
 import 'opds.dart';
 import 'playback_service.dart';
 import 'reader_screen.dart';
+import 'scrolling_page.dart';
 import 'settings.dart';
 import 'sugamya.dart';
 import 'sugamya_account.dart';
@@ -77,6 +79,7 @@ class ReaderApp extends StatelessWidget {
             title: t('AbleRead'),
             theme: appTheme(Brightness.light),
             darkTheme: appTheme(Brightness.dark),
+            scrollBehavior: const AppScrollBehavior(),
             locale: material,
             supportedLocales: {const Locale('en'), material}.toList(),
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -148,25 +151,55 @@ class _LibraryScreenState extends State<LibraryScreen> {
     super.dispose();
   }
 
-  /// Online libraries: a choice of Project Gutenberg or Sugamya Pustakalaya.
-  void _browseOnline() {
+  /// The screen shown: My books, Libraries or Settings (the bar at the bottom).
+  int _tab = 0;
+  AppSettings? _settings;
+
+  /// The Sugamya Pustakalaya account, for its card.
+  SugamyaAccountInfo? _account;
+
+  Future<void> _showTab(int tab) async {
+    // Loaded again each time: the reader and its Settings may have changed them.
+    if (tab == 2) _settings = await AppSettings.load();
+    if (!mounted) return;
+    setState(() => _tab = tab);
+    if (tab == 0) _updateCount();
+    if (tab == 1) {
+      // After the screen is shown: reading the phone's secure storage can be slow, or fail.
+      final account = await _sugamyaAccount.info().catchError((_) => null);
+      if (mounted) setState(() => _account = account);
+    }
+  }
+
+  void _browseOnline() => _showTab(1);
+
+  /// Online libraries: a choice of Sugamya Pustakalaya or Project Gutenberg.
+  Widget _libraries() {
     final catalog = builtInCatalogs.first;
-    void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-    open(Scaffold(
+    Future<void> open(Widget screen) async {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+      if (mounted) await _showTab(_tab);
+    }
+
+    return Scaffold(
       appBar: AppBar(title: Text(t('Online libraries'))),
-      body: ListView(
+      body: ScrollingPage(
+        padding: const EdgeInsets.all(16),
         children: [
-          ListTile(
-            title: const Text(sugamyaName),
-            subtitle: Text(t("India's accessible library, from DAISY Forum of India")),
-            onTap: () => open(SugamyaStartScreen(
+          _libraryCard(
+            const Color(0xFF7A1F3D),
+            sugamyaName,
+            t("India's accessible library, from DAISY Forum of India"),
+            () => open(SugamyaStartScreen(
                 services: SugamyaServices(
                     client: SugamyaClient(_catalogClient), account: _sugamyaAccount, store: widget.store, onBook: _open))),
+            state: _account == null ? t('Not signed in') : t('Signed in as {name}', {'name': _account!.shownName}),
           ),
-          ListTile(
-            title: Text(catalog.name),
-            subtitle: Text(t('Free classics; download and open in one step')),
-            onTap: () => open(CatalogScreen(
+          _libraryCard(
+            const Color(0xFF1E5631),
+            catalog.name,
+            t('Free classics; download and open in one step'),
+            () => open(CatalogScreen(
               catalog: catalog,
               url: catalog.url,
               client: _catalogClient,
@@ -176,7 +209,44 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
-    ));
+    );
+  }
+
+  /// A library: its name on a band of its colour, then a line about it.
+  Widget _libraryCard(Color colour, String name, String about, VoidCallback onTap, {String? state}) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              onTap: onTap,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Ink(
+                  color: colour,
+                  padding: const EdgeInsets.all(16),
+                  child: Row(children: [
+                    const Icon(Icons.local_library_outlined, color: Colors.white),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(name, style: text.titleMedium!.copyWith(color: Colors.white))),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(about),
+                    if (state != null) ...[const SizedBox(height: 6), Text(state, style: text.bodySmall)],
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Adds the sample book (text and recorded audio) to My books and opens it.
@@ -380,12 +450,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // No hintText: TalkBack would read it as well as the name.
             TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                labelText: t('Search My books'),
-                hintText: t('Title or author'),
+                label: FieldLabel(t('Search My books'), controller: _search),
                 prefixIcon: const Icon(Icons.search),
                 border: const OutlineInputBorder(),
                 suffixIcon: _search.text.isEmpty
@@ -429,6 +499,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ],
             ),
+            ShelfChips(shelf: shelf, onChanged: _shelfChanged),
+            const SizedBox(height: 4),
             Semantics(liveRegion: true, child: Text(_count, style: Theme.of(context).textTheme.bodySmall)),
           ],
         ),
@@ -437,19 +509,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// With room under the last book, so Add book never covers it.
   static const _booksPadding = EdgeInsets.fromLTRB(12, 12, 12, 96);
 
-  Widget _books(Shelf shelf) {
-    final shown = shelf.apply(widget.store.books);
+  /// The books, without [reading]: the one shown under Continue reading.
+  Widget _books(Shelf shelf, StoredBook? reading) {
+    final shown = shelf.apply(widget.store.books).where((b) => b != reading).toList();
+    // The only book is above: just the room for Add book.
+    if (shown.isEmpty && reading != null) return SliverToBoxAdapter(child: SizedBox(height: _booksPadding.bottom));
     if (shown.isEmpty) {
-      return Padding(
+      return SliverPadding(
         padding: const EdgeInsets.all(24),
-        child: Text(t('No books match. Change the search or the filters to see more.'), textAlign: TextAlign.center),
+        sliver: SliverToBoxAdapter(child: Text(t('No books match. Change the search or the filters to see more.'), textAlign: TextAlign.center)),
       );
     }
     if (shelf.grid) {
-      return GridView.builder(
+      return SliverPadding(
         padding: _booksPadding,
+        sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 180,
+          maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(1) < 1.6 ? 180 : 420,
           // The cover, and room for the title and progress at the reader's text size.
           mainAxisExtent: 200 + MediaQuery.textScalerOf(context).scale(14) * 6,
           mainAxisSpacing: 8,
@@ -458,10 +534,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         itemCount: shown.length,
         itemBuilder: (context, i) =>
             BookCard(store: widget.store, book: shown[i], onOpen: () => _open(shown[i]), menu: _bookMenu(shown[i])),
-      );
+      ));
     }
-    return ListView.builder(
+    return SliverPadding(
       padding: _booksPadding,
+      sliver: SliverList.builder(
       itemCount: shown.length,
       itemBuilder: (context, i) {
         final book = shown[i];
@@ -472,7 +549,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               contentPadding: const EdgeInsetsDirectional.only(start: 12, end: 4, top: 4, bottom: 4),
-              leading: BookCover(store: widget.store, book: book, width: 40, height: 56),
+              leading: BookCover(store: widget.store, book: book, width: 48, height: 68),
               title: BookText(book.title, style: Theme.of(context).textTheme.titleMedium),
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (detail.isNotEmpty) Text(detail),
@@ -484,27 +561,46 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         );
       },
-    );
+    ));
   }
 
+  /// Three screens, with their bar at the bottom. Back goes to My books, then out of the app.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+        canPop: _tab == 0,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _showTab(0);
+        },
+        child: Scaffold(
+          body: IndexedStack(index: _tab, sizing: StackFit.expand, children: [
+            _myBooks(),
+            // Each scrolls by itself: My books, still there behind them, has this screen's own scrolling.
+            _tab == 1 ? PrimaryScrollController.none(child: _libraries()) : const SizedBox.shrink(),
+            if (_settings case final settings? when _tab == 2)
+              PrimaryScrollController.none(child: SettingsScreen(settings: settings))
+            else
+              const SizedBox.shrink(),
+          ]),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: _showTab,
+            destinations: [
+              NavigationDestination(icon: const Icon(Icons.menu_book_outlined), selectedIcon: const Icon(Icons.menu_book), label: t('My books')),
+              NavigationDestination(icon: const Icon(Icons.public), label: t('Libraries')),
+              NavigationDestination(icon: const Icon(Icons.settings_outlined), selectedIcon: const Icon(Icons.settings), label: t('Settings')),
+            ],
+          ),
+        ),
+      );
+
+  Widget _myBooks() {
     final books = widget.store.books;
     final shelf = _shelf;
+    final reading = shelf == null ? null : bookToContinue(shelf, books);
     return Scaffold(
       appBar: AppBar(
         title: Text(t('My books')),
         actions: [
-          IconButton(tooltip: t('Online libraries'), icon: const Icon(Icons.travel_explore), onPressed: _browseOnline),
-          IconButton(
-            tooltip: t('Settings'),
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () async {
-              final settings = await AppSettings.load();
-              if (!context.mounted) return;
-              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(settings: settings)));
-            },
-          ),
           IconButton(
             tooltip: t('Help: reading commands'),
             icon: const Icon(Icons.help_outline),
@@ -516,7 +612,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ? _emptyLibrary()
           : shelf == null
               ? const SizedBox.shrink()
-              : Column(children: [_controls(shelf), Expanded(child: _books(shelf))]),
+              // All one page to scroll, so large text leaves room for the books.
+              : CustomScrollView(slivers: [
+                  SliverToBoxAdapter(child: _controls(shelf)),
+                  if (reading != null) ...[
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      sliver: SliverToBoxAdapter(
+                          child: ContinueReading(store: widget.store, book: reading, onOpen: () => _open(reading), menu: _bookMenu(reading))),
+                    ),
+                    if (books.length > 1)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                        sliver: SliverToBoxAdapter(
+                            child: Semantics(header: true, child: Text(t('Other books'), style: Theme.of(context).textTheme.titleLarge))),
+                      ),
+                  ],
+                  _books(shelf, reading),
+                ]),
       // With no books, the screen's own buttons do this (and more).
       floatingActionButton: books.isEmpty
           ? null

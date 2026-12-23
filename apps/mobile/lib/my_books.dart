@@ -7,9 +7,12 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
+import 'field_label.dart';
+import 'book_cover.dart';
 import 'book_store.dart';
 import 'i18n.dart';
 import 'info_screen.dart';
+import 'result_card.dart';
 import 'text_direction.dart';
 
 // My books: search, sort, filter, tags, details and covers (issue 17). As on Windows (library-view.ts).
@@ -104,7 +107,99 @@ String shownText(int shown, int total) => shown == 0
         ? t('{shown} of {total} books shown.', {'shown': shown, 'total': total})
         : tp('{count} book.', '{count} books.', total);
 
-/// The book's cover, from its folder, or the format in a box. Hidden from TalkBack (the title says it all).
+/// The last book read, unless it is finished or the reader is looking for something ([shelf]).
+StoredBook? bookToContinue(Shelf shelf, List<StoredBook> books) {
+  if (books.isEmpty || shelf.filters > 0 || shelf.search.trim().isNotEmpty) return null;
+  final last = books.reduce((a, b) => b.lastOpened.isAfter(a.lastOpened) ? b : a);
+  return last.finished ? null : last;
+}
+
+/// "Continue reading", above the other books: the last book read, a button to go back into it, and
+/// its [menu]. The list leaves this book out, so it has everything a book in the list has.
+class ContinueReading extends StatelessWidget {
+  const ContinueReading({super.key, required this.store, required this.book, required this.onOpen, required this.menu});
+
+  final BookStore store;
+  final StoredBook book;
+  final VoidCallback onOpen;
+  final Widget menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final detail = bookDetailLine(book);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(header: true, child: Text(t('Continue reading'), style: text.titleLarge)),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // The words need the room at the largest text sizes.
+            if (MediaQuery.textScalerOf(context).scale(1) < 1.6) ...[
+              BookCover(store: store, book: book, width: 100, height: 142),
+              const SizedBox(width: 14),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // One stop for TalkBack, then the button.
+                MergeSemantics(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    BookText(book.title, style: text.titleMedium, maxLines: 4, overflow: TextOverflow.ellipsis),
+                    if (detail.isNotEmpty) Text(detail, style: text.bodySmall),
+                    if (bookStateText(book).isNotEmpty) ...[const SizedBox(height: 8), BookProgress(book: book)],
+                  ]),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onOpen,
+                      child: Text(t('Continue reading'),
+                          textAlign: TextAlign.center, semanticsLabel: t('Continue reading {title}', {'title': book.title})),
+                    ),
+                  ),
+                  menu,
+                ]),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// All, Not finished or Finished, and each other filter that is on, to take off with a tap.
+class ShelfChips extends StatelessWidget {
+  const ShelfChips({super.key, required this.shelf, required this.onChanged});
+
+  final Shelf shelf;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    void set(VoidCallback change) {
+      change();
+      onChanged();
+    }
+
+    Widget on(String name, VoidCallback clear) => RemovableFilter(name: name, onRemove: () => set(clear));
+    return Wrap(spacing: 8, children: [
+      for (final (value, name) in [('', t('All')), ('unfinished', t('Not finished')), ('finished', t('Finished'))])
+        ChoiceChip(
+          label: Text(name),
+          selected: shelf.status == value,
+          onSelected: (_) => set(() => shelf.status = value),
+        ),
+      if (shelf.format.isNotEmpty) on(formatLabels[shelf.format] ?? shelf.format, () => shelf.format = ''),
+      if (shelf.source.isNotEmpty) on(sourceLabel(shelf.source), () => shelf.source = ''),
+      if (shelf.tag.isNotEmpty) on(shelf.tag, () => shelf.tag = ''),
+    ]);
+  }
+}
+
+/// The book's cover, from its folder, or one made from its title. Hidden from TalkBack (the title says it all).
 class BookCover extends StatelessWidget {
   const BookCover({super.key, required this.store, required this.book, required this.width, required this.height});
 
@@ -115,35 +210,26 @@ class BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final cover = book.cover;
     final file = cover == null ? null : File(p.joinAll([store.folder(book.id).path, ...cover.split('/')]));
-    final placeholder = Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        border: Border.all(color: theme.colorScheme.outline),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      // The short name (DAISY, not DAISY 2.02), made to fit the cover's width.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text((formatLabels[book.format] ?? '').split(' ').first, style: theme.textTheme.labelSmall),
-      ),
+    final made = MadeCover(
+      title: book.title,
+      author: book.authors.firstOrNull,
+      format: (formatLabels[book.format] ?? '').split(' ').first,
+      large: width >= 90,
     );
     return ExcludeSemantics(
       child: SizedBox(
         width: width,
         height: height,
         child: file == null
-            ? placeholder
+            ? made
             : Image.file(
                 file,
                 fit: BoxFit.cover,
                 // Decoded small: a cover can be several megapixels.
                 cacheHeight: (height * MediaQuery.devicePixelRatioOf(context)).round(),
-                errorBuilder: (_, _, _) => placeholder,
+                errorBuilder: (_, _, _) => made,
               ),
       ),
     );
@@ -187,8 +273,6 @@ Future<void> showSortAndFilter(BuildContext context, Shelf shelf, List<StoredBoo
                   '': t('All sources'),
                   for (final s in ['sugamya', 'gutenberg', 'device']) s: sourceLabel(s),
                 }, (v) => shelf.source = v),
-                choice(t('Finished'), shelf.status,
-                    {'': t('Finished or not'), 'unfinished': t('Not finished'), 'finished': t('Finished')}, (v) => shelf.status = v),
                 if (tags.isNotEmpty) choice(t('Tag'), shelf.tag, {'': t('All tags'), for (final tag in tags) tag: tag}, (v) => shelf.tag = v),
                 Row(
                   children: [
@@ -247,7 +331,7 @@ Future<List<String>?> editTags(BuildContext context, StoredBook book, List<Store
                   autofocus: all.isEmpty,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => save(),
-                  decoration: InputDecoration(labelText: t('New tags, separated by commas')),
+                  decoration: InputDecoration(label: FieldLabel(t('New tags, separated by commas'), controller: field)),
                 ),
               ],
             ),
@@ -356,19 +440,26 @@ class BookCard extends StatelessWidget {
               label: [book.title, if (detail.isNotEmpty) detail, if (state.isNotEmpty) state].join('. '),
               excludeSemantics: true,
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(child: Center(child: BookCover(store: store, book: book, width: 110, height: 156))),
-                    const SizedBox(height: 6),
-                    BookText(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                    if (state.isNotEmpty) ...[const SizedBox(height: 4), BookProgress(book: book)],
+                    const SizedBox(height: 8),
+                    // Room at the end for the book's menu, which never covers the cover.
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 36),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        BookText(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                        if (state.isNotEmpty) ...[const SizedBox(height: 4), BookProgress(book: book)],
+                      ]),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-          PositionedDirectional(top: 0, end: 0, child: menu),
+          PositionedDirectional(bottom: 0, end: 0, child: menu),
         ],
       ),
     );

@@ -21,31 +21,19 @@
         <span class="ui-brand" aria-hidden="true"><img src="logo.svg" alt="" width="36" height="36" /><span>AbleRead <span>by Saksham</span></span></span>
         <div class="ui-book-title">
         <h1 id="ui-title" dir="auto">No book open</h1>
-        <p id="ui-meta">Open a book to start: the buttons below, or Control O to open a book, Control B for My books.</p>
+        <p id="ui-meta"></p>
         </div>
-      </div>
-      <div class="ui-toolbar-row">
-      <div class="ui-controls" role="toolbar" aria-label="Reading controls">
-        <button id="ui-library" type="button" aria-keyshortcuts="Control+B">My books</button>
-        <button id="ui-open" type="button" aria-keyshortcuts="Control+O">Open book</button>
-        <button id="ui-catalogs" type="button" aria-keyshortcuts="Control+L">Online libraries</button>
-        <button id="ui-settings" type="button" aria-keyshortcuts="Control+,">Settings</button>
-        <button id="ui-play" type="button" aria-keyshortcuts="Control+Space">Play</button>
-        <button id="ui-prev-heading" type="button" aria-keyshortcuts="Alt+ArrowUp">Previous heading</button>
-        <button id="ui-prev-phrase" type="button" aria-keyshortcuts="Alt+ArrowLeft">Previous phrase</button>
-        <button id="ui-next-phrase" type="button" aria-keyshortcuts="Alt+ArrowRight">Next phrase</button>
-        <button id="ui-next-heading" type="button" aria-keyshortcuts="Alt+ArrowDown">Next heading</button>
-        <button id="ui-goto" type="button" aria-keyshortcuts="Control+G">Go to page</button>
-        <button id="ui-contents" type="button" aria-keyshortcuts="Control+T">Contents</button>
-      </div>
-      <fieldset id="ui-modes" class="ui-modes">
-        <legend>Reading mode</legend>
-        <label><input type="radio" name="mode" value="text" /> Text only</label>
-        <label><input type="radio" name="mode" value="audio" /> Audio only</label>
-        <label><input type="radio" name="mode" value="textAudio" /> Text and audio</label>
-        <span class="ui-modes-divider" aria-hidden="true"></span>
-        <label><input id="ui-sr-mode" type="checkbox" aria-keyshortcuts="Control+Shift+R" /> Screen reader mode (plain text)</label>
-      </fieldset>
+        <div class="ui-controls" role="toolbar" aria-label="Books and settings">
+          <button id="ui-library" type="button" aria-keyshortcuts="Control+B">My books</button>
+          <button id="ui-open" type="button" aria-keyshortcuts="Control+O">Open book</button>
+          <button id="ui-catalogs" type="button" aria-keyshortcuts="Control+L">Online libraries</button>
+          <button id="ui-contents" type="button" aria-keyshortcuts="Control+T">Contents</button>
+          <button id="ui-bookmarks" type="button">Bookmarks</button>
+          <button id="ui-highlights" type="button">Highlights</button>
+          <button id="ui-display" type="button">Display</button>
+          <button id="ui-settings" type="button" aria-keyshortcuts="Control+,">Settings</button>
+          <button id="ui-help-button" type="button" aria-keyshortcuts="F1">Help</button>
+        </div>
       </div>
     </header>
     <div class="ui-layout">
@@ -54,30 +42,74 @@
         <div id="ui-toc-tree" role="application" aria-roledescription="contents"></div>
       </nav>
       <main>
-        <section id="ui-start" class="ui-start" aria-labelledby="ui-start-heading">
-          <h2 id="ui-start-heading">Start reading</h2>
+        <section id="ui-start" class="ui-start" aria-labelledby="ui-start-heading" hidden>
+          <h1 id="ui-start-heading" tabindex="-1">Start reading</h1>
           <p>Choose where your book comes from.</p>
           <div class="ui-start-actions">
             <button id="ui-start-open" type="button" aria-keyshortcuts="Control+O"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 9h18"/></svg>Open a book on this computer<span>EPUB, DAISY or eBraille (Control O)</span></button>
             <button id="ui-start-catalogs" type="button" class="primary" aria-keyshortcuts="Control+L"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/></svg>Find a book in an online library<span>Sugamya Pustakalaya or Project Gutenberg (Control L)</span></button>
-            <button id="ui-start-library" type="button" aria-keyshortcuts="Control+B"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h3v16H4zM10 4h3v16h-3zM15.5 5l2.9-.8 3.6 15-2.9.8z"/></svg>My books<span>Books you have opened before (Control B)</span></button>
             <button id="ui-start-sample" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/></svg>Try a sample book<span>A short book with text and recorded audio</span></button>
           </div>
+        </section>
+        <!-- My books: the window's home screen. The reader takes its place when a book opens. -->
+        <section id="ui-home" class="ui-home" aria-labelledby="ui-library-heading" hidden>
+          <div class="ui-home-bar">
+            <h1 id="ui-library-heading" tabindex="-1">My books</h1>
+            <button id="ui-home-back" type="button" hidden>Back to the book</button>
+          </div>
+          <p id="ui-library-status" class="ui-catalog-status" role="status"></p>
+          <div id="ui-library-list"></div>
+          <p class="ui-home-foot"><button id="ui-home-sample" type="button">Try a sample book</button> <span class="ui-version" data-version></span></p>
         </section>
         <section class="ui-now" aria-labelledby="ui-now-label">
           <h2 id="ui-now-label" class="visually-hidden">Now reading</h2>
           <p id="ui-sr-badge" class="ui-sr-badge" hidden>Screen reader mode: the book as plain text</p>
           <p><span id="ui-now-heading-text" dir="auto"></span> <span id="ui-now-page"></span></p>
-          <p id="ui-now-time"></p>
+          <p id="ui-now-time" class="visually-hidden"></p>
         </section>
         <article id="ui-text" tabindex="-1" aria-label="Book text"></article>
         <textarea id="ui-plain" class="ui-plain" hidden aria-label="Book text" spellcheck="false" autocomplete="off"></textarea>
         <div id="ui-plain-native" class="ui-plain" hidden tabindex="0" aria-label="Book text"></div>
         <div id="ui-audio-only" class="ui-audio-only" hidden>
+          <!-- For the eye: the title and "Now reading" above say the same to screen readers. -->
+          <div aria-hidden="true">
+            <div id="ui-playing-cover"></div>
+            <p id="ui-playing-title" class="ui-playing-title" dir="auto"></p>
+            <p id="ui-playing-place" dir="auto"></p>
+          </div>
           <p>Audio only mode: the text is hidden. Use the Playback menu or its shortcuts to move through the book.</p>
         </div>
       </main>
     </div>
+    <section id="ui-player" class="ui-player" aria-label="Player" hidden>
+      <div class="ui-timeline">
+        <span id="ui-place-start" aria-hidden="true"></span>
+        <input id="ui-place" type="range" min="0" max="100" step="1" value="0" aria-label="Place in the book" />
+        <span id="ui-place-end" aria-hidden="true"></span>
+      </div>
+      <div class="ui-player-row">
+        <div class="ui-controls" role="toolbar" aria-label="Reading controls">
+          <button id="ui-prev-heading" type="button" aria-keyshortcuts="Alt+ArrowUp">Previous heading</button>
+          <button id="ui-prev-phrase" type="button" aria-keyshortcuts="Alt+ArrowLeft">Previous phrase</button>
+          <button id="ui-play" type="button" aria-keyshortcuts="Control+Space">Play</button>
+          <button id="ui-next-phrase" type="button" aria-keyshortcuts="Alt+ArrowRight">Next phrase</button>
+          <button id="ui-next-heading" type="button" aria-keyshortcuts="Alt+ArrowDown">Next heading</button>
+          <button id="ui-goto" type="button" aria-keyshortcuts="Control+G">Go to page</button>
+        </div>
+        <div class="ui-player-speed">
+          <label for="ui-player-speed">Speed</label>
+          <select id="ui-player-speed"></select>
+        </div>
+        <fieldset id="ui-modes" class="ui-modes">
+          <legend class="visually-hidden">Reading mode</legend>
+          <label><input type="radio" name="mode" value="text" /> Text only</label>
+          <label><input type="radio" name="mode" value="audio" /> Audio only</label>
+          <label><input type="radio" name="mode" value="textAudio" /> Text and audio</label>
+          <span class="ui-modes-divider" aria-hidden="true"></span>
+          <label><input id="ui-sr-mode" type="checkbox" aria-keyshortcuts="Control+Shift+R" /> Screen reader mode (plain text)</label>
+        </fieldset>
+      </div>
+    </section>
     <div id="ui-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
     <dialog id="ui-catalog" class="ui-catalog" aria-labelledby="ui-catalog-heading">
       <div class="ui-catalog-bar">
@@ -103,15 +135,6 @@
       </div>
       <h2 id="ui-catalog-heading" tabindex="-1">Online library</h2>
       <div id="ui-catalog-results"></div>
-    </dialog>
-    <dialog id="ui-library-dialog" class="ui-catalog" aria-labelledby="ui-library-heading">
-      <div class="ui-catalog-bar">
-        <h2 id="ui-library-heading" tabindex="-1">My books</h2>
-        <form method="dialog" class="ui-catalog-close"><button value="close">Close</button></form>
-      </div>
-      <p id="ui-library-status" class="ui-catalog-status" role="status"></p>
-      <div id="ui-library-list"></div>
-      <p class="ui-version" data-version></p>
     </dialog>
     <dialog id="ui-help" class="ui-help" aria-labelledby="ui-help-title">
       <h2 id="ui-help-title" tabindex="-1">Reading commands</h2>
@@ -217,7 +240,7 @@
     </dialog>
     <dialog id="ui-settings-dialog" class="ui-help ui-settings" aria-labelledby="ui-settings-title">
       <h2 id="ui-settings-title" tabindex="-1">Settings</h2>
-      <p>Changes take effect straight away and are remembered. Left and Right Arrow move between the tabs; Control Tab goes to the next tab from anywhere in Settings.</p>
+      <p>Changes take effect straight away and are remembered. The arrow keys move between the tabs; Control Tab goes to the next tab from anywhere in Settings.</p>
       <div id="ui-settings-tabs" class="ui-tabs" role="tablist" aria-label="Settings">
         <button id="ui-settings-tab-reading" type="button" role="tab" aria-selected="true" aria-controls="ui-settings-panel-reading">Reading aloud</button>
         <button id="ui-settings-tab-display" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-display" tabindex="-1">Display</button>
@@ -229,7 +252,11 @@
         <fieldset>
           <legend>Speed and voice</legend>
           <label for="ui-speed">Reading speed</label>
-          <select id="ui-speed"></select>
+          <div class="ui-speed">
+            <button id="ui-speed-slower" type="button" aria-label="Slower">−</button>
+            <select id="ui-speed"></select>
+            <button id="ui-speed-faster" type="button" aria-label="Faster">+</button>
+          </div>
           <label for="ui-set-voice">Voice for reading aloud (books without narration)</label>
           <select id="ui-set-voice"></select>
           <label for="ui-set-skip">Skip back and Skip forward move recorded audio by</label>
@@ -244,6 +271,7 @@
         </fieldset>
       </div>
       <div id="ui-settings-panel-display" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-display" hidden>
+        <div id="ui-display-preview" class="ui-display-preview" aria-hidden="true"></div>
         <fieldset id="ui-set-display">
           <legend>Display (how the book's text looks)</legend>
         </fieldset>
@@ -416,8 +444,7 @@
       <form method="dialog">
         <h2 id="ui-highlight-title">Add highlight</h2>
         <p id="ui-highlight-words"></p>
-        <label for="ui-highlight-colour">Colour</label>
-        <select id="ui-highlight-colour" aria-describedby="ui-highlight-words"></select>
+        <fieldset id="ui-highlight-colour" class="swatches" aria-describedby="ui-highlight-words"><legend>Colour</legend></fieldset>
         <label for="ui-highlight-note">Note (optional)</label>
         <textarea id="ui-highlight-note" rows="4" aria-describedby="ui-highlight-note-help"></textarea>
         <p id="ui-highlight-note-help" class="ui-hint">Enter saves; Shift+Enter starts a new line.</p>

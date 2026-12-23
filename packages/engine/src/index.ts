@@ -109,5 +109,5 @@ export {
   previousHeading,
   previousPage,
 } from './navigation.js';
-export { downloadProgressText, downloadStep, sizeText } from './progress.js';
+export { downloadProgressText, downloadStep, fractionThrough, placeAtFraction, sectionStarts, sizeText } from './progress.js';
 export { findText } from './find-text.js';

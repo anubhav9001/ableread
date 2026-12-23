@@ -18,18 +18,24 @@ import 'package:ableread/about_screen.dart';
 import 'package:ableread/app_theme.dart';
 import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
+import 'package:ableread/catalog_screen.dart';
 import 'package:ableread/display_settings.dart';
 import 'package:ableread/help_screen.dart';
 import 'package:ableread/highlights.dart';
+import 'package:ableread/info_screen.dart';
 import 'package:ableread/main.dart';
-import 'package:ableread/mode_buttons.dart';
+import 'package:ableread/my_books.dart';
+import 'package:ableread/player_bar.dart';
 import 'package:ableread/opds.dart';
 import 'package:ableread/settings.dart';
+import 'package:ableread/result_card.dart';
 import 'package:ableread/sugamya.dart';
 import 'package:ableread/sugamya_account.dart';
 import 'package:ableread/sugamya_account_screen.dart';
 import 'package:ableread/sugamya_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -70,6 +76,30 @@ SugamyaServices _sugamya({bool signedIn = false}) => SugamyaServices(
       onBook: (_) async {},
     );
 
+/// An online library that answers with one book's details.
+class _OneBookCatalog extends CatalogClient {
+  @override
+  Future<OpdsFeed> feed(String url) async => const OpdsFeed(title: 'Pride and Prejudice', entries: [
+        OpdsEntry(title: 'Pride and Prejudice', authors: ['Jane Austen'], language: 'en', summary: 'A novel of manners.', acquisitions: [
+          OpdsLink(
+              href: 'https://example.org/1342.epub',
+              rel: 'http://opds-spec.org/acquisition',
+              type: 'application/epub+zip',
+              title: 'EPUB3 (E-readers incl. Send-to-Kindle)',
+              length: 1024000),
+        ]),
+      ]);
+}
+
+/// Sugamya Pustakalaya, answering with one book's details.
+class _OneBookSugamya extends SugamyaClient {
+  _OneBookSugamya() : super(_catalog);
+
+  @override
+  Future<SugamyaBook?> book(String id) async => const SugamyaBook(
+      id: '1', title: 'Gitanjali', author: 'Rabindranath Tagore', publisher: 'Macmillan', synopsis: 'Poems.', format: 'daisy3', size: '2MB', language: 'English', isbn: '');
+}
+
 /// Shows [screen] on a phone-sized display with the app's own theme.
 Future<void> _show(WidgetTester tester, Widget screen, {Brightness brightness = Brightness.light, double textScale = 1}) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -77,7 +107,7 @@ Future<void> _show(WidgetTester tester, Widget screen, {Brightness brightness = 
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(MaterialApp(theme: appTheme(brightness), home: screen));
+  await tester.pumpWidget(MaterialApp(theme: appTheme(brightness), scrollBehavior: const AppScrollBehavior(), home: screen));
   await tester.pumpAndSettle();
 }
 
@@ -87,26 +117,53 @@ Future<void> _meetsGuidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
 
-Widget _modes({String selected = 'both', ValueChanged<String>? onChosen}) => Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: ModeButtons(
-            choices: [
-              for (final (value, label, name) in [
-                ('text', 'Text', 'Text only'),
-                ('audio', 'Audio', 'Audio only'),
-                ('both', 'Both', 'Text and audio'),
-                ('sr', 'Screen reader', 'Screen reader mode'),
-              ])
-                ModeChoice(value: value, label: label, name: name, tooltip: name, enabled: true),
-            ],
-            selected: selected,
-            onChosen: onChosen ?? (_) {},
-          ),
-        ),
+/// The reader's controls, as the reader shows them.
+Widget _player({ValueChanged<int>? onStep, VoidCallback? onMode, ValueChanged<double>? onSeek}) => Scaffold(
+      bottomNavigationBar: PlayerBar(
+        place: 0.38,
+        placeWords: '38 percent, Page 38 of 101',
+        start: '12:18',
+        end: '32:40',
+        onSeek: onSeek ?? (_) {},
+        onStep: onStep ?? (_) {},
+        mode: 'Text and audio',
+        onMode: onMode ?? () {},
+        speed: 1.25,
+        onSpeed: () {},
+        buttons: [
+          for (final (name, icon) in [
+            ('Previous heading', Icons.keyboard_double_arrow_up),
+            ('Previous phrase', Icons.skip_previous),
+            ('Play', Icons.play_arrow),
+            ('Next phrase', Icons.skip_next),
+            ('Next heading', Icons.keyboard_double_arrow_down),
+          ])
+            IconButton(tooltip: name, icon: Icon(icon), onPressed: () {}),
+        ],
       ),
     );
+
+/// A button that opens the choice of reading mode.
+class _ModeHost extends StatelessWidget {
+  const _ModeHost();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: ElevatedButton(
+            onPressed: () => chooseMode(
+                context,
+                const [
+                  ModeChoice(value: 'text', name: 'Text only', about: 'Shows the text.', enabled: true),
+                  ModeChoice(value: 'audio', name: 'Audio only', about: 'Plays the book aloud.', enabled: false),
+                  ModeChoice(value: 'both', name: 'Text and audio', about: 'Plays the book and highlights the text.', enabled: true),
+                ],
+                'both'),
+            child: const Text('Ask'),
+          ),
+        ),
+      );
+}
 
 /// Each screen, and how to reach it (some are opened from another screen).
 final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester)?)>{
@@ -119,12 +176,19 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
       await tester.pumpAndSettle();
     }
   ),
-  'Reading mode buttons': (() => _modes(), null),
+  'Player bar': (() => _player(), null),
+  'Reading mode sheet': (
+    () => const _ModeHost(),
+    (tester) async {
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+    }
+  ),
   'An error panel': (() => Scaffold(body: ErrorPanel(message: 'No connection.', retryLabel: 'Try again', onRetry: () {})), null),
   'Online libraries': (
     () => LibraryScreen(store: _store, server: _server),
     (tester) async {
-      await tester.tap(find.byTooltip('Online libraries'));
+      await tester.tap(find.text('Libraries'));
       await tester.pumpAndSettle();
     }
   ),
@@ -141,6 +205,8 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
   'Settings, reading speed dialog': (
     () => SettingsScreen(settings: _settings),
     (tester) async {
+      await tester.ensureVisible(find.text('Reading speed'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Reading speed'));
       await tester.pumpAndSettle();
     }
@@ -163,6 +229,16 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
     }
+  ),
+  'Library results': (
+    () => Scaffold(
+          body: ListView(children: [
+            ResultCard(title: 'Sample Hindi Stories', spoken: 'A. Author. Hindi. DAISY audio. In My books', author: 'A. Author', badges: const ['DAISY audio', 'Hindi', '186MB'], state: 'In My books', good: true, onTap: () {}),
+            ResultCard(title: 'Being Prepared', spoken: 'Being prepared', state: 'Being prepared', onTap: () {}),
+            Wrap(children: [RemovableFilter(name: 'Hindi', onRemove: () {})]),
+          ]),
+        ),
+    null
   ),
   'Sugamya, signed out': (() => SugamyaStartScreen(services: _sugamya()), null),
   'Sugamya, signed in': (() => SugamyaStartScreen(services: _sugamya(signedIn: true)), null),
@@ -256,14 +332,165 @@ void main() {
   }
 
   group('what TalkBack is told', () {
-    testWidgets('My books: the top buttons, book menus and Add book are labelled buttons', (tester) async {
+    testWidgets('My books: Help, book menus and Add book are labelled buttons', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, LibraryScreen(store: _store, server: _server));
-      for (final label in ['Online libraries', 'Settings', 'Help: reading commands', 'More options for Gitanjali']) {
+      for (final label in ['Help: reading commands', 'More options for Gitanjali']) {
         expect(tester.getSemantics(find.byTooltip(label)), isSemantics(tooltip: label, isButton: true), reason: label);
       }
       expect(find.bySemanticsLabel('Add book'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Gitanjali')), findsWidgets);
+      semantics.dispose();
+    });
+
+    testWidgets('The bar at the bottom: three tabs that say which is shown, and Back returns to My books', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      expect(tester.getSemantics(find.bySemanticsLabel(RegExp(r'^My books[\s\S]*Tab 1 of 3'))), isSemantics(isSelected: true));
+      await tester.tap(find.text('Libraries'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp(r'^Sugamya Pustakalaya[\s\S]*Not signed in')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Gitanjali')), findsNothing);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Text and colours'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('Gitanjali')), findsWidgets);
+      semantics.dispose();
+    });
+
+    testWidgets('Player: the place is one slider with its page in words; the mode and speed are named', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final steps = <int>[];
+      double? sought;
+      await _show(tester, _player(onStep: steps.add, onSeek: (v) => sought = v));
+      final slider = find.bySemanticsLabel('Place in the book');
+      expect(slider, findsOneWidget);
+      expect(tester.getSemantics(slider), isSemantics(isSlider: true, value: '38 percent, Page 38 of 101', hasIncreaseAction: true, hasDecreaseAction: true));
+      final node = tester.getSemantics(slider);
+      node.owner!.performAction(node.id, SemanticsAction.increase);
+      node.owner!.performAction(node.id, SemanticsAction.decrease);
+      expect(steps, [1, -1]);
+      await tester.drag(find.byType(Slider), const Offset(60, 0));
+      await tester.pumpAndSettle();
+      expect(sought, greaterThan(0.38));
+      // From a keyboard: focus is on the node with the name, and the arrow keys move the place.
+      Focus.of(tester.element(find.descendant(of: find.byType(Slider), matching: find.byType(CompositedTransformTarget)).first)).requestFocus();
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(slider), isSemantics(isFocusable: true, isFocused: true));
+      sought = null;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(sought, greaterThan(0.38));
+      expect(tester.getSemantics(find.bySemanticsLabel('Reading mode: Text and audio')), isSemantics(isButton: true));
+      expect(tester.getSemantics(find.bySemanticsLabel('Reading speed: 1.25×')), isSemantics(isButton: true));
+      semantics.dispose();
+    });
+
+    testWidgets('Reading modes: a radio choice, clear of the phone buttons, and arrow keys do not choose', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, const _ModeHost());
+      tester.view.viewPadding = const FakeViewPadding(bottom: 180);
+      tester.view.padding = const FakeViewPadding(bottom: 180);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPadding);
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+      final last = find.widgetWithText(ListTile, 'Text and audio');
+      expect(tester.getRect(last).bottom * tester.view.devicePixelRatio, lessThan(tester.view.physicalSize.height - 179.5));
+      expect(tester.getSemantics(last), isSemantics(hasCheckedState: true, isChecked: true, isInMutuallyExclusiveGroup: true, hasTapAction: true));
+      expect(tester.getSemantics(find.widgetWithText(ListTile, 'Audio only')), isSemantics(isChecked: false, isEnabled: false));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(last, findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('Player, phone sideways: one row, and two at large text, in the same order', (tester) async {
+      final semantics = tester.ensureSemantics();
+      for (final (scale, most) in [(1.0, 72.0), (2.0, 136.0)]) {
+        await tester.pumpWidget(const SizedBox());
+        await _show(tester, _player(), textScale: scale);
+        tester.view.physicalSize = const Size(3600, 1440); // Wide, as the test font is.
+        tester.view.devicePixelRatio = 3.75;
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(PlayerBar)).height, lessThanOrEqualTo(most), reason: 'text $scale');
+        expect(tester.getSize(find.byType(Slider)).width, greaterThan(100), reason: 'text $scale');
+        await _meetsGuidelines(tester);
+        final order = [for (final n in tester.semantics.simulatedAccessibilityTraversal()) n.label.isEmpty ? n.tooltip : n.label];
+        expect(order.first, 'Place in the book');
+        expect(order.sublist(order.length - 2), ['Reading mode: Text and audio', 'Reading speed: 1.25×'], reason: 'text $scale');
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('A page scrolled to its end is clear of the phone buttons', (tester) async {
+      await _show(
+          tester,
+          InfoScreen(title: 'Book information', sections: [
+            InfoSection('About', [for (var i = 1; i <= 40; i++) ('Row $i', 'Value')])
+          ]));
+      tester.view.viewPadding = const FakeViewPadding(bottom: 180);
+      tester.view.padding = const FakeViewPadding(bottom: 180);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -9000));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.widgetWithText(ListTile, 'Row 40')).bottom * tester.view.devicePixelRatio,
+          lessThan(tester.view.physicalSize.height - 179.5));
+    });
+
+    testWidgets('A scroll bar shows that a dialog or sheet has more, and only then', (tester) async {
+      Finder barIn(Finder box) => find.descendant(of: box, matching: find.byType(Scrollbar));
+      await _show(tester, const _ModeHost());
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+      final sheet = barIn(find.byType(BottomSheet));
+      expect(sheet, findsOneWidget);
+      expect(sheet, isNot(paints..rrect()));
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, const _ModeHost(), textScale: 3);
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      for (final brightness in Brightness.values) {
+        expect(tester.widget<Scrollbar>(sheet).thumbVisibility, isTrue);
+        final scheme = appTheme(brightness).colorScheme;
+        // The bar stands out from what is behind it by 3 to 1.
+        for (final behind in [scheme.surface, scheme.surfaceContainerLowest, scheme.surfaceContainerHighest]) {
+          final (a, b) = (scheme.outline.computeLuminance() + 0.05, behind.computeLuminance() + 0.05);
+          expect(a > b ? a / b : b / a, greaterThanOrEqualTo(3), reason: '$brightness');
+        }
+      }
+      expect(sheet, paints..rrect(color: appTheme(Brightness.light).colorScheme.outline));
+    });
+
+    testWidgets('Player: it takes under half of the screen at the largest text size', (tester) async {
+      await _show(tester, _player(), textScale: 2);
+      expect(tester.getSize(find.byType(PlayerBar)).height, lessThan(2400 / 2.625 / 3));
+    });
+
+    testWidgets('Display: the sample shows the look and is hidden from TalkBack', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, DisplaySettingsScreen(settings: _settings));
+      expect(find.byType(DisplayPreview), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Reading is for everyone')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('My books: the search box has its name alone, empty or not', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      final box = find.widgetWithText(TextField, 'Search My books');
+      final field = find.descendant(of: box, matching: find.byType(EditableText));
+      // Empty: the name must be the tooltip and nothing else, or Android gets it as placeholder text (see FieldLabel).
+      expect(tester.getSemantics(field), isSemantics(tooltip: 'Search My books', label: '', hint: '', value: '', isTextField: true));
+      await tester.enterText(box, 'Gitanjali');
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(field), isSemantics(label: 'Search My books', value: 'Gitanjali', isTextField: true));
       semantics.dispose();
     });
 
@@ -272,6 +499,27 @@ void main() {
       await _show(tester, LibraryScreen(store: _store, server: _server));
       expect(find.bySemanticsLabel(RegExp(r'South Africa[\s\S]*38% read')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Gitanjali[\s\S]*Finished')), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('My books: the book being read is shown once, with its menu; a search puts it in the list', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      // Nothing to continue: the last book read is finished.
+      expect(find.text('Other books'), findsNothing);
+      final book = _store.books.firstWhere((b) => b.title == 'Gitanjali')..finished = false;
+      addTearDown(() => book.finished = true);
+      await _show(tester, const SizedBox());
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      expect(find.byType(ContinueReading), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Gitanjali'), findsNothing);
+      expect(find.byTooltip('More options for Gitanjali'), findsOneWidget);
+      expect(tester.getSemantics(find.text('Other books')), isSemantics(isHeader: true));
+      expect(find.text('2 books.'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Search My books'), 'gitan');
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byType(ContinueReading), findsNothing);
+      expect(find.widgetWithText(ListTile, 'Gitanjali'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -348,14 +596,74 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('Sugamya Pustakalaya: every screen credits its platform', (tester) async {
+      for (final screen in <Widget Function()>[
+        () => SugamyaStartScreen(services: _sugamya()),
+        () => SugamyaFormatsScreen(services: _sugamya()),
+        () => SugamyaLanguagesScreen(services: _sugamya()),
+        () => SugamyaListScreen(services: _sugamya(), title: 'T', query: const SugamyaSearch('x')),
+        () => SugamyaBookScreen(services: _sugamya(), id: '1', title: 'T'),
+        () => SugamyaSignInScreen(services: _sugamya()),
+        () => SugamyaRequestsScreen(services: _sugamya(signedIn: true)),
+      ]) {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(MaterialApp(theme: appTheme(Brightness.light), home: screen()));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('Powered by TCS Access Infinity, a platform of Tata Consultancy Services'), findsOneWidget,
+            reason: '${screen().runtimeType}');
+      }
+    });
+
+    testWidgets('A library book: one button, and keyboard focus is on the node with its name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _show(tester, Scaffold(body: ListView(children: [ResultCard(title: 'Agnigarbh', spoken: 'Gujarati. 165 MB', badges: const ['165 MB'], onTap: () {})])));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.bySemanticsLabel('Agnigarbh\nGujarati. 165 MB')),
+          isSemantics(isButton: true, isEnabled: true, isFocusable: true, isFocused: true, hasTapAction: true));
+      semantics.dispose();
+    });
+
+    testWidgets('Details and menus are not lists: TalkBack says no "4 of 5" after each line', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final services = SugamyaServices(client: _OneBookSugamya(), account: _sugamya().account, store: _store, onBook: (_) async {});
+      for (final (screen, words) in <(Widget, String)>[
+        (
+          CatalogScreen(
+              catalog: const Catalog(id: 'g', name: 'Project Gutenberg', url: 'https://example.org/'),
+              url: 'https://example.org/1342',
+              client: _OneBookCatalog(),
+              store: _store,
+              onBook: (_) async {}),
+          'Download and open (1000 KB)'
+        ),
+        (SugamyaBookScreen(services: services, id: '1', title: 'Gitanjali'), 'Publisher: Macmillan'),
+        (
+          const InfoScreen(title: 'Book information', sections: [
+            InfoSection('About', [('Author', 'Jane Austen')])
+          ]),
+          'Author'
+        ),
+      ]) {
+        await _show(tester, screen);
+        expect(find.text(words), findsOneWidget);
+        expect(find.byType(ListView), findsNothing, reason: words);
+        // What Android reads "in list" and the position from.
+        for (final node in find.semantics.byPredicate((n) => n.getSemanticsData().scrollChildCount != null).evaluate()) {
+          fail('$words: ${node.getSemanticsData().scrollChildCount} items are counted');
+        }
+      }
+      semantics.dispose();
+    });
+
     testWidgets('Sugamya sign-in: the fields are labelled and the password is hidden', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, SugamyaSignInScreen(services: _sugamya()));
       // The form is not a list: TalkBack read "in list" and a number after each field (issue 14).
       expect(find.byType(ListView), findsNothing);
       final fields = find.byType(EditableText);
-      expect(tester.getSemantics(fields.at(0)), isSemantics(label: 'User ID or email', isTextField: true));
-      expect(tester.getSemantics(fields.at(1)), isSemantics(label: 'Password', isTextField: true, isObscured: true));
+      expect(tester.getSemantics(fields.at(0)), isSemantics(tooltip: 'User ID or email', label: '', isTextField: true));
+      expect(tester.getSemantics(fields.at(1)), isSemantics(tooltip: 'Password', label: '', isTextField: true, isObscured: true));
       expect(tester.getSemantics(find.widgetWithText(FilledButton, 'Sign in')), isSemantics(isButton: true));
       semantics.dispose();
     });
@@ -372,7 +680,7 @@ void main() {
       for (final name in ['Yellow', 'Green', 'Blue', 'Pink', 'Orange']) {
         expect(tester.getSemantics(find.widgetWithText(RadioListTile<String>, name)), isSemantics(label: name, hasCheckedState: true), reason: name);
       }
-      expect(tester.getSemantics(find.bySemanticsLabel('Note (optional)')), isSemantics(isTextField: true));
+      expect(tester.getSemantics(find.descendant(of: find.widgetWithText(TextField, 'Note (optional)'), matching: find.byType(EditableText))), isSemantics(tooltip: 'Note (optional)', label: '', isTextField: true));
       semantics.dispose();
     });
 

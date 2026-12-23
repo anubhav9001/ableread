@@ -112,7 +112,7 @@ describe('DAISY 3', () => {
       { name: 'dc:title', value: 'Sample DAISY 3' },
       { name: 'dtb:multimediaType', value: 'audioFullText' },
     ]));
-    expect(pub.readingOrder).toEqual([{ path: 'book/dtbook.xml', mediaType: 'application/x-dtbook+xml' }]);
+    expect(pub.readingOrder).toEqual([{ path: 'book/dtbook.xml', mediaType: 'application/x-dtbook+xml', size: expect.any(Number) }]);
     expect(pub.narration.map((c) => [c.audio?.begin, c.audio?.end])).toEqual([
       [0, 2.5],
       [2.5, 6],

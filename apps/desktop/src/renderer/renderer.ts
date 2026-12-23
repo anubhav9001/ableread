@@ -8,7 +8,10 @@ import {
   defaultReadingMode,
   findPage,
   flattenToc,
+  fractionThrough,
   parseGoTo,
+  placeAtFraction,
+  sectionStarts,
   type GoToPlace,
   nextHeading,
   nextPage,
@@ -18,6 +21,7 @@ import {
   type AudioSource,
   type ModeOption,
   type NavItem,
+  type PageTarget,
   type ReadingMode,
   type Resource,
   type TextRef,
@@ -65,6 +69,7 @@ import { Highlights, type HighlightTarget } from './highlights';
 import { CatalogBrowser } from './catalog-browser';
 import { DownloadProgress } from './download-progress';
 import { SugamyaBrowser } from './sugamya-browser';
+import { bookCover } from './book-cover';
 import { LibraryView } from './library-view';
 import { MenuBar } from './menu-bar';
 import { NativeHost } from './native-host';
@@ -128,6 +133,13 @@ const ui = {
   plain: $<HTMLTextAreaElement>('ui-plain'),
   audioOnly: $('ui-audio-only'),
   start: $('ui-start'),
+  home: $('ui-home'),
+  homeBack: $<HTMLButtonElement>('ui-home-back'),
+  player: $('ui-player'),
+  place: $<HTMLInputElement>('ui-place'),
+  placeStart: $('ui-place-start'),
+  placeEnd: $('ui-place-end'),
+  playerSpeed: $<HTMLSelectElement>('ui-player-speed'),
   status: $('ui-status'),
   gotoDialog: $<HTMLDialogElement>('ui-goto-dialog'),
   gotoTimeDialog: $<HTMLDialogElement>('ui-goto-time-dialog'),
@@ -208,7 +220,7 @@ function saveSettings(): void {
 const display = new DisplaySettingsView($('ui-set-display'), settings.display, (d) => {
   settings.display = d;
   saveSettings();
-});
+}, $('ui-display-preview'));
 let headingLevel = settings.headingLevel;
 let rate = RATES.includes(settings.rate) ? settings.rate : 1;
 let recorded: RecordedPlayer | undefined;
@@ -235,7 +247,15 @@ const speech = new SpeechPlayer({
 });
 const library = new LibraryView(
   {
-    dialog: $<HTMLDialogElement>('ui-library-dialog'),
+    show: (empty) => {
+      libraryEmpty = empty;
+      applyView();
+    },
+    back: (id) => {
+      if (!book?.libraryId || book.libraryId !== id) return false;
+      leaveHome();
+      return true;
+    },
     heading: $('ui-library-heading'),
     status: $('ui-library-status'),
     list: $('ui-library-list'),
@@ -243,6 +263,46 @@ const library = new LibraryView(
   window.reader,
   (info) => openBook(info),
 );
+
+/** My books is on screen (the window's home), not the reader. A book can stay open meanwhile. */
+let home = true;
+/** There are no books yet: the home screen says where one can come from. */
+let libraryEmpty = false;
+
+/** Reading aloud goes on in My books, so its Pause stays in reach there. */
+let playerAtHome = false;
+
+/** Goes to My books. An open book stays open: Escape, or Back to the book, returns to it. */
+async function goHome(): Promise<void> {
+  // The progress shown for the open book is its place now.
+  flushPosition();
+  if (!home) playerAtHome = isPlaying();
+  home = true;
+  ui.homeBack.hidden = !book;
+  await library.open();
+  updateTitle();
+  $(libraryEmpty ? 'ui-start-heading' : 'ui-library-heading').focus();
+}
+
+/** Back to the open book, at its place. */
+function leaveHome(): void {
+  if (!home || !book) return;
+  home = false;
+  applyView();
+  updateTitle();
+  updateNow();
+  if (mode === 'audio') ui.play.focus();
+  else focusPlace();
+}
+
+ui.homeBack.addEventListener('click', leaveHome);
+ui.home.addEventListener('keydown', (e) => {
+  // Escape in the search box clears it first, as search boxes do.
+  if (e.key !== 'Escape' || !book || (e.target instanceof HTMLInputElement && e.target.value)) return;
+  e.preventDefault();
+  leaveHome();
+});
+
 // One progress bar in the online library window, for downloads from either library.
 const downloadProgress = new DownloadProgress(
   { box: $('ui-download'), label: $('ui-download-label'), bar: $<HTMLProgressElement>('ui-download-bar') },
@@ -293,9 +353,14 @@ function openLibrary(): void {
   const useSugamya = libraryChoice.value === 'sugamya';
   catalogs.active = !useSugamya;
   sugamya.active = useSugamya;
+  sugamya.credit.hidden = !useSugamya;
   if (useSugamya) sugamya.open();
   else catalogs.open();
 }
+// A book downloaded while My books is behind the window is in the list on closing it.
+$('ui-catalog').addEventListener('close', async () => {
+  if (home && (await library.changed()) && home && !document.querySelector('dialog[open]')) await goHome();
+});
 libraryChoice.addEventListener('change', () => {
   try {
     localStorage.setItem(LIBRARY_KEY, libraryChoice.value);
@@ -730,15 +795,14 @@ async function closeBook(): Promise<void> {
   blocksCache = undefined;
   clearHistory();
   ui.title.textContent = t('No book open');
-  ui.meta.textContent = t('Open a book to start: the buttons below, or Control O to open a book, Control B for My books.');
+  ui.meta.textContent = '';
   updateTitle();
   tocItems = [];
   ui.tocTree.replaceChildren();
   ui.nowHeading.textContent = '';
   ui.nowPage.textContent = '';
   ui.nowTime.textContent = '';
-  applyView();
-  await library.open();
+  await goHome();
   announce(title ? t('Closed {title}.', { title }) : t('Closed the book.'));
 }
 
@@ -751,6 +815,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   plain.clear();
 
   book = info;
+  home = false;
   sentPercent = undefined;
   // The last book's paragraphs and place go with it: its chapters may have the same file names
   // (OEBPS/ch1.xhtml), and focus then went to a paragraph no longer on the page, leaving the
@@ -1087,12 +1152,37 @@ function showingPlain(): boolean {
 
 /** Shows the formatted text, the plain-text box, or (audio only mode) neither. */
 function applyView(): void {
-  // With no book open, the start panel's choices take the place of the (empty) text.
-  ui.start.hidden = !!book;
-  ui.text.hidden = mode === 'audio' || srMode;
-  ui.plain.hidden = !showingPlain() || plain.usingNative;
-  nativeHost?.setActive(showingPlain() && plain.usingNative);
-  ui.audioOnly.hidden = mode !== 'audio';
+  // My books, or the reader with its player.
+  document.body.classList.toggle('home', home);
+  ui.home.hidden = !home || libraryEmpty;
+  ui.start.hidden = !home || !libraryEmpty;
+  ui.player.hidden = !book || (home && !playerAtHome);
+  ui.text.hidden = home || mode === 'audio' || srMode;
+  ui.plain.hidden = home || !showingPlain() || plain.usingNative;
+  nativeHost?.setActive(!home && showingPlain() && plain.usingNative);
+  ui.audioOnly.hidden = home || mode !== 'audio';
+  document.body.classList.toggle('now-playing', !home && mode === 'audio');
+  if (!home && mode === 'audio') void showPlaying();
+  for (const el of [ui.open, ui.catalogs, $('ui-help-button')]) el.hidden = !home;
+  for (const el of ['ui-contents', 'ui-bookmarks', 'ui-highlights', 'ui-display']) $(el).hidden = home;
+  if (home) ui.library.setAttribute('aria-current', 'page');
+  else ui.library.removeAttribute('aria-current');
+  // The bar stays one Tab stop when the button that was it goes away.
+  const bar = [...ui.library.parentElement!.querySelectorAll('button')];
+  if (!bar.some((b) => b.tabIndex === 0 && !b.hidden)) for (const b of bar) b.tabIndex = b === ui.library ? 0 : -1;
+}
+
+/** The book the audio view's cover is for. */
+let playingCover: BookInfo | undefined;
+
+/** Audio only mode: the book's cover and title, large. */
+async function showPlaying(): Promise<void> {
+  if (!book || playingCover === book) return;
+  const opened = (playingCover = book);
+  const title = ui.title.textContent ?? '';
+  $('ui-playing-title').textContent = title;
+  const picture = (await window.reader.listLibrary().catch(() => [])).find((b) => b.id === opened.libraryId)?.cover;
+  if (book === opened) $('ui-playing-cover').replaceChildren(bookCover({ title, author: opened.metadata.authors?.join(', '), picture }, true));
 }
 
 function textDocuments(): Resource[] {
@@ -1275,6 +1365,8 @@ function isOnScreen(el: HTMLElement): boolean {
 document.addEventListener('keydown', (event) => {
   if (!event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  // (In a drop-down list, and in My books, they are that list's own keys.)
+  if (home || (event.target as Element).closest('select')) return;
   if (event.target === ui.plain || plain.hasFocus || document.querySelector('dialog:modal, dialog[aria-modal="true"][open]')) return;
   event.preventDefault();
   handle(event.key === 'ArrowDown' ? 'next-heading' : 'prev-heading');
@@ -1337,6 +1429,21 @@ let tabbing = false;
 document.addEventListener('keydown', (event) => (tabbing = event.key === 'Tab'), true);
 document.addEventListener('mousedown', () => (tabbing = false), true);
 
+// A window that closes, and Windows coming back to AbleRead, put the keyboard where it was before.
+// That is not the reader moving: Next heading in recorded audio moves the place and not the
+// keyboard, and the place then went back to the old paragraph.
+let returning = false;
+document.addEventListener('focusin', (event) => {
+  if ((event.target as Element).closest('dialog')) returning = true;
+  else if (!ui.text.contains(event.target as Node)) returning = false;
+});
+window.addEventListener('blur', () => (returning = true));
+window.addEventListener('focus', () => setTimeout(() => (returning = false)));
+document.addEventListener('close', () => (returning = false), true);
+// Keys and clicks outside a window (Escape and Close, inside one, are what bring the keyboard back).
+for (const type of ['mousedown', 'keydown'] as const)
+  document.addEventListener(type, (event) => (returning &&= !!(event.target as Element).closest?.('dialog')), true);
+
 ui.text.addEventListener('focusin', (event) => {
   const target = event.target as HTMLElement;
   const from = event.relatedTarget as Node | null;
@@ -1345,6 +1452,11 @@ ui.text.addEventListener('focusin', (event) => {
     tabbing = false;
     place.focus();
     return;
+  }
+  if (returning) {
+    returning = false;
+    if (isPlaying()) return;
+    if (place?.isConnected && target !== ui.text && blockOf(target) !== place) return place.focus();
   }
   if (target !== ui.text) void followElement(target);
 });
@@ -1357,7 +1469,7 @@ let scrollTimer: ReturnType<typeof setTimeout> | undefined;
 function followScroll(): void {
   clearTimeout(scrollTimer);
   scrollTimer = undefined;
-  if (isPlaying() || (place?.isConnected && isOnScreen(place))) return;
+  if (home || isPlaying() || (place?.isConnected && isOnScreen(place))) return;
   void followElement(docBlocks().find(isOnScreen));
 }
 
@@ -2012,7 +2124,7 @@ function updateTitle(): void {
   const open = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]'));
   openDialogs = [...openDialogs.filter((d) => open.includes(d)), ...open.filter((d) => !openDialogs.includes(d))];
   const top = openDialogs.at(-1);
-  const screen = top ? dialogName(top) : '';
+  const screen = top ? dialogName(top) : home && !libraryEmpty ? $('ui-library-heading').textContent : '';
   const name = screen || (book ? ui.title.textContent || t('Untitled book') : '');
   const title = name ? `${name} – AbleRead` : 'AbleRead';
   if (document.title !== title) document.title = title;
@@ -2174,7 +2286,7 @@ function percentThrough(): number | undefined {
   if (at < 0) return undefined;
   const blocks = docBlocks();
   const within = blocks.length ? blockIndexFor(blocks, place ?? view.current) / blocks.length : 0;
-  return ((at + within) / book.readingOrder.length) * 100;
+  return fractionThrough(sectionStarts(book.readingOrder), at, within) * 100;
 }
 
 /** Where the reader is, for a highlight's place in the list. */
@@ -2328,7 +2440,7 @@ function highlightHere(): string | undefined {
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Backspace' || event.ctrlKey || event.altKey || event.metaKey) return;
   const target = event.target as HTMLElement;
-  if (target === ui.plain || plain.hasFocus || target.closest('input, textarea, select, [contenteditable], dialog')) return;
+  if (home || target === ui.plain || plain.hasFocus || target.closest('input, textarea, select, [contenteditable], dialog')) return;
   event.preventDefault();
   handle(event.shiftKey ? 'go-forward' : 'go-back');
 });
@@ -2361,10 +2473,106 @@ function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
 
+// ---- the player's line through the book -----------------------------------------------
+
+/** The place the reader is moving the slider to, until they stop for a moment. */
+let slidingTo: { page: PageTarget } | { percent: number } | undefined;
+let slideTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Pages with a place in the recording, which the slider's arrow keys step through. */
+const slidePages = (): PageTarget[] => (book && usesClips() ? book.pageList.filter((p) => p.clipIndex !== undefined) : []);
+
+/** What the slider says: "38 percent, page 38 of 101". */
+function placeWords(percent: number, page?: string): string {
+  const last = book?.pageList.at(-1)?.label;
+  return page && last ? t('{percent} percent, page {page} of {last}', { percent, page, last }) : t('{percent} percent', { percent });
+}
+
+function showPlace(percent: number, page?: string): void {
+  const words = placeWords(percent, page);
+  if (ui.place.value !== String(percent)) ui.place.value = String(percent);
+  ui.place.style.setProperty('--at', `${percent}%`);
+  if (ui.place.getAttribute('aria-valuetext') !== words) ui.place.setAttribute('aria-valuetext', words);
+}
+
+/** Puts the slider at the reader's place. */
+function updatePlace(): void {
+  if (!book || slidingTo) return;
+  // While reading aloud, a slider with the keyboard on it would have each move read over the voice.
+  if (isPlaying() && document.activeElement === ui.place) return;
+  const percent = Math.min(100, Math.max(0, Math.round(percentThrough() ?? 0)));
+  showPlace(percent, usesClips() ? currentPage(book, clipIndex)?.label : undefined);
+  const timed = usesClips() && timeline.duration > 0;
+  setText(ui.placeStart, timed ? formatTime(timeline.startOf(clipIndex)) : `${percent}%`);
+  setText(ui.placeEnd, timed ? formatTime(timeline.duration) : '');
+  ui.placeEnd.hidden = !timed;
+}
+
+function slideTo(to: NonNullable<typeof slidingTo>): void {
+  if (!slidingTo) rememberSpot();
+  slidingTo = to;
+  if ('percent' in to) showPlace(to.percent);
+  else showPlace(timeline.duration > 0 ? Math.round((timeline.startOf(to.page.clipIndex!) / timeline.duration) * 100) : 0, to.page.label);
+  clearTimeout(slideTimer);
+  // Once the reader stops: each step along the way would load a chapter or start a sound.
+  slideTimer = setTimeout(() => void finishSlide(), 350);
+}
+
+async function finishSlide(): Promise<void> {
+  const to = slidingTo;
+  if (!to || !book) return;
+  if ('page' in to) {
+    recorded?.seek(to.page.clipIndex!);
+    placeCaret();
+  } else await goToFraction(Math.min(to.percent / 100, 0.9999));
+  // Not if the reader has moved it again meanwhile.
+  if (slidingTo !== to) return;
+  slidingTo = undefined;
+  updateNow();
+}
+
+/** Moves the place to a part of the book (0 to 1), leaving the keyboard where it is. */
+async function goToFraction(fraction: number): Promise<void> {
+  if (usesClips() && recorded && timeline.duration > 0) {
+    recorded.seekTime(fraction * timeline.duration);
+    return;
+  }
+  if (showingPlain() && plain.book) return plain.jumpTo(Math.floor(fraction * plain.book.text.length));
+  if (!book || !textDocuments().length) return;
+  const at = placeAtFraction(sectionStarts(book.readingOrder), fraction);
+  await showText({ path: book.readingOrder[at.index]!.path }, false);
+  const el = docBlocks()[Math.floor(at.within * docBlocks().length)];
+  if (!el) return;
+  if (isPlaying()) {
+    syncSpeech();
+    speech.jump(blockIndexFor(speech.elements, el));
+    return;
+  }
+  view.highlightElement(el);
+  setPlace(el);
+}
+
+ui.place.addEventListener('input', () => slideTo({ percent: Number(ui.place.value) }));
+// Up, Down, Left and Right move by page in a book whose pages are in the recording; else by 1 percent.
+ui.place.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || !book) return;
+  const rtl = getComputedStyle(ui.place).direction === 'rtl';
+  const step = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : e.key === 'ArrowRight' ? (rtl ? -1 : 1) : e.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0;
+  const pages = slidePages();
+  if (!step || !pages.length) return;
+  e.preventDefault();
+  const clip = slidingTo && 'page' in slidingTo ? slidingTo.page.clipIndex! : clipIndex;
+  const here = pages.filter((p) => p.clipIndex! <= clip).length - 1;
+  const page = pages[Math.min(pages.length - 1, Math.max(0, here + step))];
+  if (page) slideTo({ page });
+});
+
 function updateNow(): void {
+  updatePlace();
   const { heading, page, time } = location();
   setText(ui.nowHeading, heading ?? '');
   setText(ui.nowPage, page ?? '');
+  setText($('ui-playing-place'), [heading, page].filter(Boolean).join(' · '));
   setText(ui.nowTime, time ?? '');
   const current = currentTocItem();
   const inTree = ui.tocTree.contains(document.activeElement);
@@ -2469,7 +2677,7 @@ function setRate(next: number, quiet = false): void {
   rate = next;
   recorded?.setRate(rate);
   speech.setRate(rate);
-  ui.speed.value = String(rate);
+  ui.speed.value = ui.playerSpeed.value = String(rate);
   settings.rate = rate;
   saveSettings();
   if (!quiet) announce(t('Speed {rate}', { rate }));
@@ -2506,6 +2714,10 @@ const ICONS: Record<string, string> = {
   'next-phrase': 'M18 6v12M6 6l9 6-9 6z',
   'next-heading': 'M5 20h14M12 4v12M7 11l5 5 5-5',
   contents: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  bookmarks: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
+  highlights: 'M4 20h16M6 16l1-4 9-9 4 4-9 9-4 1z',
+  display: 'M3 19l5-14 5 14M5 14h6M15 19l3.5-9 3.5 9M16.2 16h4.6',
+  help: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01',
   goto: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
 };
 
@@ -2525,12 +2737,21 @@ function setButton(button: HTMLButtonElement, label: string, icon: string): void
 }
 
 function applyToolbarText(): void {
-  document.querySelector('.ui-controls')?.classList.toggle('icons-only', !settings.toolbarText);
+  for (const bar of document.querySelectorAll('.ui-controls')) bar.classList.toggle('icons-only', !settings.toolbarText);
 }
 
 // Settings is in tabs (Reading aloud, Display, Navigation, Screen reader, General); it opens
 // on the tab last used.
-makeTabs($('ui-settings-tabs'), $('ui-settings-dialog'));
+const showSettingsTab = makeTabs($('ui-settings-tabs'), $('ui-settings-dialog'));
+{
+  // Down the side in a wide window, across the top in a narrow one (styles.css).
+  const wide = window.matchMedia('(min-width: 52em)');
+  const orient = () => $('ui-settings-tabs').setAttribute('aria-orientation', wide.matches ? 'vertical' : 'horizontal');
+  wide.addEventListener('change', orient);
+  orient();
+}
+$('ui-speed-slower').addEventListener('click', () => stepRate(-1));
+$('ui-speed-faster').addEventListener('click', () => stepRate(1));
 
 function showSettings(): void {
   const dialog = $<HTMLDialogElement>('ui-settings-dialog');
@@ -2628,7 +2849,7 @@ function handle(command: Command): void {
   if (command.startsWith('level-')) return setHeadingDepth(Number(command.slice(6)));
   if (command === 'settings') return showSettings();
   if (command === 'open') return void openFromDialog();
-  if (command === 'library') return void library.open();
+  if (command === 'library') return void goHome();
   if (command === 'close-book') return void closeBook();
   if (command === 'catalogs') return openLibrary();
   if (command === 'help') return showHelp();
@@ -2638,6 +2859,8 @@ function handle(command: Command): void {
   if (command === 'sleep-timer') return sleepTimerPrompt();
   if (command === 'show-highlights') return setHighlightsShown(!highlightsShown);
   if (!book) return announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
+  // From My books, a command that moves in the open book goes back to it; Play and the speed don't.
+  if (home && !['toggle-play', 'faster', 'slower', 'sleep-timer', 'where-am-i', 'book-info'].includes(command)) leaveHome();
   // In screen reader mode, headings and pages move the text cursor through the whole book.
   if (showingPlain() && plain.ready && !isPlaying()) {
     const back = command.startsWith('prev-') ? -1 : 1;
@@ -2718,11 +2941,13 @@ function handle(command: Command): void {
 document.getElementById('ui-not-app')?.remove();
 
 function fillSpeeds(): void {
-  ui.speed.replaceChildren(...RATES.map((r) => new Option(r === 1 ? t('Normal (1×)') : `${r}×`, String(r))));
-  ui.speed.value = String(rate);
+  for (const select of [ui.speed, ui.playerSpeed]) {
+    select.replaceChildren(...RATES.map((r) => new Option(r === 1 ? t('Normal (1×)') : `${r}×`, String(r))));
+    select.value = String(rate);
+    select.onchange = () => setRate(Number(select.value));
+  }
 }
 fillSpeeds();
-ui.speed.addEventListener('change', () => setRate(Number(ui.speed.value)));
 setRate(rate, true);
 setHeadingDepth(headingLevel, true);
 function labelToolbar(): void {
@@ -2737,6 +2962,10 @@ function labelToolbar(): void {
     [ui.nextHeading, t('Next heading'), 'next-heading'],
     [ui.goto, t('Go to page'), 'goto'],
     [$<HTMLButtonElement>('ui-contents'), t('Contents'), 'contents'],
+    [$<HTMLButtonElement>('ui-bookmarks'), t('Bookmarks'), 'bookmarks'],
+    [$<HTMLButtonElement>('ui-highlights'), t('Highlights'), 'highlights'],
+    [$<HTMLButtonElement>('ui-display'), t('Display'), 'display'],
+    [$<HTMLButtonElement>('ui-help-button'), t('Help'), 'help'],
   ] as const) {
     setButton(button, label, icon);
   }
@@ -2767,21 +2996,20 @@ applyToolbarText();
     fillSpeeds();
     if (!book) {
       ui.title.textContent = t('No book open');
-      ui.meta.textContent = t('Open a book to start: the buttons below, or Control O to open a book, Control B for My books.');
     }
     await menuBar?.reload();
     fill(info);
     announce(t('App language: {language}. Some messages change the next time they are shown.', { language: select.selectedOptions[0]?.text ?? info.language }));
   });
 }
-// The toolbar is one Tab stop; Left and Right (and Home, End) move between its buttons.
-{
-  const toolbar = $('ui-library').parentElement!;
+// Each toolbar is one Tab stop; Left and Right (and Home, End) move between its buttons.
+for (const toolbar of document.querySelectorAll<HTMLElement>('.ui-controls')) {
   const tools = () => [...toolbar.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.disabled && b.offsetParent !== null);
   const current = (b: HTMLButtonElement) => {
     for (const t of tools()) t.tabIndex = t === b ? 0 : -1;
   };
-  current(tools()[0]!);
+  // The player's Tab stop is Play until another button is used.
+  for (const b of toolbar.querySelectorAll('button')) b.tabIndex = b === ui.play || b === ui.library ? 0 : -1;
   toolbar.addEventListener('focusin', (e) => {
     if (e.target instanceof HTMLButtonElement) current(e.target);
   });
@@ -2936,9 +3164,15 @@ ui.open.addEventListener('click', () => handle('open'));
 ui.catalogs.addEventListener('click', () => handle('catalogs'));
 $('ui-start-open').addEventListener('click', () => handle('open'));
 $('ui-start-catalogs').addEventListener('click', () => handle('catalogs'));
-$('ui-start-library').addEventListener('click', () => handle('library'));
-$('ui-start-sample').addEventListener('click', () => void openSample());
+for (const id of ['ui-start-sample', 'ui-home-sample']) $(id).addEventListener('click', () => void openSample());
 $('ui-contents').addEventListener('click', () => handle('focus-toc'));
+$('ui-bookmarks').addEventListener('click', () => handle('bookmarks'));
+$('ui-highlights').addEventListener('click', () => handle('highlights'));
+$('ui-help-button').addEventListener('click', () => handle('help'));
+$('ui-display').addEventListener('click', () => {
+  showSettingsTab(1);
+  showSettings();
+});
 ui.play.addEventListener('click', () => handle('toggle-play'));
 ui.prevHeading.addEventListener('click', () => handle('prev-heading'));
 ui.prevPhrase.addEventListener('click', () => handle('prev-phrase'));
@@ -2999,5 +3233,5 @@ void window.reader.initialBook().then(async (info) => {
       }
     }
   }
-  await library.open(true);
+  await goHome();
 });

@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'app_theme.dart';
 import 'i18n.dart';
 import 'opds.dart';
+import 'result_card.dart';
+import 'scrolling_page.dart';
 import 'sugamya.dart';
 import 'sugamya_account.dart';
 import 'sugamya_account_screen.dart';
+import 'sugamya_credit.dart';
 import 'text_direction.dart';
 
 /// Sugamya Pustakalaya's start page: search, and ways to browse.
@@ -42,80 +46,113 @@ class _SugamyaStartScreenState extends State<SugamyaStartScreen> {
     await _refresh();
   }
 
-  Future<void> _search(BuildContext context) async {
-    final controller = TextEditingController();
-    final terms = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(t('Search Sugamya Pustakalaya')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(labelText: t('Title or author')),
-          onSubmitted: (v) => Navigator.pop(context, v),
+  final _terms = TextEditingController();
+
+  @override
+  void dispose() {
+    _terms.dispose();
+    super.dispose();
+  }
+
+  void _search() {
+    final terms = _terms.text.trim();
+    if (terms.isEmpty) return;
+    _open(context, SugamyaListScreen(services: services, title: t('Search results for {terms}', {'terms': terms}), query: SugamyaSearch(terms)));
+  }
+
+  /// One way to browse: an icon, its name and a line about it.
+  Widget _tile(IconData icon, String name, String about, VoidCallback onTap) {
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: MergeSemantics(
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, size: 28, color: theme.colorScheme.primary),
+                const SizedBox(height: 8),
+                Text(name, style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text(about, style: theme.textTheme.bodySmall!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ]),
+            ),
+          ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Cancel'))),
-          TextButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(t('Search'))),
-        ],
       ),
     );
-    if (terms == null || terms.trim().isEmpty || !context.mounted) return;
-    _open(context, SugamyaListScreen(services: services, title: t('Search results for {terms}', {'terms': terms.trim()}), query: SugamyaSearch(terms)));
+  }
+
+  /// The tiles side by side, or one to a row at large text sizes.
+  Widget _tiles(List<Widget> tiles) {
+    final across = MediaQuery.textScalerOf(context).scale(1) < 1.4 ? 2 : 1;
+    return Column(children: [
+      for (var i = 0; i < tiles.length; i += across)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var j = i; j < i + across; j++) ...[
+                if (j > i) const SizedBox(width: 12),
+                Expanded(child: j < tiles.length ? tiles[j] : const SizedBox.shrink()),
+              ],
+            ]),
+          ),
+        ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Text(sugamyaName),
-          actions: [
-            IconButton(tooltip: t('Search Sugamya Pustakalaya'), icon: const Icon(Icons.search), onPressed: () => _search(context)),
-          ],
-        ),
-        body: ListView(
+        bottomNavigationBar: const SugamyaBottom(),
+        appBar: AppBar(title: const Text(sugamyaName)),
+        body: ScrollingPage(
+          padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(t("India's accessible online library, from DAISY Forum of India. "
-                  'Search by title or author with the Search button, or browse below.')),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TextField(
+                  controller: _terms,
+                  textInputAction: TextInputAction.search,
+                  style: Theme.of(context).textTheme.titleMedium,
+                  decoration: InputDecoration(
+                    label: FieldLabel(t('Search by title or author'), controller: _terms),
+                    border: const OutlineInputBorder(),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+                    suffixIcon: IconButton(tooltip: t('Search'), icon: const Icon(Icons.search), onPressed: _search),
+                  ),
+                  onSubmitted: (_) => _search(),
+                ),
+                const SizedBox(height: 12),
+                Text(t("India's accessible online library, from DAISY Forum of India. Search above, or browse below.")),
+                const SizedBox(height: 20),
+                Semantics(
+                  header: true,
+                  child: Text(t('Browse'),
+                      style: Theme.of(context).textTheme.titleMedium!.copyWith(color: Theme.of(context).colorScheme.primary)),
+                ),
+                const SizedBox(height: 8),
+                _tiles([
+                _tile(Icons.category_outlined, t('Categories'), t('Books by subject'),
+                    () => _open(context, SugamyaListScreen(services: services, title: t('Categories'), query: const SugamyaNames()))),
+                _tile(Icons.school_outlined, t('School books by grade'), t('From pre-kindergarten upwards'),
+                    () => _open(context, SugamyaListScreen(services: services, title: t('Grades'), query: const SugamyaNames(grades: true)))),
+                _tile(Icons.description_outlined, t('Books by format'), t('DAISY audio, EPUB text, braille and the other formats'),
+                    () => _open(context, SugamyaFormatsScreen(services: services))),
+                _tile(Icons.translate, t('Books by language'), t('English, Hindi, Gujarati, Kannada and {count} more', {'count': sugamyaLanguages.length - 4}),
+                    () => _open(context, SugamyaLanguagesScreen(services: services))),
+                _tile(Icons.star_outline, t('Popular books'), t('Downloaded {times} times or more in the past year', {'times': sugamyaPopularTimes}),
+                    () => _open(context, SugamyaListScreen(services: services, title: t('Popular books'), query: SugamyaPopular()))),
+                _tile(Icons.schedule, t('Latest books'), t('Added in the last 15 days'),
+                    () => _open(context, SugamyaListScreen(services: services, title: t('Latest books'), query: const SugamyaLatest()))),
+                ]),
+              ]),
             ),
-            ListTile(
-              title: Text(t('Search by title or author')),
-              leading: const Icon(Icons.search),
-              onTap: () => _search(context),
-            ),
-            ListTile(
-              title: Text(t('Categories')),
-              subtitle: Text(t('Books by subject')),
-              onTap: () => _open(context, SugamyaListScreen(services: services, title: t('Categories'), query: const SugamyaNames())),
-            ),
-            ListTile(
-              title: Text(t('School books by grade')),
-              subtitle: Text(t('From pre-kindergarten upwards')),
-              onTap: () =>
-                  _open(context, SugamyaListScreen(services: services, title: t('Grades'), query: const SugamyaNames(grades: true))),
-            ),
-            ListTile(
-              title: Text(t('Books by format')),
-              subtitle: Text(t('DAISY audio, EPUB text, braille and the other formats')),
-              onTap: () => _open(context, SugamyaFormatsScreen(services: services)),
-            ),
-            ListTile(
-              title: Text(t('Books by language')),
-              subtitle: Text(t('English, Hindi, Gujarati, Kannada and {count} more', {'count': sugamyaLanguages.length - 4})),
-              onTap: () => _open(context, SugamyaLanguagesScreen(services: services)),
-            ),
-            ListTile(
-              title: Text(t('Popular books')),
-              subtitle: Text(t('Downloaded {times} times or more in the past year', {'times': sugamyaPopularTimes})),
-              onTap: () => _open(context, SugamyaListScreen(services: services, title: t('Popular books'), query: SugamyaPopular())),
-            ),
-            ListTile(
-              title: Text(t('Latest books')),
-              subtitle: Text(t('Added in the last 15 days')),
-              onTap: () => _open(context, SugamyaListScreen(services: services, title: t('Latest books'), query: const SugamyaLatest())),
-            ),
+            SettingsGroup(title: t('Your account'), children: [
             ListTile(
               title: Text(t('My download requests')),
               subtitle: Text(_account == null ? t('Sign in first') : t('Books you asked for, and downloading them')),
@@ -128,6 +165,7 @@ class _SugamyaStartScreenState extends State<SugamyaStartScreen> {
                   : t('Signed in as {name}', {'name': _account!.shownName})),
               onTap: () => _open(context, SugamyaSignInScreen(services: services)),
             ),
+            ]),
           ],
         ),
       );
@@ -142,6 +180,7 @@ class SugamyaFormatsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(t('Books by format'))),
+        bottomNavigationBar: const SugamyaBottom(),
         body: ListView(
           children: [
             Padding(padding: const EdgeInsets.all(16), child: Text(t("Choose a format to list the library's books in it."))),
@@ -167,6 +206,7 @@ class SugamyaLanguagesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(t('Books by language'))),
+        bottomNavigationBar: const SugamyaBottom(),
         body: ListView(
           children: [
             Padding(padding: const EdgeInsets.all(16), child: Text(t("Choose a language to list the library's books in it."))),
@@ -430,7 +470,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
             child: DraggableScrollableSheet(
               expand: false,
               initialChildSize: 0.8,
-              builder: (context, controller) => ListView(
+              builder: (context, controller) => ScrollingPage(
                 controller: controller,
                 children: [
                   group(
@@ -460,8 +500,11 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
       ),
     );
     if (applied == null || !mounted) return;
-    final chosenLanguages = applied.languages;
-    final chosenFormats = applied.formats;
+    _apply(applied.languages, applied.formats, within, withinTitle);
+  }
+
+  /// Shows the books in these languages and formats, in place of this list.
+  void _apply(List<String> chosenLanguages, List<String> chosenFormats, SugamyaQuery? within, String withinTitle) {
     void replace(String title, SugamyaQuery q) => Navigator.of(context)
         .pushReplacement(MaterialPageRoute<void>(builder: (_) => SugamyaListScreen(services: widget.services, title: title, query: q)));
     if (within != null) {
@@ -527,7 +570,7 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
           controller: controller,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: InputDecoration(labelText: t('Title or author')),
+          decoration: InputDecoration(label: FieldLabel(t('Title or author'), controller: controller)),
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
@@ -556,6 +599,20 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
             : _page * sugamyaPageSize < _total;
     final filters = query is SugamyaFiltered ? [...query.languages, ...query.formats.map(sugamyaFormatName)] : const <String>[];
     final format = query is SugamyaFormat ? sugamyaBrowseFormats.where((f) => f.name == query.name).firstOrNull : null;
+    // Each filter that is on, to take off with a tap.
+    final chips = query is SugamyaFiltered
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Wrap(spacing: 8, children: [
+              for (final name in query.languages)
+                RemovableFilter(name: name, onRemove: () => _apply(query.languages.where((l) => l != name).toList(), query.formats, query.within, query.withinTitle)),
+              for (final name in query.formats)
+                RemovableFilter(
+                    name: sugamyaFormatName(name),
+                    onRemove: () => _apply(query.languages, query.formats.where((f) => f != name).toList(), query.within, query.withinTitle)),
+            ]),
+          )
+        : null;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, overflow: TextOverflow.ellipsis),
@@ -574,14 +631,26 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
+      bottomNavigationBar: SugamyaBottom(children: [AnnouncementRegion(announcer: _announcer)]),
       body: _error != null
           ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : _count == 0
-              ? Center(child: _loading ? CircularProgressIndicator(semanticsLabel: t('Loading')) : Text(_emptyText))
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ?chips,
+                  Expanded(
+                    child: Center(
+                      child: _loading
+                          ? CircularProgressIndicator(semanticsLabel: t('Loading'))
+                          : SingleChildScrollView(padding: const EdgeInsets.all(24), child: Text(_emptyText, textAlign: TextAlign.center)),
+                    ),
+                  ),
+                ])
               : ListView.builder(
-                  itemCount: _count + (more ? 1 : 0),
-                  itemBuilder: (context, i) {
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  itemCount: 1 + _count + (more ? 1 : 0),
+                  itemBuilder: (context, row) {
+                    if (row == 0) return chips ?? const SizedBox.shrink();
+                    final i = row - 1;
                     if (i == _count) {
                       return ListTile(
                         title: Text(_loading ? t('Loading more…') : t('More results')),
@@ -598,9 +667,19 @@ class _SugamyaListScreenState extends State<SugamyaListScreen> {
                       );
                     }
                     final book = _books[i];
-                    return ListTile(
-                      title: BookText(book.title),
-                      subtitle: book.detail.isEmpty ? null : Text(book.detail, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    String known(String value) => value == sugamyaNotAvailable ? '' : value;
+                    final mine = widget.services.inMyBooks(book.title) ? t('In My books') : '';
+                    return ResultCard(
+                      title: book.title,
+                      spoken: [book.detail, known(book.size), mine].where((s) => s.isNotEmpty).join('. '),
+                      author: book.author == sugamyaNotAvailable ? t('Author not available') : book.author,
+                      badges: [
+                        if (known(book.format).isNotEmpty) sugamyaFormatLabel(book.format),
+                        if (known(book.language).isNotEmpty) book.language,
+                        if (known(book.size).isNotEmpty) book.size,
+                      ],
+                      state: mine,
+                      good: true,
                       onTap: () => _open(SugamyaBookScreen(services: widget.services, id: book.id, title: book.title)),
                     );
                   },
@@ -652,11 +731,12 @@ class _SugamyaBookScreenState extends State<SugamyaBookScreen> {
     final book = _book;
     return Scaffold(
       appBar: AppBar(title: Text(book?.title ?? widget.title, overflow: TextOverflow.ellipsis)),
+      bottomNavigationBar: const SugamyaBottom(),
       body: _error != null
           ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : book == null
               ? Center(child: CircularProgressIndicator(semanticsLabel: t('Loading')))
-              : ListView(
+              : ScrollingPage(
                   padding: const EdgeInsets.all(16),
                   children: [
                     Semantics(header: true, child: BookText(book.title, style: Theme.of(context).textTheme.headlineSmall)),

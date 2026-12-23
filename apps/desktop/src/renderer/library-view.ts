@@ -1,10 +1,14 @@
 import type { BookInfo, BookSource, LibraryEntry, ReaderApi } from '../shared/api';
 import { language, t, tp } from '../shared/i18n';
+import { bookCover } from './book-cover';
 import { openDialog } from './open-dialog';
 import { sayError, sayStatus } from './status-speech';
 
 interface Elements {
-  dialog: HTMLDialogElement;
+  /** Shows My books in the window, or with no books yet, where a book can come from. */
+  show: (empty: boolean) => void;
+  /** Goes back to the book, if it is the one that is open; false when it isn't. */
+  back: (id: string) => boolean;
   heading: HTMLElement;
   status: HTMLElement;
   list: HTMLElement;
@@ -88,9 +92,14 @@ export class LibraryView {
   private readonly sort = document.createElement('select');
   private readonly format = document.createElement('select');
   private readonly source = document.createElement('select');
-  private readonly status = document.createElement('select');
   private readonly tag = document.createElement('select');
   private readonly view = document.createElement('select');
+  private readonly chips = document.createElement('div');
+  /** "Continue reading": the last book read, above the others. The list leaves it out. */
+  private readonly resume = document.createElement('section');
+  private resuming: LibraryEntry | undefined;
+  /** "Other books": the list's heading while there is a book to continue. */
+  private readonly others = document.createElement('h2');
   private readonly books = document.createElement('ul');
   private readonly actions = document.createElement('div');
   private readonly details = document.createElement('button');
@@ -117,15 +126,17 @@ export class LibraryView {
     localStorage.setItem(SHELF_KEY, JSON.stringify(this.shelf));
   }
 
-  /** Shows the list; returns false (and stays closed) when `onlyIfBooks` and there are none. */
-  async open(onlyIfBooks = false): Promise<boolean> {
-    const entries = await this.api.listLibrary();
-    if (onlyIfBooks && entries.length === 0) return false;
-    this.entries = entries;
+  /** Whether books have come or gone since the list was drawn. */
+  async changed(): Promise<boolean> {
+    const ids = (books: LibraryEntry[]) => books.map((b) => b.id).sort().join();
+    return ids(await this.api.listLibrary()) !== ids(this.entries);
+  }
+
+  /** Shows the books, as they are now. */
+  async open(): Promise<void> {
+    this.entries = await this.api.listLibrary();
     this.build();
     this.render();
-    openDialog(this.el.dialog, () => this.el.heading);
-    return true;
   }
 
   // ---- the controls --------------------------------------------------------------------
@@ -188,15 +199,6 @@ export class LibraryView {
       this.shelf.source,
     );
     options(
-      this.status,
-      [
-        ['', t('Finished or not')],
-        ['unfinished', t('Not finished')],
-        ['finished', t('Finished')],
-      ],
-      this.shelf.status,
-    );
-    options(
       this.view,
       [
         ['list', t('List')],
@@ -211,7 +213,6 @@ export class LibraryView {
     onChange(this.sort, 'sort');
     onChange(this.format, 'format');
     onChange(this.source, 'source');
-    onChange(this.status, 'status');
     onChange(this.tag, 'tag');
     onChange(this.view, 'view');
 
@@ -222,10 +223,38 @@ export class LibraryView {
       field(t('Sort by'), this.sort, 'library-sort'),
       field(t('Format'), this.format, 'library-format'),
       field(t('Source'), this.source, 'library-source'),
-      field(t('Finished'), this.status, 'library-status'),
       field(t('Tag'), this.tag, 'library-tag'),
       field(t('Show as'), this.view, 'library-view'),
+      this.chips,
     );
+
+    // One of these is always on; each says "pressed" or "not pressed".
+    this.chips.className = 'chips';
+    this.chips.setAttribute('role', 'group');
+    this.chips.setAttribute('aria-label', t('Show'));
+    for (const [status, label] of [
+      ['', t('All')],
+      ['unfinished', t('Not finished')],
+      ['finished', t('Finished')],
+    ] as const) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'chip';
+      chip.dataset.status = status;
+      chip.textContent = label;
+      chip.addEventListener('click', () => this.change({ status }));
+      this.chips.append(chip);
+    }
+    this.resume.className = 'library-resume';
+    // The same keys as on a book in the list.
+    this.resume.addEventListener('keydown', (e) => {
+      if (!this.resuming || !(e.key === 'Delete' || (e.key === 'Enter' && e.altKey))) return;
+      e.preventDefault();
+      if (e.key === 'Delete') void this.removeBook(this.resuming);
+      else this.showDetails(this.resuming);
+    });
+    this.others.className = 'library-others';
+    this.others.textContent = t('Other books');
 
     this.books.className = 'library-books';
     this.books.addEventListener('keydown', (e) => this.onListKey(e));
@@ -241,7 +270,7 @@ export class LibraryView {
       [this.details, t('Book details'), 'Alt+Enter', () => this.showDetails()],
       [this.tags, t('Tags…'), '', () => this.editTags()],
       [this.finish, t('Mark as finished'), '', () => this.toggleFinished()],
-      [this.remove, t('Remove'), 'Delete', () => this.removeCurrent()],
+      [this.remove, t('Remove'), 'Delete', () => this.removeBook()],
     ] as const) {
       button.type = 'button';
       button.textContent = label;
@@ -251,7 +280,7 @@ export class LibraryView {
       this.actions.append(button);
     }
 
-    this.el.list.before(this.controls);
+    this.el.list.before(this.controls, this.resume, this.others);
   }
 
   /** The Tag filter's choices: every tag in use. */
@@ -307,33 +336,109 @@ export class LibraryView {
       this.el.status.classList.remove('error');
     }
     this.controls.hidden = total === 0;
-    if (!total) {
-      const p = document.createElement('p');
-      p.textContent = t('No books yet. Use Open book (Control O) or Online libraries (Control L) to add one.');
-      this.el.list.replaceChildren(p);
-      return;
-    }
+    this.others.hidden = true;
+    for (const chip of this.chips.querySelectorAll<HTMLElement>('.chip')) chip.setAttribute('aria-pressed', String(chip.dataset.status === this.shelf.status));
+    this.renderResume();
+    this.el.show(!total);
+    if (!total) return this.el.list.replaceChildren();
 
-    const shown = this.shown();
+    const matching = this.shown();
+    const shown = matching.filter((e) => e !== this.resuming);
+    this.others.hidden = !this.resuming || !shown.length;
     this.books.classList.toggle('library-grid', this.shelf.view === 'grid');
     this.books.setAttribute('aria-label', t('Books'));
     this.books.replaceChildren(...shown.map((e) => this.renderEntry(e)));
     if (!shown.some((e) => e.id === this.current)) this.current = shown[0]?.id;
-    const filtered = shown.length < total;
+    const filtered = matching.length < total;
     const count = filtered
-      ? t('{shown} of {total} books shown.', { shown: shown.length, total })
+      ? t('{shown} of {total} books shown.', { shown: matching.length, total })
       : tp('{count} book.', '{count} books.', total);
 
     if (shown.length) {
       // Not again if they are already there: moving the buttons would lose the keyboard on them.
       if (this.el.list.firstChild !== this.books || this.books.nextSibling !== this.actions) this.el.list.replaceChildren(this.books, this.actions);
+    } else if (this.resuming) {
+      // The only book is above.
+      this.el.list.replaceChildren();
     } else {
       const p = document.createElement('p');
       p.textContent = t('No books match. Change the search or the filters to see more.');
       this.el.list.replaceChildren(p);
     }
     this.updateTabStop();
-    if (announce) sayStatus(this.el.status, shown.length ? count : t('No books match.'), true);
+    if (announce) sayStatus(this.el.status, matching.length ? count : t('No books match.'), true);
+  }
+
+  /** The last book read, unless it is finished, its file is gone, or the reader is looking for something. */
+  private renderResume(): void {
+    const { search, format, source, status, tag } = this.shelf;
+    const last = this.entries.reduce<LibraryEntry | undefined>((a, b) => (a && a.lastOpened >= b.lastOpened ? a : b), undefined);
+    this.resume.hidden = !last || last.finished || !!last.missing || !!(search.trim() || format || source || status || tag);
+    this.resuming = this.resume.hidden ? undefined : last;
+    if (!this.resuming || !last) return this.resume.replaceChildren();
+    const heading = document.createElement('h2');
+    heading.id = 'library-resume-heading';
+    heading.textContent = t('Continue reading');
+    this.resume.setAttribute('aria-labelledby', heading.id);
+    const title = document.createElement('p');
+    title.className = 'library-resume-title';
+    title.textContent = last.title;
+    title.dir = 'auto';
+    const text = document.createElement('div');
+    text.className = 'library-text';
+    text.append(title);
+    const detail = document.createElement('p');
+    detail.className = 'catalog-entry-detail';
+    detail.textContent = this.detailText(last);
+    text.append(detail);
+    const state = this.renderState(last);
+    if (state) text.append(state);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'primary';
+    button.textContent = t('Continue reading');
+    button.setAttribute('aria-label', t('Continue reading {title}', { title: last.title }));
+    button.addEventListener('click', () => void this.openEntry(last));
+    const actions = document.createElement('div');
+    actions.className = 'library-actions';
+    actions.setAttribute('role', 'group');
+    actions.setAttribute('aria-label', t('For {title}', { title: last.title }));
+    for (const [label, shortcut, act] of [
+      [t('Book details'), 'Alt+Enter', () => this.showDetails(last)],
+      [t('Tags…'), '', () => this.editTags(last)],
+      [t('Mark as finished'), '', () => this.toggleFinished(last)],
+      [t('Remove'), 'Delete', () => this.removeBook(last)],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.classList.toggle('danger', shortcut === 'Delete');
+      if (shortcut) b.setAttribute('aria-keyshortcuts', shortcut);
+      b.addEventListener('click', () => void act());
+      actions.append(b);
+    }
+    text.append(button, actions);
+    const card = document.createElement('div');
+    card.className = 'library-resume-card';
+    card.append(this.cover(last, true), text);
+    this.resume.replaceChildren(heading, card);
+  }
+
+  /** What is said of a book under its title. */
+  private detailText(entry: LibraryEntry): string {
+    return [
+      entry.authors.length ? t('By {authors}', { authors: entry.authors.join(', ') }) : '',
+      FORMAT_LABELS[entry.format],
+      entry.tags.length ? t('tags: {tags}', { tags: entry.tags.join(', ') }) : '',
+      t('last read {date}', { date: dateFormat().format(entry.lastOpened) }),
+      entry.missing ? t('file not found') : '',
+    ]
+      .filter(Boolean)
+      .join('. ');
+  }
+
+  private cover(entry: LibraryEntry, large: boolean): HTMLElement {
+    return bookCover({ title: entry.title, author: entry.authors[0], picture: entry.cover, format: FORMAT_LABELS[entry.format].replace(/ .*/, '') }, large);
   }
 
   private renderEntry(entry: LibraryEntry): HTMLLIElement {
@@ -346,18 +451,7 @@ export class LibraryView {
     open.className = 'catalog-entry library-open';
     open.tabIndex = -1;
 
-    const cover = document.createElement('span');
-    cover.className = 'library-cover';
-    cover.setAttribute('aria-hidden', 'true');
-    if (entry.cover) {
-      const img = document.createElement('img');
-      img.src = entry.cover;
-      img.alt = '';
-      img.loading = 'lazy';
-      cover.append(img);
-    } else {
-      cover.textContent = FORMAT_LABELS[entry.format].replace(/ .*/, '');
-    }
+    const cover = this.cover(entry, this.shelf.view === 'grid');
 
     const text = document.createElement('span');
     text.className = 'library-text';
@@ -367,15 +461,7 @@ export class LibraryView {
     title.dir = 'auto';
     const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
-    detail.textContent = [
-      entry.authors.length ? t('By {authors}', { authors: entry.authors.join(', ') }) : '',
-      FORMAT_LABELS[entry.format],
-      entry.tags.length ? t('tags: {tags}', { tags: entry.tags.join(', ') }) : '',
-      t('last read {date}', { date: dateFormat().format(entry.lastOpened) }),
-      entry.missing ? t('file not found') : '',
-    ]
-      .filter(Boolean)
-      .join('. ');
+    detail.textContent = this.detailText(entry);
     text.append(title, detail);
     const state = this.renderState(entry);
     if (state) text.append(state);
@@ -435,8 +521,14 @@ export class LibraryView {
 
   private focusCurrent(): boolean {
     const button = this.books.querySelector<HTMLButtonElement>(`.library-item[data-id="${CSS.escape(this.current ?? '')}"] .library-open`);
-    button?.focus();
-    return !!button;
+    // With no other books, the one to continue.
+    const to = button ?? (this.items().length ? null : this.resumeButton());
+    to?.focus();
+    return !!to;
+  }
+
+  private resumeButton(): HTMLButtonElement | null {
+    return this.resume.querySelector<HTMLButtonElement>('button.primary');
   }
 
   /** Arrow keys move between books (in the grid, up and down move a row); Home and End; Delete and Alt+Enter. */
@@ -470,7 +562,7 @@ export class LibraryView {
         break;
       case 'Delete':
         e.preventDefault();
-        return void this.removeCurrent();
+        return void this.removeBook();
       case 'Enter':
         if (e.altKey) {
           e.preventDefault();
@@ -490,18 +582,19 @@ export class LibraryView {
   // ---- what can be done with a book -------------------------------------------------------
 
   private async openEntry(entry: LibraryEntry): Promise<void> {
+    if (this.el.back(entry.id)) return;
     sayStatus(this.el.status, t('Opening {title}…', { title: entry.title }));
     try {
       const info = await this.api.openFromLibrary(entry.id);
-      this.el.dialog.close();
       await this.onBook(info);
     } catch (err) {
       sayError(this.el.status, errorMessage(err));
     }
   }
 
-  /** Reads the list again, keeping the keyboard on the same book (or the one now in its place). */
-  private async reload(focus: boolean): Promise<void> {
+  /** Reads the list again, keeping the keyboard on the same book, `on` (or the one now in its place). */
+  private async reload(focus: boolean, on = this.current): Promise<void> {
+    this.current = on;
     const before = this.items().map((li) => li.dataset.id!);
     const at = before.indexOf(this.current ?? '');
     this.entries = await this.api.listLibrary();
@@ -510,16 +603,19 @@ export class LibraryView {
       const ids = new Set(this.entries.map((e) => e.id));
       this.current = before.slice(at + 1).find((id) => ids.has(id)) ?? before.slice(0, Math.max(0, at)).reverse().find((id) => ids.has(id));
     }
+    const now = this.current;
     this.render();
-    if (focus && !this.focusCurrent()) this.el.heading.focus();
+    if (!focus) return;
+    if (now && now === this.resuming?.id) this.resumeButton()?.focus();
+    else if (!this.focusCurrent()) this.el.heading.focus();
   }
 
-  private async toggleFinished(): Promise<void> {
-    const entry = this.currentEntry();
+  private async toggleFinished(entry = this.currentEntry()): Promise<void> {
     if (!entry) return;
     await this.api.updateLibrary(entry.id, { finished: !entry.finished });
-    const inList = this.books.contains(document.activeElement);
-    await this.reload(inList);
+    // The list and the book to continue are drawn again, which would lose the keyboard.
+    const redrawn = [this.books, this.resume, this.actions].some((el) => el.contains(document.activeElement));
+    await this.reload(redrawn, entry.id);
     sayStatus(
       this.el.status,
       !entry.finished ? t('{title} marked as finished.', { title: entry.title }) : t('{title} marked as not finished.', { title: entry.title }),
@@ -527,15 +623,14 @@ export class LibraryView {
     );
   }
 
-  private async removeCurrent(): Promise<void> {
-    const entry = this.currentEntry();
+  private async removeBook(entry = this.currentEntry()): Promise<void> {
     if (!entry) return;
     const question = entry.downloaded
       ? t('Remove "{title}" from My books and delete the downloaded copy?', { title: entry.title })
       : t('Remove "{title}" from My books? The book file itself is not deleted.', { title: entry.title });
     if (!confirm(question)) return;
     await this.api.removeFromLibrary(entry.id);
-    await this.reload(true);
+    await this.reload(true, entry.id);
     sayStatus(this.el.status, t('Removed {title}.', { title: entry.title }));
   }
 
@@ -558,8 +653,7 @@ export class LibraryView {
     return dialog;
   }
 
-  private showDetails(): void {
-    const entry = this.currentEntry();
+  private showDetails(entry = this.currentEntry()): void {
     if (!entry) return;
     const rows: [string, string][] = [
       [t('Title'), entry.title],
@@ -598,8 +692,7 @@ export class LibraryView {
     close.addEventListener('click', () => dialog.close());
   }
 
-  private editTags(): void {
-    const entry = this.currentEntry();
+  private editTags(entry = this.currentEntry()): void {
     if (!entry) return;
     const all = [...new Set(this.entries.flatMap((e) => e.tags))].sort((a, b) => a.localeCompare(b, language()));
     const boxes: HTMLInputElement[] = [];
@@ -650,8 +743,8 @@ export class LibraryView {
       const tags = [...boxes.filter((b) => b.checked).map((b) => b.value), ...input.value.split(',')];
       await this.api.updateLibrary(entry.id, { tags });
       dialog.close();
-      await this.reload(true);
-      const now = this.currentEntry()?.tags ?? [];
+      await this.reload(true, entry.id);
+      const now = this.entries.find((e) => e.id === entry.id)?.tags ?? [];
       sayStatus(
         this.el.status,
         now.length ? t('Tags for {title}: {tags}.', { title: entry.title, tags: now.join(', ') }) : t('{title} has no tags.', { title: entry.title }),

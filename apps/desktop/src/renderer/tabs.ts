@@ -1,6 +1,6 @@
 /**
  * Tabs (the ARIA tabs pattern), as in Windows' own dialogs: the tab list is one Tab stop, Left
- * and Right Arrow (Home, End) move along it and show that tab's page at once, and Control+Tab
+ * and Right Arrow, or Up and Down (Home, End) move along it and show that tab's page at once, and Control+Tab
  * and Control+Shift+Tab go to the next and previous tab from anywhere in `scope`.
  * Returns a function that shows a tab by index (and moves focus to it when asked).
  */
@@ -22,8 +22,8 @@ export function makeTabs(list: HTMLElement, scope: HTMLElement): (index: number,
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const i = current();
     const next =
-      e.key === 'ArrowRight' ? (i + 1) % tabs.length
-      : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length
+      e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % tabs.length
+      : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + tabs.length) % tabs.length
       : e.key === 'Home' ? 0
       : e.key === 'End' ? tabs.length - 1
       : undefined;

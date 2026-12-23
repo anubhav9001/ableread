@@ -203,6 +203,14 @@ class BookStore {
     ];
   }
 
+  /// The sizes in bytes of the book's text files among [files]: how long each part of the book is.
+  Future<Map<String, int>> textSizes(String id, List<String> files) async {
+    final dir = folder(id).path;
+    final text = files.where((f) => RegExp(r'\.(x?html?|xml)$', caseSensitive: false).hasMatch(f)).toList();
+    final sizes = await Future.wait([for (final f in text) File(p.joinAll([dir, ...f.split('/')])).length()]);
+    return {for (final (i, f) in text.indexed) f: sizes[i]};
+  }
+
   Future<void> remove(String id) async {
     books.removeWhere((b) => b.id == id);
     final dir = folder(id);

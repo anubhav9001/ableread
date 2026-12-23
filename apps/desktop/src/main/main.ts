@@ -108,7 +108,8 @@ class CatalogError extends Error {}
  * answers and network failures are tried twice more, waiting 2 then 4 seconds.
  */
 async function catalogFetch(url: string, accept: string): Promise<globalThis.Response> {
-  if (new URL(url).protocol !== 'https:') throw new Error(t('Only secure (HTTPS) catalogues can be used.'));
+  const testServer = !!sugamyaTestServer && url.startsWith(`${sugamyaTestServer}/`);
+  if (new URL(url).protocol !== 'https:' && !testServer) throw new Error(t('Only secure (HTTPS) catalogues can be used.'));
   for (let attempt = 0; ; attempt++) {
     let failure: string;
     try {
@@ -137,7 +138,7 @@ declare const __SUGAMYA_API_KEY__: string;
 ipcMain.handle('sugamya-fetch', async (_event, path: string) => {
   if (!__SUGAMYA_API_KEY__) throw new Error(t("Sugamya Pustakalaya isn't set up in this copy of AbleRead."));
   if (!isSugamyaPath(path)) throw new Error(t('That is not a Sugamya Pustakalaya request.'));
-  const url = `${SUGAMYA_API}/${path}?API_key=${encodeURIComponent(__SUGAMYA_API_KEY__)}`;
+  const url = `${sugamyaTestServer || SUGAMYA_API}/${path}?API_key=${encodeURIComponent(__SUGAMYA_API_KEY__)}`;
   const body = await (await catalogFetch(url, 'application/xml')).text();
   if (/Don't have access/i.test(body)) throw new Error(t("Sugamya Pustakalaya didn't allow this request."));
   return body;

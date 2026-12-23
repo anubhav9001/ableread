@@ -6,14 +6,17 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'app_theme.dart';
 import 'app_log.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
 import 'i18n.dart';
 import 'opds.dart';
+import 'result_card.dart';
 import 'sugamya.dart';
 import 'sugamya_account.dart';
+import 'sugamya_credit.dart';
 
 /// What the Sugamya screens share: the catalogue, the reader's account, and where downloaded
 /// books go.
@@ -24,6 +27,12 @@ class SugamyaServices {
   final SugamyaAccount account;
   final BookStore store;
   final Future<void> Function(StoredBook book) onBook;
+
+  /// Whether a book of this title was downloaded from the library before.
+  bool inMyBooks(String title) {
+    String norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+    return store.books.any((b) => b.source == 'sugamya' && norm(b.title) == norm(title));
+  }
 }
 
 String _message(Object e) => e is CatalogException ? e.message : '$e';
@@ -216,7 +225,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
     final account = _account;
     return Scaffold(
       appBar: AppBar(title: Text(account == null ? t('Sign in to Sugamya Pustakalaya') : t('Your account'))),
-      bottomNavigationBar: SafeArea(child: AnnouncementRegion(announcer: _announcer)),
+      bottomNavigationBar: SugamyaBottom(children: [AnnouncementRegion(announcer: _announcer)]),
       body: !_loaded
           ? const SizedBox.shrink()
           : account != null
@@ -242,7 +251,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                       autofocus: true,
                       autofillHints: const [AutofillHints.username],
                       textInputAction: TextInputAction.next,
-                      decoration: InputDecoration(labelText: t('User ID or email')),
+                      decoration: InputDecoration(label: FieldLabel(t('User ID or email'), controller: _user)),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -252,7 +261,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                       autofillHints: const [AutofillHints.password],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _busy ? null : _signIn(),
-                      decoration: InputDecoration(labelText: t('Password'), errorText: _error, errorMaxLines: 4),
+                      decoration: InputDecoration(label: FieldLabel(t('Password'), controller: _password), errorText: _error, errorMaxLines: 4),
                     ),
                     const SizedBox(height: 16),
                     FilledButton(onPressed: _busy ? null : _signIn, child: Text(_busy ? t('Signing in…') : t('Sign in'))),
@@ -546,13 +555,11 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         title: Text(t('My download requests')),
         actions: [IconButton(tooltip: t('Refresh'), icon: const Icon(Icons.refresh), onPressed: _downloading.isEmpty ? _load : null)],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (_progress case (final received, final total))
-            DownloadProgressBar(title: _downloading, received: received, total: total),
-          AnnouncementRegion(announcer: _announcer),
-        ]),
-      ),
+      bottomNavigationBar: SugamyaBottom(children: [
+        if (_progress case (final received, final total))
+          DownloadProgressBar(title: _downloading, received: received, total: total),
+        AnnouncementRegion(announcer: _announcer),
+      ]),
       body: _error != null
           ? ErrorPanel(message: _error!, retryLabel: t('Try again'), onRetry: _load)
           : requests == null
@@ -570,12 +577,15 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
                         child: Text(t('Choose a book that is ready to download it into My books and open it. Download links last 7 days.')),
                       ),
                       for (final r in requests)
-                        ListTile(
-                          title: Text(r.title),
-                          subtitle: Text([
+                        ResultCard(
+                          title: r.title,
+                          spoken: [
                             if (r.format.isNotEmpty && r.format != sugamyaNotAvailable) sugamyaFormatLabel(r.format),
                             _downloading == r.title ? t('Downloading…') : _detail(r),
-                          ].join('. ')),
+                          ].join('. '),
+                          badges: [if (r.format.isNotEmpty && r.format != sugamyaNotAvailable) sugamyaFormatLabel(r.format)],
+                          state: _downloading == r.title ? t('Downloading…') : _detail(r),
+                          good: r.ready,
                           onTap: _downloading.isEmpty ? () => _choose(r) : null,
                         ),
                     ]),

@@ -11,6 +11,8 @@ export interface Container {
   /** Returns the stored path for `path`, or undefined when the book has no such file. */
   resolve(path: string): string | undefined;
   has(path: string): boolean;
+  /** A file's size in bytes, found without reading it; undefined when that isn't known. */
+  size(path: string): Promise<number | undefined>;
   readBytes(path: string): Promise<Uint8Array>;
   readText(path: string): Promise<string>;
 }
@@ -34,6 +36,11 @@ export abstract class BaseContainer implements Container {
     return this.resolve(path) !== undefined;
   }
 
+  async size(path: string): Promise<number | undefined> {
+    const real = this.resolve(path);
+    return real === undefined ? undefined : this.storedSize(real);
+  }
+
   async readBytes(path: string): Promise<Uint8Array> {
     const real = this.resolve(path);
     if (real === undefined) throw new Error(`File not found in book: ${path}`);
@@ -45,6 +52,7 @@ export abstract class BaseContainer implements Container {
   }
 
   protected abstract readStored(path: string): Promise<Uint8Array>;
+  protected abstract storedSize(path: string): Promise<number | undefined>;
 }
 
 export class MemoryContainer extends BaseContainer {
@@ -62,42 +70,52 @@ export class MemoryContainer extends BaseContainer {
   protected async readStored(path: string): Promise<Uint8Array> {
     return this.files.get(path)!;
   }
+
+  protected async storedSize(path: string): Promise<number | undefined> {
+    return this.files.get(path)?.length;
+  }
 }
 
 /** A zipped book held in memory. Entries are inflated one at a time, on demand. */
 export class ZipContainer extends BaseContainer {
   private constructor(
     private readonly data: Uint8Array,
-    paths: string[],
+    private readonly sizes: ReadonlyMap<string, number>,
   ) {
-    super(paths);
+    super([...sizes.keys()]);
   }
 
   static fromBytes(data: Uint8Array): ZipContainer {
-    const paths: string[] = [];
+    const sizes = new Map<string, number>();
     unzipSync(data, {
       filter: (file) => {
-        if (!file.name.endsWith('/')) paths.push(file.name);
+        if (!file.name.endsWith('/')) sizes.set(file.name, file.originalSize);
         return false;
       },
     });
-    return new ZipContainer(data, paths);
+    return new ZipContainer(data, sizes);
   }
 
   protected async readStored(path: string): Promise<Uint8Array> {
     const out = unzipSync(this.data, { filter: (file) => file.name === path });
     return out[path]!;
   }
+
+  protected async storedSize(path: string): Promise<number | undefined> {
+    return this.sizes.get(path);
+  }
 }
 
 /**
  * A book served over HTTP, e.g. by the mobile app's local server. The host supplies
- * the file list, since a web server cannot be asked for a directory listing.
+ * the file list, since a web server cannot be asked for a directory listing, and may
+ * supply sizes with it.
  */
 export class HttpContainer extends BaseContainer {
   constructor(
     private readonly baseUrl: string,
     paths: readonly string[],
+    private readonly sizes: Readonly<Record<string, number>> = {},
   ) {
     super(paths);
   }
@@ -111,6 +129,10 @@ export class HttpContainer extends BaseContainer {
     const response = await fetch(this.url(path));
     if (!response.ok) throw new Error(`Could not load ${path} (HTTP ${response.status})`);
     return new Uint8Array(await response.arrayBuffer());
+  }
+
+  protected async storedSize(path: string): Promise<number | undefined> {
+    return this.sizes[path];
   }
 }
 

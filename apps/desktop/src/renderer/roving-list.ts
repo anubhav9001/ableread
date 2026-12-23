@@ -3,10 +3,12 @@
  * it, and Up and Down Arrow, Home, End, Page Up and Page Down move between the choices, as in
  * the reading controls toolbar. A page of 20 books was 20 Tab stops before the next control.
  * Entries added later (More results) join the list; focus put on an entry by the app (after
- * More results) makes it the list's Tab stop.
+ * More results) makes it the list's Tab stop. A list drawn as `tiles` has Left and Right Arrow too.
  */
 export function makeRovingList(list: HTMLElement, selector = 'button.catalog-entry'): void {
   const items = () => [...list.querySelectorAll<HTMLButtonElement>(selector)].filter((b) => !b.disabled);
+  const tiles = list.classList.contains('tiles');
+  const rtl = () => getComputedStyle(list).direction === 'rtl';
   let current: HTMLButtonElement | undefined;
   const choose = (button: HTMLButtonElement | undefined) => {
     const all = items();
@@ -25,8 +27,10 @@ export function makeRovingList(list: HTMLElement, selector = 'button.catalog-ent
     const i = all.indexOf(document.activeElement as HTMLButtonElement);
     if (i < 0) return;
     const page = 10;
+    const sideways = tiles ? (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) * (rtl() ? -1 : 1) : 0;
     const target =
-      e.key === 'ArrowDown' ? all[Math.min(i + 1, all.length - 1)]
+      sideways ? all[Math.min(Math.max(i + sideways, 0), all.length - 1)]
+      : e.key === 'ArrowDown' ? all[Math.min(i + 1, all.length - 1)]
       : e.key === 'ArrowUp' ? all[Math.max(i - 1, 0)]
       : e.key === 'Home' ? all[0]
       : e.key === 'End' ? all[all.length - 1]

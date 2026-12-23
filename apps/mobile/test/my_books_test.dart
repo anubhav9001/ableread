@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ableread/book_cover.dart';
 import 'package:ableread/book_store.dart';
 import 'package:ableread/my_books.dart';
 
 StoredBook book(String id, String title, {List<String> authors = const [], String format = 'epub', String source = 'device', int day = 1, int read = 1, bool finished = false, List<String>? tags}) =>
     StoredBook(id: id, title: title, authors: authors, addedAt: DateTime(2026, 12, day), lastOpened: DateTime(2026, 12, read), format: format, source: source, finished: finished, tags: tags);
+
+/// From Windows (coverColour in book-cover.ts), for the three titles below.
+const coverTestColours = [4, 4, 2];
 
 void main() {
   final books = [
@@ -35,6 +39,22 @@ void main() {
     expect(ids(Shelf()..status = 'unfinished'), ['1', '3', '4']);
     expect(ids(Shelf()..tag = 'Computers'), ['1']);
     expect((Shelf()..tag = 'x'..source = 'device').filters, 2);
+  });
+
+  test('Continue reading is the last book read, unless it is finished or something is being looked for', () {
+    // The last one read, 2, is finished.
+    expect(bookToContinue(Shelf(), books), isNull);
+    final unfinished = books.where((b) => b.id != '2').toList();
+    expect(bookToContinue(Shelf(), unfinished)?.id, '1');
+    expect(bookToContinue(Shelf()..search = 'jane', unfinished), isNull);
+    expect(bookToContinue(Shelf()..status = 'unfinished', unfinished), isNull);
+    expect(bookToContinue(Shelf(), []), isNull);
+  });
+
+  test('made covers: the same colour as on Windows, and the first letter as readers know it', () {
+    expect([for (final title in ['Sample Book for the Reader', 'Godaan', 'गोदान']) coverColour(title)],
+        [for (final i in coverTestColours) coverColours[i]]);
+    expect([firstLetter('the Blue Umbrella'), firstLetter('"1984"'), firstLetter('गोदान'), firstLetter('…')], ['T', '1', 'गो', '']);
   });
 
   test('says how many are shown', () {

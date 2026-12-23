@@ -128,6 +128,7 @@ class OpenedBook {
         defaultMode = ReadingMode.values.byName(json['defaultMode'] as String),
         clipStarts = [for (final s in json['clipStarts'] as List) (s as num).toDouble()],
         duration = (json['duration'] as num).toDouble(),
+        sectionStarts = [for (final s in json['sectionStarts'] as List) (s as num).toDouble()],
         format = json['publication']['format'] as String,
         brailleAsPrint = json['brailleAsPrint'] == true,
         narrators = [for (final a in (json['publication']['metadata']['narrators'] as List?) ?? const []) a as String],
@@ -158,6 +159,13 @@ class OpenedBook {
   final List<ModeOption> modes;
   final ReadingMode defaultMode;
   final List<double> clipStarts;
+
+  /// Where each text document starts, 0 to 1 of the whole text, then 1 for the end (the engine's sectionStarts).
+  final List<double> sectionStarts;
+
+  /// How far through the text (0 to 1) a place is: [within] (0 to 1) of the document at [section].
+  double fractionThrough(int section, double within) =>
+      sectionStarts[section] + within * (sectionStarts[section + 1] - sectionStarts[section]);
   final double duration;
 
   /// For Book information: what the book says about itself (see the engine's Metadata).

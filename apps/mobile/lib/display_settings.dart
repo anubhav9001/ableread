@@ -188,41 +188,44 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
           value: _d[key] == true,
           onChanged: (on) => _set(key, on),
         );
-    Widget section(String title) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
-        );
     return Scaffold(
       appBar: AppBar(title: Text(t('Display'))),
-      body: ScrollingPage(
+      body: Column(children: [
+        DisplayPreview(display: _d),
+        Expanded(child: ScrollingPage(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Text(t("How the book's text looks. Changes are saved at once and show when you go back to the book.")),
           ),
-          section(t('Text')),
-          choice('size', t('Text size')),
-          choice('font', t('Typeface')),
-          toggle('bold', t('Bold text')),
-          section(t('Colours')),
-          choice('colours', t('Text and background colours')),
-          if (_d['colours'] == 'custom') ...[
-            ListTile(title: Text(t('Text colour')), subtitle: Text(_colourName('${_d['fg']}')), onTap: () => _chooseColour('fg', t('Text colour'))),
-            ListTile(
-                title: Text(t('Background colour')), subtitle: Text(_colourName('${_d['bg']}')), onTap: () => _chooseColour('bg', t('Background colour'))),
-          ],
-          section(t('Spacing and layout')),
-          choice('line', t('Line spacing')),
-          choice('word', t('Space between words')),
-          choice('letter', t('Space between letters')),
-          choice('width', t('Line length and margins')),
-          toggle('justify', t("Keep the book's justified text"), t('Lines spread to both edges')),
-          section(t('While reading aloud')),
-          choice('highlight', t('Highlight while reading aloud')),
-          choice('highlightColour', t('Highlight colour')),
-          section(t('Page numbers')),
-          toggle('hidePages', t('Hide printed page numbers in the text')),
-          const Divider(),
+          SettingsGroup(title: t('Text'), children: [
+            choice('size', t('Text size')),
+            choice('font', t('Typeface')),
+            toggle('bold', t('Bold text')),
+          ]),
+          SettingsGroup(title: t('Colours'), children: [
+            choice('colours', t('Text and background colours')),
+            if (_d['colours'] == 'custom') ...[
+              ListTile(title: Text(t('Text colour')), subtitle: Text(_colourName('${_d['fg']}')), onTap: () => _chooseColour('fg', t('Text colour'))),
+              ListTile(
+                  title: Text(t('Background colour')), subtitle: Text(_colourName('${_d['bg']}')), onTap: () => _chooseColour('bg', t('Background colour'))),
+            ],
+          ]),
+          SettingsGroup(title: t('Spacing and layout'), children: [
+            choice('line', t('Line spacing')),
+            choice('word', t('Space between words')),
+            choice('letter', t('Space between letters')),
+            choice('width', t('Line length and margins')),
+            toggle('justify', t("Keep the book's justified text"), t('Lines spread to both edges')),
+          ]),
+          SettingsGroup(title: t('While reading aloud'), children: [
+            choice('highlight', t('Highlight while reading aloud')),
+            choice('highlightColour', t('Highlight colour')),
+          ]),
+          SettingsGroup(title: t('Page numbers'), children: [
+            toggle('hidePages', t('Hide printed page numbers in the text')),
+          ]),
+          const SizedBox(height: 12),
           ListTile(
             title: Text(t('Reset display settings')),
             leading: const Icon(Icons.restart_alt),
@@ -232,6 +235,88 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen> {
             },
           ),
         ],
+      )),
+      ]),
+    );
+  }
+}
+
+/// The colours of each theme, and of the highlight, as in web-view's display.ts.
+const _themes = {
+  'dark': ('#ffffff', '#000000'),
+  'light': ('#000000', '#ffffff'),
+  'yellow-black': ('#ffff00', '#000000'),
+  'white-black': ('#ffffff', '#00264d'),
+  'black-yellow': ('#000000', '#ffff66'),
+  'sepia': ('#3b2a1a', '#f6ecd6'),
+};
+const _highlights = {
+  'yellow': ('#ffe066', '#000000'),
+  'green': ('#a8eba8', '#000000'),
+  'blue': ('#bcd8ff', '#000000'),
+  'pink': ('#ffc2dc', '#000000'),
+};
+
+Color _hex(String hex) => Color(int.parse('ff${hex.substring(1)}', radix: 16));
+
+/// Two sentences in the chosen look, with what reading aloud would mark. Hidden from TalkBack: the
+/// choices below say the same in words.
+class DisplayPreview extends StatelessWidget {
+  const DisplayPreview({super.key, required this.display});
+
+  final Map<String, Object?> display;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    double number(String key) => (display[key] as num? ?? 0).toDouble();
+    final (fg, bg) = switch (display['colours']) {
+      'custom' => (_hex('${display['fg']}'), _hex('${display['bg']}')),
+      final String c when _themes.containsKey(c) => (_hex(_themes[c]!.$1), _hex(_themes[c]!.$2)),
+      _ => (scheme.onSurface, scheme.surface),
+    };
+    // As the page: 18 at 100 percent.
+    final size = 18 * number('size') / 100;
+    final style = TextStyle(
+      color: fg,
+      fontSize: size,
+      height: number('line') == 0 ? 1.6 : number('line'),
+      fontWeight: display['bold'] == true ? FontWeight.bold : FontWeight.normal,
+      wordSpacing: number('word') * size,
+      letterSpacing: number('letter') * size,
+      fontFamily: switch (display['font']) { 'serif' => 'serif', 'mono' => 'monospace', _ => null },
+    );
+    final mark = _highlights[display['highlightColour']];
+    final marked = mark == null
+        ? const TextStyle(decoration: TextDecoration.underline, decorationThickness: 2)
+        : TextStyle(backgroundColor: _hex(mark.$1), color: _hex(mark.$2));
+    final first = t('Reading is for everyone.');
+    // By word: the first word; else the sentence.
+    final end = display['highlight'] == 'off' ? 0 : display['highlight'] == 'word' ? '$first '.indexOf(' ') : first.length;
+    return ExcludeSemantics(
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        constraints: const BoxConstraints(maxHeight: 130),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: bg, border: Border.all(color: scheme.outline), borderRadius: BorderRadius.circular(14)),
+        // Cut off rather than growing: large sizes would leave no room for the choices.
+        child: SingleChildScrollView(
+          // Not scrolled by hand, and apart from the page below, which has the scroll bar.
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          // Its size is the book's own setting.
+          child: MediaQuery.withNoTextScaling(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: first.substring(0, end), style: marked),
+                TextSpan(text: '${first.substring(end)} ${t('This is how the text of your books will look.')}'),
+              ]),
+              style: style,
+            ),
+          ),
+        ),
       ),
     );
   }

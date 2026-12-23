@@ -14,7 +14,6 @@ export function detectFormat(container: Container): BookFormat | undefined {
   return undefined;
 }
 
-/** Opens any supported book (EPUB 2/3, DAISY 3, DAISY 2.02) into the common publication model. */
 /**
  * The one book inside a zip that holds no book itself, if there is one: Sugamya Pustakalaya
  * sends an EPUB inside a .zip of its own. Mac zip leftovers (__MACOSX/, dot files) are ignored.
@@ -29,9 +28,21 @@ export function wrappedBookPath(container: Container): string | undefined {
   return inner.length === 1 ? inner[0] : undefined;
 }
 
+/** Opens any supported book (EPUB 2/3, DAISY 3, DAISY 2.02) into the common publication model. */
 export async function openPublication(container: Container, xml: XmlPlatform, depth = 0): Promise<Publication> {
   const inner = depth < 2 ? wrappedBookPath(container) : undefined;
   if (inner) return openPublication(ZipContainer.fromBytes(await container.readBytes(inner)), xml, depth + 1);
+  const publication = await parse(container, xml);
+  await Promise.all(
+    publication.readingOrder.map(async (r) => {
+      const size = await container.size(r.path);
+      if (size !== undefined) r.size = size;
+    }),
+  );
+  return publication;
+}
+
+async function parse(container: Container, xml: XmlPlatform): Promise<Publication> {
   switch (detectFormat(container)) {
     case 'epub':
     case 'ebraille':

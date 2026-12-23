@@ -254,13 +254,148 @@ body {
   font-size: 0.9375rem;
 }
 
-.ui-toolbar-row {
+/* On the navy band: white words and icons, the page shown now marked in amber. */
+.ui-appbar .ui-controls button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--on-bar);
+}
+
+.ui-appbar .ui-controls button:hover {
+  border-color: var(--on-bar);
+  background: rgb(255 255 255 / 14%);
+}
+
+.ui-appbar .ui-controls button[aria-current] {
+  border-radius: 10px 10px 0 0;
+  box-shadow: inset 0 -4px 0 var(--accent);
+  font-weight: 600;
+}
+
+.ui-appbar .ui-controls button:focus-visible {
+  outline-color: var(--accent);
+  box-shadow: none;
+}
+
+/* In the reader the book's title has the brand's place, so the bar stays one row. */
+body:not(.home) .ui-brand,
+.home .ui-book-title,
+.home #ui-toc {
+  display: none;
+}
+
+/* My books, the window's home screen. */
+.home main {
+  overflow: auto;
+}
+
+.home .ui-now {
+  display: none;
+}
+
+.ui-home {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.ui-home-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ui-home h1,
+.ui-start h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+.ui-home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 24px 0 0;
+}
+
+/* The player: where the reader is in the book, then the controls. */
+.ui-player {
+  flex-shrink: 0;
+  padding: 10px 24px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  box-shadow: var(--shadow-raised);
+}
+
+.ui-timeline {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#ui-place {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+#ui-place::-webkit-slider-runnable-track {
+  height: 10px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--primary) var(--at, 0%), var(--track) var(--at, 0%));
+}
+
+#ui-place:dir(rtl)::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, var(--primary) var(--at, 0%), var(--track) var(--at, 0%));
+}
+
+#ui-place::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 3px solid var(--bg);
+  border-radius: 50%;
+  outline: 2px solid var(--primary);
+  background: var(--primary);
+  appearance: none;
+}
+
+.ui-player-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 24px;
   align-items: center;
-  padding: 10px 20px;
-  background: var(--panel);
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.ui-player .ui-controls {
+  justify-content: center;
+}
+
+.ui-player-speed {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.home .ui-modes {
+  display: none;
 }
 
 .ui-controls {
@@ -341,7 +476,10 @@ button.danger,
 }
 
 .ui-controls #ui-play {
-  padding-inline: 18px;
+  min-width: 56px;
+  min-height: 56px;
+  justify-content: center;
+  padding-inline: 20px;
   border-color: var(--field);
   border-radius: 999px;
   background: var(--accent);
@@ -349,18 +487,8 @@ button.danger,
   font-weight: 600;
 }
 
-/* A little space between the library's buttons and the reading ones. */
-.ui-controls #ui-settings {
-  margin-inline-end: 12px;
-}
-
 .ui-controls #ui-play svg {
   fill: currentColor;
-}
-
-/* Contents is in the toolbar only when its panel is folded away (see the end of this file). */
-.ui-controls #ui-contents {
-  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -419,24 +547,22 @@ button.danger,
   pointer-events: none;
 }
 
+/* The player is at the bottom of the window, so its names show above. */
+.ui-player .ui-controls.icons-only button:hover::after,
+.ui-player .ui-controls.icons-only button:focus-visible::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
 .ui-modes {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 20px;
   align-items: center;
   margin: 0;
-  padding: 4px 14px 10px;
+  padding: 6px 14px;
   border: 1px solid var(--field);
   border-radius: 10px;
-  background: var(--bg);
-}
-
-.ui-modes legend {
-  padding: 0 6px;
-  border-radius: 6px;
-  background: var(--bg);
-  font-size: 0.875rem;
-  font-weight: 600;
 }
 
 .ui-modes label,
@@ -556,24 +682,17 @@ main {
 
 /* With no book open: where the book comes from, as large labelled buttons. */
 .ui-start {
+  width: min(1040px, 100%);
+  margin: 0 auto;
   padding: 24px;
-  max-width: 44em;
-}
-
-.ui-start:not([hidden]) ~ .ui-now {
-  border: 0;
-}
-
-.ui-start:not([hidden]) ~ #ui-text {
-  background: var(--canvas);
 }
 
 .ui-start[hidden] {
   display: none;
 }
 
-.ui-start h2 {
-  margin: 0 0 4px;
+.ui-start h1 {
+  margin-bottom: 4px;
 }
 
 .ui-start p {
@@ -683,9 +802,55 @@ main {
   border-radius: 2px;
 }
 
+/* Audio only mode: the book, large, as on a player. */
 .ui-audio-only {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: auto;
   padding: 24px;
+  text-align: center;
+}
+
+.ui-audio-only > :first-child {
+  margin-block: auto 0;
+}
+
+.ui-audio-only > :last-child {
+  margin-block: 8px auto;
+  color: var(--muted);
+}
+
+.ui-audio-only .book-cover.large {
+  width: 210px;
+  height: 297px;
+  margin: 0 auto 16px;
+}
+
+.ui-audio-only .book-cover-title {
+  font-size: 1.375rem;
+}
+
+.ui-playing-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+#ui-playing-place {
+  margin: 0;
   font-size: 1.15rem;
+}
+
+/* The same words are in the audio view, large (.ui-now stays for screen readers). */
+.now-playing .ui-now {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 dialog {
@@ -723,7 +888,6 @@ dialog input {
   display: contents;
 }
 
-#ui-highlight-dialog select,
 #ui-highlights-filter,
 #ui-highlight-note {
   display: block;
@@ -765,10 +929,88 @@ dialog input {
   display: block;
   width: 100%;
   margin: 6px 0 12px;
+  padding: 4px;
   font: inherit;
 }
 
+#ui-highlights-list option,
+#ui-bookmarks-list option {
+  padding: 8px 12px;
+  border-radius: 6px;
+  white-space: normal;
+}
+
+/* The highlight's colour, at the start of its row (its name is in the words). */
+#ui-highlights-list option {
+  padding-inline-start: 26px;
+  background: linear-gradient(var(--mark), var(--mark)) 8px 50% / 10px 60% no-repeat;
+}
+
+#ui-highlights-list option:dir(rtl) {
+  background-position-x: calc(100% - 8px);
+}
+
+#ui-highlights-list option:checked,
+#ui-bookmarks-list option:checked {
+  background-color: var(--selected-bg);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--selected-edge);
+}
+
+/* Highlight colours to choose from: the colour, with its name. */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 6px 0 12px;
+}
+
+.swatches label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--field);
+  border-radius: 50%;
+  forced-color-adjust: none;
+}
+
+.swatches input:checked + .swatch {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 @media (forced-colors: active) {
+  /* Colours are Windows' own here: the filter that is on is marked as selected things are. */
+  .chip[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  #ui-place::-webkit-slider-runnable-track {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: linear-gradient(to right, Highlight var(--at, 0%), Canvas var(--at, 0%));
+  }
+
+  #ui-place::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    border-color: Canvas;
+    outline-color: Highlight;
+    background: Highlight;
+  }
+
+  .theme-swatch {
+    forced-color-adjust: none;
+  }
+
   #ui-text .current-phrase,
   #ui-toc [role='treeitem'][aria-current] {
     forced-color-adjust: none;
@@ -936,6 +1178,67 @@ dialog input {
   list-style: none;
 }
 
+/* The library's start page: the search first and large, then tiles. */
+.sugamya-start .ui-catalog-search label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.sugamya-start .ui-catalog-search :is(input, button) {
+  min-height: 52px;
+  font-size: 1.125rem;
+}
+
+#ui-catalog-results h3 {
+  margin: 0 0 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+#ui-now-page:not(:empty) {
+  margin-inline-start: 12px;
+}
+
+.ui-home .ui-catalog-status:not(.error) {
+  margin: 4px 0;
+}
+
+.tiles .catalog-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 100%;
+  margin: 0;
+  border-radius: 14px;
+}
+
+.tiles svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 4px;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.catalog-account {
+  padding: 16px 16px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--canvas);
+}
+
+.catalog-account ul {
+  margin: 0;
+}
+
 .catalog-entry {
   display: block;
   width: 100%;
@@ -1083,11 +1386,148 @@ dialog input {
   padding: 8px 16px 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
+  background: var(--canvas);
 }
 
+/* A heading on the card, not a gap in its edge. */
 .ui-settings legend {
-  padding: 0 6px;
+  float: inline-start;
+  grid-column: 1 / -1;
+  width: 100%;
+  padding: 8px 0 0;
+  font-size: 1.0625rem;
   font-weight: 600;
+}
+
+.ui-speed {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: min(22em, 100%);
+}
+
+.ui-settings .ui-speed select {
+  flex: 1;
+  width: auto;
+}
+
+.ui-speed button {
+  width: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* How the chosen look will be, above the choices and in view while they change. */
+.ui-display-preview {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  max-height: 9em;
+  margin: 0 0 16px;
+  padding: 12px 24px;
+  overflow: hidden;
+  border: 1px solid var(--field);
+  border-radius: 14px;
+  background: var(--bg);
+  line-height: 1.7;
+}
+
+.ui-display-preview p {
+  margin: 0;
+}
+
+.ui-display-preview .current-phrase {
+  background: var(--highlight-bg);
+  color: var(--highlight-fg);
+}
+
+/* Colour themes, each card in its own colours. */
+.ui-settings .theme-swatches {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ui-settings .theme-swatches legend {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.theme-swatches label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.theme-swatches label:has(:checked) {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+
+.theme-swatches label:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.theme-swatch {
+  flex: none;
+  width: 48px;
+  border: 1px solid var(--field);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 40px;
+  text-align: center;
+}
+
+/* In a wide window the tabs go down the side. */
+@media (min-width: 52em) {
+  .ui-settings {
+    width: min(920px, calc(100vw - 32px));
+  }
+
+  .ui-settings[open] {
+    display: grid;
+    grid-template-columns: 12em minmax(0, 1fr);
+    gap: 0 24px;
+    align-items: start;
+  }
+
+  .ui-settings > :not(.ui-tabs, .ui-tab-panel) {
+    grid-column: 1 / -1;
+  }
+
+  .ui-settings .ui-tabs {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    border: 0;
+  }
+
+  .ui-settings .ui-tabs [role='tab'] {
+    margin: 0;
+    padding: 10px 14px;
+    border: 0;
+    border-inline-start: 4px solid transparent;
+    border-radius: 6px;
+    text-align: start;
+  }
+
+  .ui-settings .ui-tabs [role='tab'][aria-selected='true'] {
+    border-inline-start-color: var(--selected-edge);
+    background: var(--selected-bg);
+  }
 }
 
 .ui-settings label,
@@ -1248,7 +1688,9 @@ dialog input {
   background: var(--selected-bg);
 }
 
-.library-cover {
+/* A book's cover: its picture or, without one, a colour with its title (book-cover.ts). */
+.book-cover {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -1259,10 +1701,204 @@ dialog input {
   border: 1px solid var(--field);
   border-radius: 6px;
   background: var(--panel);
-  color: var(--fg);
-  font-size: 0.75rem;
+  color: #fff;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The spine. */
+.book-cover.made::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 5px;
+  background: rgb(0 0 0 / 25%);
+}
+
+.book-cover-letter {
+  padding-inline-start: 5px;
+  font-size: 1.75rem;
+}
+
+.book-cover.large {
+  width: 120px;
+  height: 170px;
+}
+
+.book-cover.large.made {
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  padding: 10px 8px 10px 14px;
+  padding-inline: 14px 8px;
+}
+
+.book-cover-format {
+  align-self: flex-start;
+  margin-bottom: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.875rem;
+}
+
+.book-cover-title,
+.book-cover-author {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+}
+
+.book-cover-author {
+  -webkit-line-clamp: 1;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+/* Stays at the bottom of the window while a long list scrolls behind it. */
+.sugamya-credit {
+  position: sticky;
+  bottom: -24px;
+  margin: 16px -24px -24px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
   text-align: center;
+}
+
+/* What the keyboard is on is never behind the line above. */
+#ui-catalog {
+  scroll-padding-bottom: 72px;
+}
+
+/* A book in an online library's list. */
+.result-card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.result-shown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.result-author {
+  flex: 1 1 100%;
+}
+
+.badge {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: 0.875rem;
+}
+
+.result-mine,
+.catalog-entry-detail.ready {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.result-filters {
+  margin: 0 0 12px;
+}
+
+.chip.removable::after {
+  content: '\00d7';
+  margin-inline-start: 8px;
+}
+
+/* Filters that are on or off. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.library-controls .chips {
+  flex: 1 1 100%;
+}
+
+.chip {
+  min-height: 36px;
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.chip:hover {
+  background: var(--panel);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.library-resume {
+  margin: 0 0 20px;
+}
+
+.library-resume h2,
+.library-others {
+  margin: 0 0 8px;
+}
+
+.library-resume-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: var(--shadow-card);
+}
+
+.library-resume-card .library-text {
+  flex: 1 1 200px;
+}
+
+.library-resume-card p {
+  margin: 0;
+}
+
+.library-resume-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.library-resume-card .primary {
+  margin: 14px 0 0;
+}
+
+.library-resume-card .library-actions {
+  margin: 10px 0 0;
 }
 
 /* How far the book has been read. The words always say it too. */
@@ -1304,12 +1940,6 @@ dialog input {
   background: var(--primary);
 }
 
-.library-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 /* Grid with covers, for sighted and low-vision readers. */
 .library-grid {
   display: grid;
@@ -1323,12 +1953,6 @@ dialog input {
   height: 100%;
   margin: 0;
   text-align: center;
-}
-
-.library-grid .library-cover {
-  width: 120px;
-  height: 170px;
-  font-size: 1em;
 }
 
 .library-grid .library-state {
@@ -1407,10 +2031,6 @@ dialog input {
     position: relative;
   }
 
-  .ui-controls #ui-contents {
-    display: inline-flex;
-  }
-
   #ui-toc {
     display: none;
   }
@@ -1426,20 +2046,50 @@ dialog input {
   }
 
   .ui-appbar,
-  .ui-toolbar-row {
+  .ui-player,
+  .ui-home {
     padding-inline: 12px;
+  }
+}
+
+/* Very short (400% zoom): the heading line gives its place to the book's text; Where am I says it. */
+@media (max-height: 20em) {
+  body:not(.home) .ui-now {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ui-menubar {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
 
 /* A short window: the controls scroll, so they never push the book's text out of it. */
 @media (max-height: 34em) {
-  .ui-header {
+  .ui-header,
+  .ui-player {
     flex-shrink: 0;
-    max-height: 30vh;
+    max-height: 20vh;
     overflow: auto;
   }
 
   .ui-now {
+    padding-block: 2px;
+  }
+
+  #ui-text,
+  .ui-plain {
+    padding-block: 8px;
+  }
+
+  .ui-player {
     padding-block: 2px;
   }
 

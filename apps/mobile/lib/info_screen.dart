@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'i18n.dart';
 import 'models.dart';
+import 'scrolling_page.dart';
 
 /// One part of an information screen: a heading and its rows of label and value.
 class InfoSection {
@@ -24,7 +25,7 @@ class InfoScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(
+      body: ScrollingPage(
         children: [
           for (final section in sections)
             if (section.rows.any((r) => (r.$2 ?? '').trim().isNotEmpty)) ...[

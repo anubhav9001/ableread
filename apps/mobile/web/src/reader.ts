@@ -13,7 +13,9 @@ import {
   previousHeading,
   previousPage,
   passageLanguage,
+  placeAtFraction,
   readingModes,
+  sectionStarts,
   type PublicationData,
   type TextRef,
 } from '@ableread/engine';
@@ -353,10 +355,11 @@ function trackPlace() {
 const methods = {
   /**
    * Opens the book served at `baseUrl`, whose files are `paths`; `textOnly` is screen reader mode;
-   * `brailleAsPrint` shows an eBraille book as print text (translated back from braille).
+   * `brailleAsPrint` shows an eBraille book as print text (translated back from braille);
+   * `sizes` are the text files' sizes in bytes, for how far through the book the reader is.
    */
-  async open(baseUrl: string, paths: string[], textOnly = false, brailleAsPrint = true) {
-    const container = new HttpContainer(baseUrl, paths);
+  async open(baseUrl: string, paths: string[], textOnly = false, brailleAsPrint = true, sizes: Record<string, number> = {}) {
+    const container = new HttpContainer(baseUrl, paths, sizes);
     const { container: _files, ...data } = await openPublication(container, browserPlatform);
     book = data;
     answers = {};
@@ -376,6 +379,7 @@ const methods = {
       defaultMode: defaultReadingMode(book, { brailleAsPrint: asPrint }),
       clipStarts: book.narration.map((c) => timeline.startOf(c.index)),
       duration: timeline.duration,
+      sectionStarts: sectionStarts(book.readingOrder),
     };
   },
 
@@ -610,12 +614,11 @@ const methods = {
   /** Loads the text a fraction (0 to 1) of the way through the book (Go to percentage). */
   async textAtFraction(fraction: number): Promise<TextDoc | null> {
     const { book } = requireBook();
-    const docs = book.readingOrder.filter((r) => /html|xml|dtbook/i.test(r.mediaType));
-    if (!docs.length) return null;
-    const at = Math.min(Math.max(fraction, 0), 0.9999) * docs.length;
-    await show({ path: docs[Math.floor(at)]!.path }, false);
+    if (!book.readingOrder.some((r) => /html|xml|dtbook/i.test(r.mediaType))) return null;
+    const at = placeAtFraction(sectionStarts(book.readingOrder), fraction);
+    await show({ path: book.readingOrder[at.index]!.path }, false);
     if (!blocks.length && !(await showDocumentWithText(1))) return null;
-    return describeDoc(Math.min(Math.floor((at % 1) * blocks.length), blocks.length - 1));
+    return describeDoc(Math.min(Math.floor(at.within * blocks.length), blocks.length - 1));
   },
 
   /** How the book's text looks (Settings, Display; shared rules in web-view, display.ts). */

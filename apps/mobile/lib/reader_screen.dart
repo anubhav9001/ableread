@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'book_server.dart';
 import 'book_store.dart';
 import 'bookmarks.dart';
@@ -23,12 +24,14 @@ import 'go_to.dart';
 import 'help_screen.dart';
 import 'i18n.dart';
 import 'info_screen.dart';
-import 'mode_buttons.dart';
+import 'my_books.dart';
 import 'models.dart';
 import 'playback_service.dart';
+import 'player_bar.dart';
 import 'players.dart';
 import 'reader_bridge.dart';
 import 'reading_stats.dart';
+import 'scrolling_page.dart';
 import 'settings.dart';
 import 'text_direction.dart';
 
@@ -130,7 +133,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       if (mounted) await _bridge.call('theme', [_pageDark = Theme.of(context).brightness == Brightness.dark]);
       await _bridge.call('readAloud', [_readAloud]);
       final opened =
-          await _bridge.call<Map<String, dynamic>>('open', [widget.server.bookUrl(widget.book.id), files, _textOnly, settings.brailleAsPrint]);
+          await _bridge.call<Map<String, dynamic>>('open', [widget.server.bookUrl(widget.book.id), files, _textOnly, settings.brailleAsPrint, await widget.store.textSizes(widget.book.id, files)]);
       final book = OpenedBook.fromJson(opened!);
       AppLog.info('book',
           'Opened "${book.title}": ${book.narration.length} narration clips, ${book.toc.length} top contents entries, screen reader mode ${_textOnly ? 'on' : 'off'}.');
@@ -353,7 +356,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final doc = _doc;
     final section = doc == null ? -1 : book.readingOrder.indexWhere((r) => r.toLowerCase() == doc.path.toLowerCase());
     if (doc == null || section < 0) return null;
-    return (section + (doc.blocks.isEmpty ? 0.0 : doc.index / doc.blocks.length)) / book.readingOrder.length * 100;
+    return book.fractionThrough(section, doc.blocks.isEmpty ? 0.0 : doc.index / doc.blocks.length) * 100;
   }
 
   /// The progress in My books has changed since it was last written.
@@ -647,7 +650,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: InputDecoration(labelText: t('Page number')),
+          decoration: InputDecoration(label: FieldLabel(t('Page number'), controller: controller)),
           onSubmitted: (v) => Navigator.pop(context, v),
         ),
         actions: [
@@ -1034,7 +1037,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
           TextField(
             controller: controller,
             autofocus: true,
-            decoration: InputDecoration(labelText: t('Time or percentage')),
+            decoration: InputDecoration(label: FieldLabel(t('Time or percentage'), controller: controller)),
             onSubmitted: (v) => Navigator.pop(context, v),
           ),
         ]),
@@ -1059,15 +1062,20 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       return;
     }
     if (place.percent == null) return _announce(t('This book or mode has no recorded audio. Type a percentage, such as 50.'));
+    await _goToFraction(place.percent! / 100, typed: true);
+  }
+
+  /// Goes to a part of the text, 0 to 1. [typed]: a percentage the reader typed, said back as typed (12.5).
+  Future<void> _goToFraction(double fraction, {bool typed = false}) async {
     final wasPlaying = _speech.playing;
-    final json = await _bridge.call<Map<String, dynamic>>('textAtFraction', [place.percent! / 100]);
+    final json = await _bridge.call<Map<String, dynamic>>('textAtFraction', [fraction]);
     if (json == null) return;
     await _loadDoc(json);
     if (wasPlaying) {
       _speech.play();
     } else {
       _onBlock(_doc!.index);
-      _announce(t('{percent} percent', {'percent': place.percent!.toStringAsFixed(place.percent! % 1 == 0 ? 0 : 1)}));
+      _announce(t('{percent} percent', {'percent': (fraction * 100).toStringAsFixed(!typed || (fraction * 100 - (fraction * 100).round()).abs() < 0.05 ? 0 : 1)}));
     }
   }
 
@@ -1155,16 +1163,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ? (_clipIndex < book.narration.length ? book.narration[_clipIndex].text?.path : null)
         : _doc?.path;
     final section = path == null ? -1 : order.indexOf(path.toLowerCase());
-    double? percent;
-    double? elapsed;
-    if (_usesClips && book.duration > 0 && _clipIndex < book.clipStarts.length) {
-      elapsed = book.clipStarts[_clipIndex];
-      percent = elapsed / book.duration * 100;
-    } else if (section >= 0 && order.isNotEmpty) {
-      final doc = _doc;
-      final within = doc == null || doc.blocks.isEmpty ? 0.0 : doc.index / doc.blocks.length;
-      percent = (section + within) / order.length * 100;
-    }
+    final percent = _percentThrough();
+    final elapsed = _usesClips && book.duration > 0 && _clipIndex < book.clipStarts.length ? book.clipStarts[_clipIndex] : null;
     final left = elapsed == null ? null : book.duration - elapsed;
     final months = [
       t('January'), t('February'), t('March'), t('April'), t('May'), t('June'), //
@@ -1359,7 +1359,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         expand: false,
         initialChildSize: 0.7,
         maxChildSize: 0.95,
-        builder: (context, scroll) => ListView(
+        builder: (context, scroll) => ScrollingPage(
           controller: scroll,
           children: [
             for (final (title, items) in groups) ...[
@@ -1437,6 +1437,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     });
     return Scaffold(
       appBar: AppBar(
+        // Sideways, the height goes to the book.
+        toolbarHeight: isShortScreen(context) ? 48 : null,
         title: BookText(book?.title ?? widget.book.title, overflow: TextOverflow.ellipsis),
         actions: [
           if (_backStack.isNotEmpty)
@@ -1459,7 +1461,6 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
           ? ErrorPanel(message: _error!)
           : Column(
               children: [
-                if (book != null) _modeSelector(book),
                 if (book != null) _locationBar(),
                 AnnouncementRegion(announcer: _announcer),
                 Expanded(
@@ -1473,17 +1474,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                       ),
                       if (book == null) Center(child: CircularProgressIndicator(semanticsLabel: t('Opening book'))),
                       if (book != null && _mode == ReadingMode.audio)
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(t('Audio only mode. The text is hidden. Use the buttons below to move through the book.'),
-                                textAlign: TextAlign.center),
-                          ),
-                        ),
+                        _nowPlaying(book),
                     ],
                   ),
                 ),
-                if (book != null) _controls(),
+                if (book != null) _controls(book),
               ],
             )),
     );
@@ -1504,61 +1499,112 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     await _setMode(ReadingMode.values.byName(choice));
   }
 
-  /// One line under the mode buttons on what the chosen mode does, so the choice is clear
-  /// without opening Help.
-  String get _modeHint {
-    if (_textOnly && _mode != ReadingMode.audio) return t('Screen reader mode: the whole book as one page of plain text, for TalkBack.');
-    return switch (_mode) {
-      ReadingMode.text => t('Text only: shows the text. Play reads it aloud with the phone voice.'),
-      ReadingMode.audio => t('Audio only: plays the book aloud. The text is hidden.'),
-      ReadingMode.textAudio => t('Text and audio: plays the book and highlights the text as it is read.'),
-    };
+  /// The ways to read this book, each with a line on what it does.
+  List<ModeChoice> _modeChoices(OpenedBook book) => [
+        for (final m in ReadingMode.values)
+          ModeChoice(
+            value: m.name,
+            name: m.label,
+            about: switch (m) {
+              ReadingMode.text => t('Shows the text. Play reads it aloud with the phone voice.'),
+              ReadingMode.audio => t('Plays the book aloud. The text is hidden.'),
+              ReadingMode.textAudio => t('Plays the book and highlights the text as it is read.'),
+            },
+            enabled: book.option(m).available,
+          ),
+        ModeChoice(
+          value: _screenReaderChoice,
+          name: t('Screen reader mode'),
+          about: t('The whole book as one page of plain text, for TalkBack.'),
+          enabled: book.hasText,
+        ),
+      ];
+
+  bool get _inScreenReaderMode => _textOnly && _mode != ReadingMode.audio;
+
+  Future<void> _pickMode(OpenedBook book) async {
+    final now = _inScreenReaderMode ? _screenReaderChoice : _mode.name;
+    final choice = await chooseMode(context, _modeChoices(book), now);
+    if (choice != null && choice != now) await _choose(choice);
   }
 
-  Widget _modeSelector(OpenedBook book) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _modeButtons(book),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(_modeHint, style: Theme.of(context).textTheme.bodySmall),
-          ),
-        ]),
-      );
+  Future<void> _pickSpeed() async {
+    final rate = await chooseSpeed(context, _rate);
+    if (rate == null || rate == _rate || !mounted) return;
+    setState(() => _rate = rate);
+    await _recorded?.setRate(rate);
+    await _speech.setRate(rate);
+    (await AppSettings.load()).rate = rate;
+    _showPlayback();
+  }
 
-  Widget _modeButtons(OpenedBook book) => ModeButtons(
-        choices: [
-          for (final m in ReadingMode.values)
-            ModeChoice(value: m.name, label: m.shortLabel, name: m.label, tooltip: m.label, enabled: book.option(m).available),
-          ModeChoice(
-            value: _screenReaderChoice,
-            label: t('Screen reader'),
-            name: t('Screen reader mode'),
-            tooltip: t('Screen reader mode: the whole book as one page of plain text'),
-            enabled: book.hasText,
-          ),
-        ],
-        selected: _textOnly ? _screenReaderChoice : _mode.name,
-        onChosen: _choose,
+  /// Audio only mode: the book, large, as on a player.
+  Widget _nowPlaying(OpenedBook book) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            BookCover(store: widget.store, book: widget.book, width: isShortScreen(context) ? 78 : 170, height: isShortScreen(context) ? 110 : 240),
+            const SizedBox(height: 16),
+            BookText(book.title.isEmpty ? widget.book.title : book.title, style: Theme.of(context).textTheme.titleLarge),
+            if (book.authors.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              BookText(book.authors.join(', ')),
+            ],
+            const SizedBox(height: 12),
+            Text(t('Audio only mode. The text is hidden.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
       );
 
   Widget _locationBar() {
-    final text = [_heading, _page, _time].where((s) => s.isNotEmpty).join(' · ');
+    final text = [_heading, _page].where((s) => s.isNotEmpty).join(' · ');
     // Nothing to show: no empty item for TalkBack to stop on (it said nothing there).
     if (text.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: isShortScreen(context) ? 0 : 4),
+      child: Text(text, maxLines: isShortScreen(context) ? 1 : 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
     );
   }
 
-  Widget _controls() => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
+  /// The place in words, for the slider: "38 percent, Page 38 of 101".
+  String get _placeWords {
+    final percent = t('{percent} percent', {'percent': (_percentThrough() ?? 0).round()});
+    if (_page.isEmpty) return percent;
+    final last = _book?.pageLabels.lastOrNull;
+    return '$percent, ${last == null ? _page : t('{page} of {last}', {'page': _page, 'last': last})}';
+  }
+
+  Future<void> _stepPlace(int direction) async {
+    if (_usesClips && (_book?.hasPages ?? false)) return _stepPage(direction);
+    await _seekFraction(((_percentThrough() ?? 0) / 100 + direction * 0.05).clamp(0.0, 1.0));
+  }
+
+  /// The slider was moved to a part of the book, 0 to 1.
+  Future<void> _seekFraction(double fraction) async {
+    _rememberSpot();
+    // Just short of the end, so there is something to read.
+    final to = math.min(fraction, 0.9999);
+    if (_recordedWithTime) {
+      _recorded!.seekTime(to * _recorded!.duration);
+      await _updateLocation();
+      if (!_isPlaying) _announce([_placeWords, _heading].where((s) => s.isNotEmpty).join(', '));
+    } else {
+      await _goToFraction(to);
+    }
+  }
+
+  Widget _controls(OpenedBook book) => PlayerBar(
+            place: (_percentThrough() ?? 0) / 100,
+            placeWords: _placeWords,
+            start: _recordedWithTime ? _timeAt : '${(_percentThrough() ?? 0).round()}%',
+            end: _recordedWithTime ? _formatTime(book.duration) : '',
+            onSeek: _seekFraction,
+            onStep: _stepPlace,
+            mode: _inScreenReaderMode ? t('Screen reader mode') : _mode.label,
+            onMode: () => _pickMode(book),
+            speed: _rate,
+            onSpeed: _pickSpeed,
+            buttons: [
               IconButton(
                   tooltip: t('Previous heading'), icon: const Icon(Icons.keyboard_double_arrow_up), onPressed: () => _stepHeading(-1)),
               IconButton(tooltip: t('Previous phrase'), icon: const Icon(Icons.skip_previous), onPressed: () => _stepPhrase(-1)),
@@ -1568,7 +1614,10 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                   customSemanticsActions: _readingActions,
                   child: IconButton.filled(
                     tooltip: _playing ? t('Pause') : t('Play'),
-                    iconSize: 36,
+                    iconSize: 40,
+                    // Amber, as on Windows: the main thing to press.
+                    style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.secondary, foregroundColor: Theme.of(context).colorScheme.onSecondary),
                     icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
                     onPressed: _togglePlay,
                   ),
@@ -1578,7 +1627,5 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
               IconButton(
                   tooltip: t('Next heading'), icon: const Icon(Icons.keyboard_double_arrow_down), onPressed: () => _stepHeading(1)),
             ],
-          ),
-        ),
       );
 }

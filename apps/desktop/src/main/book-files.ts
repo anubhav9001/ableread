@@ -1,5 +1,5 @@
 import { BaseContainer, ZipContainer, type Container } from '@ableread/engine';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 /** An unzipped book in a folder on disk (e.g. a DAISY book opened through its ncc.html). */
@@ -21,6 +21,10 @@ export class DirectoryContainer extends BaseContainer {
 
   protected async readStored(stored: string): Promise<Uint8Array> {
     return readFile(path.join(this.root, ...stored.split('/')));
+  }
+
+  protected async storedSize(stored: string): Promise<number | undefined> {
+    return (await stat(path.join(this.root, ...stored.split('/'))).catch(() => undefined))?.size;
   }
 }
 

@@ -60,6 +60,19 @@ const _dark = ColorScheme(
   outlineVariant: Color(0xFF6C7DAE),
 );
 
+/// A scroll bar that stays in view on everything that scrolls up and down (dialogs, sheets, pages),
+/// so it is plain to see that there is more. Android shows none by itself. Nothing is drawn where
+/// all of it fits.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
+      axisDirectionToAxis(details.direction) == Axis.vertical && details.physics is! NeverScrollableScrollPhysics
+          ? Scrollbar(controller: details.controller, thumbVisibility: true, trackVisibility: true, child: child)
+          : child;
+}
+
 /// The app's colours, light or dark (the accessibility tests check both).
 ThemeData appTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -94,7 +107,38 @@ ThemeData appTheme(Brightness brightness) {
     outlinedButtonTheme:
         OutlinedButtonThemeData(style: button.copyWith(side: WidgetStatePropertyAll(BorderSide(color: scheme.outline)))),
     textButtonTheme: TextButtonThemeData(style: button),
+    // The screen shown is marked by a filled shape, not by a tint alone.
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.primary,
+      iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurfaceVariant)),
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 14,
+          fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          color: s.contains(WidgetState.selected) ? scheme.onSurface : scheme.onSurfaceVariant)),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStatePropertyAll(scheme.outline),
+      trackColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
+      trackBorderColor: const WidgetStatePropertyAll(Colors.transparent),
+      thickness: const WidgetStatePropertyAll(8),
+      radius: const Radius.circular(4),
+      crossAxisMargin: 2,
+      minThumbLength: 48,
+    ),
     dialogTheme: DialogThemeData(shape: rounded(14)),
+    // The filter that is on is filled, as the reading mode in use is.
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surface,
+      selectedColor: scheme.primary,
+      checkmarkColor: scheme.onPrimary,
+      side: BorderSide(color: scheme.outline),
+      shape: rounded(10),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 18),
+      labelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onSurface),
+      secondaryLabelStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onPrimary),
+    ),
     // The mode in use is filled, as a pale tint alone is hard to tell from the others.
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

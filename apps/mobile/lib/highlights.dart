@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'app_log.dart';
 import 'bookmarks.dart' show compareOrder;
 import 'i18n.dart';
@@ -197,7 +198,7 @@ Future<({String colour, String note})?> askHighlight(BuildContext context,
               minLines: 2,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(labelText: t('Note (optional)'), border: const OutlineInputBorder()),
+              decoration: InputDecoration(label: FieldLabel(t('Note (optional)'), controller: controller), border: const OutlineInputBorder()),
             ),
           ],
         ),

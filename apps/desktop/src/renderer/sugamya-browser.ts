@@ -31,6 +31,7 @@ import {
 } from '@ableread/engine';
 import { browserPlatform } from '@ableread/engine/browser';
 import type { BookInfo, ReaderApi } from '../shared/api';
+import { bookCover } from './book-cover';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
 import { makeRovingList } from './roving-list';
@@ -64,6 +65,16 @@ type View =
 
 const NAME = 'Sugamya Pustakalaya';
 
+const TILE_ICONS = {
+  categories: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  grades: 'M2 9l10-5 10 5-10 5zM6 11.5V16c3 3 9 3 12 0v-4.5M22 9v6',
+  formats: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  languages: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18',
+  popular: 'M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z',
+  latest: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3.5 2',
+  all: 'M4 4h3v16H4zM10 4h3v16h-3zM15.5 5l2.9-.8 3.6 15-2.9.8z',
+};
+
 /** A format the library can be browsed by (SUGAMYA_BROWSE_FORMATS). */
 type BrowseFormat = { name: string; label: string; about?: string };
 
@@ -82,6 +93,9 @@ export class SugamyaBrowser {
   /** The reader's account: their name, or null when signed out. */
   private account: { user: string; name: string } | null = null;
   private current: View | undefined;
+  readonly credit = document.createElement('p');
+  /** Titles downloaded from the library before, for "In My books" on its results. */
+  private mine = new Set<string>();
   /** Counts pages shown, so lookups for a page the reader has left can stop. */
   private shown = 0;
 
@@ -109,6 +123,14 @@ export class SugamyaBrowser {
       const previous = this.history.pop();
       if (previous) void this.show(previous, false);
     });
+    // The declaration every Sugamya Pustakalaya screen carries at the bottom: after the part of the
+    // window each screen redraws. The same words in every language, as they are a credit.
+    this.credit.className = 'sugamya-credit';
+    this.credit.lang = 'en';
+    this.credit.dir = 'ltr';
+    this.credit.hidden = true;
+    this.credit.textContent = 'Powered by TCS Access Infinity, a platform of Tata Consultancy Services';
+    el.results.after(this.credit);
     el.start.addEventListener('click', () => this.active && void this.show({ kind: 'start' }));
   }
 
@@ -116,6 +138,10 @@ export class SugamyaBrowser {
     this.el.searchLabel.textContent = t('Search Sugamya Pustakalaya by title, author or ISBN');
     openDialog(this.el.dialog, () => null);
     this.history = [];
+    void this.api
+      .listLibrary()
+      .then((books) => (this.mine = new Set(books.filter((b) => b.source === 'sugamya').map((b) => norm(b.title)))))
+      .catch(() => undefined);
     void this.api.sugamya
       .account()
       .catch(() => null)
@@ -140,6 +166,7 @@ export class SugamyaBrowser {
 
   private async show(view: View, remember = true): Promise<void> {
     this.shown++;
+    this.el.dialog.classList.toggle('sugamya-start', view.kind === 'start');
     this.setStatus(view.kind === 'start' || view.kind === 'formats' || view.kind === 'languages' || view.kind === 'account' ? '' : t('Loading…'));
     try {
       if (view.kind === 'start') this.renderStart();
@@ -169,6 +196,18 @@ export class SugamyaBrowser {
     this.el.back.disabled = this.history.length === 0;
   }
 
+  /** Tiles on the start page, each with a picture for the eye. */
+  private tile(icon: keyof typeof TILE_ICONS, entry: HTMLLIElement): HTMLLIElement {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', TILE_ICONS[icon]);
+    svg.append(path);
+    entry.querySelector('button')!.prepend(svg);
+    return entry;
+  }
+
   private renderStart(): void {
     this.el.heading.textContent = NAME;
     const intro = paragraph(
@@ -177,26 +216,31 @@ export class SugamyaBrowser {
       ),
     );
     const list = document.createElement('ul');
-    list.className = 'catalog-list';
+    list.className = 'catalog-list tiles';
     makeRovingList(list);
     list.append(
-      this.entry(t('Categories'), t('Books by subject'), () => this.show({ kind: 'list', title: t('Categories'), query: { kind: 'categories' } })),
-      this.entry(t('School books by grade'), t('From pre-kindergarten upwards'), () =>
+      this.tile('categories', this.entry(t('Categories'), t('Books by subject'), () => this.show({ kind: 'list', title: t('Categories'), query: { kind: 'categories' } }))),
+      this.tile('grades', this.entry(t('School books by grade'), t('From pre-kindergarten upwards'), () =>
         this.show({ kind: 'list', title: t('Grades'), query: { kind: 'grades' } }),
-      ),
-      this.entry(t('Books by format'), t('DAISY audio, EPUB text, braille and the other formats'), () => this.show({ kind: 'formats' })),
-      this.entry(t('Books by language'), t('English, Hindi, Gujarati, Kannada and {count} more', { count: SUGAMYA_LANGUAGES.length - 4 }), () =>
+      )),
+      this.tile('formats', this.entry(t('Books by format'), t('DAISY audio, EPUB text, braille and the other formats'), () => this.show({ kind: 'formats' }))),
+      this.tile('languages', this.entry(t('Books by language'), t('English, Hindi, Gujarati, Kannada and {count} more', { count: SUGAMYA_LANGUAGES.length - 4 }), () =>
         this.show({ kind: 'languages' }),
-      ),
-      this.entry(t('Popular books'), t('Downloaded {count} times or more in the past year', { count: SUGAMYA_POPULAR_TIMES }), () =>
+      )),
+      this.tile('popular', this.entry(t('Popular books'), t('Downloaded {count} times or more in the past year', { count: SUGAMYA_POPULAR_TIMES }), () =>
         this.show({ kind: 'list', title: t('Popular books'), query: sugamyaPopularQuery() }),
-      ),
-      this.entry(t('Latest books'), t('Added in the last 15 days'), () =>
+      )),
+      this.tile('latest', this.entry(t('Latest books'), t('Added in the last 15 days'), () =>
         this.show({ kind: 'list', title: t('Latest books'), query: { kind: 'latest' } }),
-      ),
-      this.entry(t('All books'), t("The library's whole catalogue, a page at a time"), () =>
+      )),
+      this.tile('all', this.entry(t('All books'), t("The library's whole catalogue, a page at a time"), () =>
         this.show({ kind: 'list', title: t('All books'), query: { kind: 'all' } }),
-      ),
+      )),
+    );
+    const account = document.createElement('ul');
+    account.className = 'catalog-list';
+    makeRovingList(account);
+    account.append(
       this.entry(t('My download requests'), this.account ? t('Books you asked for, and downloading them') : t('Sign in first'), () =>
         this.show(this.account ? { kind: 'requests' } : { kind: 'account' }),
       ),
@@ -204,7 +248,16 @@ export class SugamyaBrowser {
         ? this.entry(t('Your account'), t('Signed in as {name}', { name: this.account.name || this.account.user }), () => this.show({ kind: 'account' }))
         : this.entry(t('Sign in'), t('With your Sugamya Pustakalaya user ID or email, to download books'), () => this.show({ kind: 'account' })),
     );
-    this.el.results.replaceChildren(intro, list);
+    const section = (title: string, ...parts: HTMLElement[]) => {
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      const s = document.createElement('section');
+      s.append(heading, ...parts);
+      return s;
+    };
+    const yours = section(t('Your account'), account);
+    yours.className = 'catalog-account';
+    this.el.results.replaceChildren(intro, section(t('Browse'), list), yours);
   }
 
   /** The formats AbleRead can open; choosing one lists the library's books in it. */
@@ -293,7 +346,7 @@ export class SugamyaBrowser {
           const key = `${book.id}|${book.format}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          list.append(this.entry(book.title, bookSummary(book), () => this.show({ kind: 'book', id: book.id })));
+          list.append(this.bookEntry(book));
           added++;
         }
       }
@@ -336,7 +389,7 @@ export class SugamyaBrowser {
       const result = await this.api.sugamya.history(page);
       total = result.total;
       for (const book of result.items) {
-        list.append(this.entry(book.title, bookSummary(book), () => (book.id ? this.show({ kind: 'book', id: book.id }) : undefined)));
+        list.append(this.bookEntry(book));
       }
       more.hidden = !result.items.length || page * SUGAMYA_PAGE_SIZE >= total;
     };
@@ -444,7 +497,7 @@ export class SugamyaBrowser {
         total = result.total;
         const missing: { id: string; li: HTMLLIElement }[] = [];
         for (const book of result.items) {
-          const li = this.entry(book.title, bookSummary(book), () => this.show({ kind: 'book', id: book.id }));
+          const li = this.bookEntry(book);
           list.append(li);
           if (!book.format) missing.push({ id: book.id, li });
         }
@@ -604,7 +657,7 @@ export class SugamyaBrowser {
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'catalog-filters-toggle';
-    toggle.textContent = t('Filters: {filters}', { filters: [...languages, ...formatNames].join(', ') });
+    toggle.textContent = languages.length + formats.length ? t('Filters: {filters}', { filters: [...languages, ...formatNames].join(', ') }) : t('Filters');
     form.id = `ui-filters-${this.shown}`;
     toggle.setAttribute('aria-controls', form.id);
     toggle.setAttribute('aria-expanded', 'false');
@@ -616,11 +669,32 @@ export class SugamyaBrowser {
     });
     const wrap = document.createElement('div');
     wrap.append(toggle, form);
+    // Each filter that is on, to take off with one press. (One alone, outside another list, is the
+    // whole list: there is nothing to take off.)
+    const on = [...languages.map((value) => ({ value, name: value })), ...formats.map((value, i) => ({ value, name: formatNames[i]! }))];
+    if (on.length && (within || on.length > 1)) {
+      const chips = document.createElement('div');
+      chips.className = 'chips result-filters';
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', t('Filters'));
+      for (const { value, name } of on) {
+        const chip = this.button(name, () => apply(languages.filter((x) => x !== value), formats.filter((x) => x !== value)));
+        chip.className = 'chip removable';
+        chip.setAttribute('aria-label', t('Filter on: {name}. Remove', { name }));
+        chips.append(chip);
+      }
+      if (within) {
+        const clear = this.button(t('Clear filters'), () => apply([], []));
+        chips.append(clear);
+      }
+      toggle.after(chips);
+    }
     const ticked = (fieldset: HTMLFieldSetElement) => [...fieldset.querySelectorAll<HTMLInputElement>('input:checked')].map((b) => b.value);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      const l = ticked(languageGroup);
-      const f = ticked(formatGroup);
+      apply(ticked(languageGroup), ticked(formatGroup));
+    });
+    const apply = (l: string[], f: string[]): void => {
       if (within) {
         // Within a list: nothing ticked shows the whole list again.
         if (!l.length && !f.length) void this.show({ kind: 'list', title: within.title, query: within.query });
@@ -638,7 +712,7 @@ export class SugamyaBrowser {
         const title = format ? formatLabel(format) : sugamyaFormatLabel(f[0]!);
         void this.show({ kind: 'list', title: t('{format} books', { format: title }), query: { kind: 'format', name: f[0]! } });
       } else void this.show({ kind: 'filtered', languages: l, formats: f });
-    });
+    };
     return { el: wrap, found };
   }
 
@@ -706,7 +780,7 @@ export class SugamyaBrowser {
             const key = `${book.id}|${book.format}`;
             if (seen.has(key)) continue;
             seen.add(key);
-            list.append(this.entry(book.title, bookSummary(book), () => this.show({ kind: 'book', id: book.id })));
+            list.append(this.bookEntry(book));
             added++;
           }
         }
@@ -901,7 +975,10 @@ export class SugamyaBrowser {
     for (const r of requests) {
       const format = r.format && r.format !== SUGAMYA_NOT_AVAILABLE ? sugamyaFormatLabel(r.format) : '';
       const detail = [format, requestDetail(r)].filter(Boolean).join('. ');
-      list.append(this.entry(r.title, detail, () => this.chooseRequest(r)));
+      const li = this.entry(r.title, detail, () => this.chooseRequest(r));
+      makeCard(li, r.title);
+      li.querySelector('.catalog-entry-detail')!.classList.toggle('ready', r.ready);
+      list.append(li);
     }
     const ready = requests.filter((r) => r.ready).length;
     this.el.results.replaceChildren(
@@ -1078,14 +1155,47 @@ export class SugamyaBrowser {
         if (this.shown !== page) return;
         try {
           const [book] = parseSugamyaBooks(browserPlatform, await this.fetch(sugamyaPath({ kind: 'book', id: next.id }))).items;
-          const detail = next.li.querySelector('.catalog-entry-detail');
-          if (book && detail) detail.textContent = bookSummary(book);
+          const text = next.li.querySelector<HTMLElement>('.library-text');
+          if (book && text) this.describeBook(text, book);
         } catch {
           // The entry keeps what the search gave; the book's page still has every detail.
         }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
+  }
+
+  /** A book in the library's lists: a card, and one button, that opens its details. */
+  private bookEntry(book: SugamyaBook): HTMLLIElement {
+    const li = this.entry(book.title, '', () => (book.id ? this.show({ kind: 'book', id: book.id }) : undefined));
+    this.describeBook(makeCard(li, book.title), book);
+    return li;
+  }
+
+  /**
+   * What is known of a book under its title. Screen readers get one sentence, as always; on
+   * screen it is the author, and the language, format and size as badges.
+   */
+  private describeBook(text: HTMLElement, book: SugamyaBook): void {
+    const mine = this.mine.has(norm(book.title)) ? t('In My books') : '';
+    const known = (value: string) => (value && value !== SUGAMYA_NOT_AVAILABLE ? value : '');
+    const spoken = text.querySelector('.catalog-entry-detail')!;
+    spoken.classList.add('visually-hidden');
+    spoken.textContent = [bookSummary(book), known(book.size), mine].filter(Boolean).join('. ');
+    text.querySelector('.result-shown')?.remove();
+    const shown = document.createElement('span');
+    shown.className = 'result-shown';
+    shown.setAttribute('aria-hidden', 'true');
+    const part = (className: string, words: string) => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = words;
+      shown.append(span);
+    };
+    if (book.author) part('result-author', known(book.author) || t('Author not available'));
+    for (const badge of [known(book.format) && sugamyaFormatLabel(book.format), known(book.language), known(book.size)]) if (badge) part('badge', badge);
+    if (mine) part('result-mine', mine);
+    text.append(shown);
   }
 
   private entry(title: string, detail: string, onChoose: () => Promise<void> | void): HTMLLIElement {
@@ -1106,6 +1216,17 @@ export class SugamyaBrowser {
     li.append(button);
     return li;
   }
+}
+
+/** Puts a cover beside an entry's words; returns the part that holds the words. */
+function makeCard(li: HTMLLIElement, title: string): HTMLElement {
+  const button = li.querySelector('button')!;
+  const text = document.createElement('span');
+  text.className = 'library-text';
+  text.append(...button.childNodes);
+  button.classList.add('result-card');
+  button.append(bookCover({ title }), text);
+  return text;
 }
 
 /** "Hindi and Marathi books in DAISY audio and EPUB text", for the filtered list's heading. */

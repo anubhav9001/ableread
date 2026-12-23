@@ -1,4 +1,4 @@
-import { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayCss, normalizeDisplay, type DisplaySettings } from '@ableread/web-view';
+import { DEFAULT_DISPLAY, DISPLAY_CHOICES, displayColours, displayCss, normalizeDisplay, type DisplaySettings } from '@ableread/web-view';
 import { t } from '../shared/i18n';
 
 /**
@@ -61,6 +61,8 @@ export class DisplaySettingsView {
     private readonly fieldset: HTMLElement,
     stored: unknown,
     private readonly save: (settings: DisplaySettings) => void,
+    /** Where sample text shows the choices (hidden from screen readers). */
+    private readonly preview: HTMLElement,
   ) {
     this.settings = normalizeDisplay(stored);
     this.style.id = 'ui-display-style';
@@ -74,7 +76,7 @@ export class DisplaySettingsView {
     this.select('letter', t('Space between letters'), DISPLAY_CHOICES.letter);
     this.select('width', t('Line length and margins'), DISPLAY_CHOICES.width);
     this.check('justify', t("Keep the book's justified text (lines spread to both edges)"));
-    this.select('colours', t('Text and background colours'), DISPLAY_CHOICES.colours);
+    this.colours();
     this.custom = document.createElement('div');
     this.custom.className = 'ui-display-custom';
     this.colour('fg', t('Text colour'));
@@ -105,6 +107,7 @@ export class DisplaySettingsView {
       if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = this.settings[key] === true;
       else control.value = String(this.settings[key]);
     }
+    for (const radio of this.fieldset.querySelectorAll<HTMLInputElement>('input[name="ui-display-colours"]')) radio.checked = radio.value === this.settings.colours;
     this.custom.hidden = this.settings.colours !== 'custom';
   }
 
@@ -115,8 +118,64 @@ export class DisplaySettingsView {
   }
 
   private apply(): void {
-    this.style.textContent = displayCss('#ui-text', this.settings, BASE_PX, '24px', '46em');
+    // The sample marks its words as the phrase being read, whatever is marked in the book.
+    const sample = { ...this.settings, highlight: this.settings.highlight === 'off' ? 'off' : 'phrase' } as DisplaySettings;
+    this.style.textContent = displayCss('#ui-text', this.settings, BASE_PX, '24px', '46em') + '\n' + displayCss('#ui-display-preview', sample, BASE_PX, '24px', '46em');
     this.custom.hidden = this.settings.colours !== 'custom';
+    this.drawPreview();
+  }
+
+  /** Two sentences in the chosen look, with the words marked that reading aloud would mark. */
+  private drawPreview(): void {
+    const reading = document.createElement('span');
+    reading.className = 'current-phrase';
+    const first = t('Reading is for everyone.');
+    const rest = t('This is how the text of your books will look.');
+    const p = document.createElement('p');
+    if (this.settings.highlight === 'word') {
+      const [word = '', ...words] = first.split(' ');
+      reading.textContent = word;
+      p.append(reading, ` ${words.join(' ')} ${rest}`);
+    } else {
+      reading.textContent = first;
+      p.append(reading, ` ${rest}`);
+    }
+    this.preview.replaceChildren(p);
+    const own = this.fieldset.querySelector<HTMLElement>('.theme-swatch[data-colours="custom"]');
+    if (own) Object.assign(own.style, { color: this.settings.fg, backgroundColor: this.settings.bg });
+  }
+
+  /** The colour themes as cards that show them: radio buttons, each named in words. */
+  private colours(): void {
+    const group = document.createElement('fieldset');
+    group.className = 'theme-swatches';
+    const legend = document.createElement('legend');
+    legend.textContent = t('Text and background colours');
+    group.append(legend);
+    for (const [value, text] of DISPLAY_CHOICES.colours) {
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'ui-display-colours';
+      radio.value = value;
+      radio.checked = this.settings.colours === value;
+      radio.addEventListener('change', () => {
+        this.settings = normalizeDisplay({ ...this.settings, colours: value });
+        this.changed();
+      });
+      const look = document.createElement('span');
+      look.className = 'theme-swatch';
+      look.dataset.colours = value;
+      look.setAttribute('aria-hidden', 'true');
+      look.textContent = 'Aa';
+      const colours = displayColours({ ...this.settings, colours: value });
+      if (colours) Object.assign(look.style, { color: colours.fg, backgroundColor: colours.bg });
+      const name = document.createElement('span');
+      name.textContent = choiceLabel(text);
+      label.append(radio, look, name);
+      group.append(label);
+    }
+    this.fieldset.append(group);
   }
 
   private select<K extends keyof DisplaySettings>(key: K, label: string, choices: readonly (readonly [DisplaySettings[K], string])[]): void {

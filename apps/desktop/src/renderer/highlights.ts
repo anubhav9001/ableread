@@ -1,5 +1,6 @@
 import {
   HIGHLIGHT_COLOURS,
+  HIGHLIGHT_BACKGROUNDS,
   exportHighlights,
   highlightSnippet,
   sortHighlights,
@@ -85,7 +86,7 @@ export class Highlights {
   private readonly editDialog = $<HTMLDialogElement>('ui-highlight-dialog');
   private readonly editTitle = $('ui-highlight-title');
   private readonly editWords = $('ui-highlight-words');
-  private readonly colour = $<HTMLSelectElement>('ui-highlight-colour');
+  private readonly colour = $('ui-highlight-colour');
   private readonly note = $<HTMLTextAreaElement>('ui-highlight-note');
   private readonly editOk = $<HTMLButtonElement>('ui-highlight-ok');
   private readonly listDialog = $<HTMLDialogElement>('ui-highlights-dialog');
@@ -96,8 +97,19 @@ export class Highlights {
   private editing: Highlight | undefined;
 
   constructor(private readonly host: HighlightHost) {
-    const options = HIGHLIGHT_COLOURS.map((c) => new Option(colourName(c.id), c.id));
-    this.colour.replaceChildren(...options);
+    for (const { id } of HIGHLIGHT_COLOURS) {
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'highlight-colour';
+      radio.value = id;
+      const swatch = document.createElement('span');
+      swatch.className = 'swatch';
+      swatch.style.backgroundColor = HIGHLIGHT_BACKGROUNDS[id];
+      swatch.setAttribute('aria-hidden', 'true');
+      label.append(radio, swatch, colourName(id));
+      this.colour.append(label);
+    }
     this.filter.replaceChildren(new Option(t('All colours'), ''), ...HIGHLIGHT_COLOURS.map((c) => new Option(colourName(c.id), c.id)));
     this.editDialog.addEventListener('close', () => this.onEditClosed());
     // Enter in the note adds the highlight; Shift Enter starts a new line.
@@ -163,11 +175,10 @@ export class Highlights {
     this.editWords.textContent = target.wholePlace
       ? t('Nothing was selected, so this is highlighted: {words}', { words })
       : t('Words: {words}', { words });
-    this.colour.value = (localStorage.getItem(LAST_COLOUR) as HighlightColour | null) ?? 'yellow';
-    if (!this.colour.value) this.colour.value = 'yellow';
+    this.chooseColour(localStorage.getItem(LAST_COLOUR));
     this.note.value = '';
     this.editDialog.returnValue = '';
-    openDialog(this.editDialog, () => this.colour);
+    openDialog(this.editDialog, () => this.radios().find((r) => r.checked) ?? null);
   }
 
   private edit(h: Highlight, already = false): void {
@@ -184,15 +195,24 @@ export class Highlights {
       : where
         ? t('Words: {words}. At: {where}', { words, where })
         : t('Words: {words}', { words });
-    this.colour.value = h.colour;
+    this.chooseColour(h.colour);
     this.note.value = h.note;
     this.editDialog.returnValue = '';
-    openDialog(this.editDialog, () => this.colour);
+    openDialog(this.editDialog, () => this.radios().find((r) => r.checked) ?? null);
+  }
+
+  private radios(): HTMLInputElement[] {
+    return [...this.colour.querySelectorAll('input')];
+  }
+
+  private chooseColour(id: string | null): void {
+    const radios = this.radios();
+    (radios.find((r) => r.value === id) ?? radios[0]!).checked = true;
   }
 
   private onEditClosed(): void {
     const ok = this.editDialog.returnValue === 'ok';
-    const colour = (this.colour.value || 'yellow') as HighlightColour;
+    const colour = this.radios().find((r) => r.checked)?.value as HighlightColour;
     const note = this.note.value.trim();
     const adding = this.adding;
     const editing = this.editing;
@@ -253,7 +273,13 @@ export class Highlights {
     const all = this.all();
     const list = this.shown();
     const keep = selectId ?? this.list.value;
-    this.list.replaceChildren(...list.map((h) => new Option(sentences(describeHighlight(h), h.where), h.id)));
+    this.list.replaceChildren(
+      ...list.map((h) => {
+        const option = new Option(sentences(describeHighlight(h), h.where), h.id);
+        option.style.setProperty('--mark', HIGHLIGHT_BACKGROUNDS[h.colour] ?? '');
+        return option;
+      }),
+    );
     this.list.hidden = !list.length;
     for (const id of ['ui-highlights-go', 'ui-highlights-edit', 'ui-highlights-delete']) $<HTMLButtonElement>(id).disabled = !list.length;
     $<HTMLButtonElement>('ui-highlights-export').disabled = !all.length;

@@ -33,6 +33,8 @@ export interface MetadataEntry {
 export interface Resource {
   path: string;
   mediaType: string;
+  /** The file's size in bytes, when the container knows it: how long the document is, for progress. */
+  size?: number;
 }
 
 /** A point in a text document: file path plus optional element id. */

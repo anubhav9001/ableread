@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'announcer.dart';
+import 'field_label.dart';
 import 'i18n.dart';
 import 'text_direction.dart';
 
@@ -117,7 +118,7 @@ Future<String?> askBookmarkName(BuildContext context,
           TextField(
             controller: controller,
             autofocus: true,
-            decoration: InputDecoration(labelText: t('Name')),
+            decoration: InputDecoration(label: FieldLabel(t('Name'), controller: controller)),
             onSubmitted: (v) => Navigator.pop(context, v),
           ),
         ],

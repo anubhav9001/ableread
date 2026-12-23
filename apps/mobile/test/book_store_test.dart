@@ -28,7 +28,10 @@ void main() {
 
     final book = await store.import(zip, 'My Book.zip');
     expect(book.title, 'My Book');
-    expect((await store.listFiles(book.id))..sort(), ['NCC.HTML', 'audio/a b.mp3']);
+    final files = (await store.listFiles(book.id))..sort();
+    expect(files, ['NCC.HTML', 'audio/a b.mp3']);
+    // Only the text's sizes: how long each part of the book is, for how far through it the reader is.
+    expect(await store.textSizes(book.id, files), {'NCC.HTML': 13});
 
     final reopened = await BookStore.open(store.root);
     expect(reopened.books.single.id, book.id);
