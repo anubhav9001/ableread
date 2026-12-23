@@ -54,6 +54,11 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+        // flutter build apk --profile: "AbleRead test", an app of its own for trying changes on a
+        // phone. It installs beside the real AbleRead and has its own books and settings.
+        maybeCreate("profile").apply {
+            applicationIdSuffix = ".test"
+        }
     }
 }
 
