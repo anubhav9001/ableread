@@ -9,7 +9,7 @@ import {
 } from '@ableread/engine';
 import { browserPlatform } from '@ableread/engine/browser';
 import { t, tp } from '../shared/i18n';
-import { sayAfterFocus, sayStatus } from './status-speech';
+import { sayAfterFocus, sayError, sayStatus } from './status-speech';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
@@ -77,10 +77,11 @@ export class CatalogBrowser {
       this.current = url;
       this.render(feed);
     } catch (err) {
-      this.setStatus(errorMessage(err));
+      sayError(this.el.status, errorMessage(err));
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.textContent = t('Try again');
+      retry.className = 'primary';
       retry.addEventListener('click', () => void this.load(url, remember));
       this.el.results.replaceChildren(retry);
       retry.focus();
@@ -163,7 +164,7 @@ export class CatalogBrowser {
         await this.onBook(info);
       } catch (err) {
         this.progress.finish();
-        this.setStatus(t('Download failed. {reason}', { reason: errorMessage(err) }));
+        sayError(this.el.status, t('Download failed. {reason}', { reason: errorMessage(err) }));
         button.disabled = false;
       }
     });

@@ -127,7 +127,7 @@ export interface MenuEntry {
 export interface ReaderApi {
   openBookDialog(): Promise<BookInfo | null>;
   /** Opens the sample book that comes with AbleRead (text and recorded audio). */
-  openSampleBook(): Promise<BookInfo>;
+  openSampleBook(): Promise<BookInfo | null>;
   /** The app's language: the reader's choice ("auto" follows Windows), the one in use, and the choices (issue #27). */
   getLanguage(): Promise<LanguageInfo>;
   /** Changes the app's language; the menus change at once, and the window applies the answer. */

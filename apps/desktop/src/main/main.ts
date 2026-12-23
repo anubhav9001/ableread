@@ -618,6 +618,18 @@ function createWindow(): void {
   window.loadURL('reader://app/index.html');
 }
 
+/** Opens a book, or says in a Windows message box why it can't be opened (null then). */
+async function loadOrTell(file: string): Promise<BookInfo | null> {
+  try {
+    return await loadBook(file);
+  } catch (err) {
+    log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+    if (smoke) app.exit(2);
+    else dialog.showErrorBox(t('Could not open book'), err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
+
 ipcMain.handle('open-book-dialog', async () => {
   const result = await dialog.showOpenDialog(window!, {
     title: t('Open book'),
@@ -629,17 +641,11 @@ ipcMain.handle('open-book-dialog', async () => {
   });
   const file = result.filePaths[0];
   if (result.canceled || !file) return null;
-  try {
-    return await loadBook(file);
-  } catch (err) {
-    log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
-    dialog.showErrorBox(t('Could not open book'), err instanceof Error ? err.message : String(err));
-    return null;
-  }
+  return loadOrTell(file);
 });
 
 ipcMain.handle('open-sample-book', () =>
-  loadBook(
+  loadOrTell(
     app.isPackaged
       ? path.join(process.resourcesPath, 'samples', 'sample-daisy202.zip')
       : path.join(app.getAppPath(), 'samples', 'sample-daisy202.zip'),
@@ -701,16 +707,7 @@ function setTheme(choice: AppTheme): void {
 ipcMain.handle('theme-get', () => nativeTheme.themeSource);
 ipcMain.handle('theme-set', (_event, choice: unknown) => setTheme(asTheme(choice)));
 
-ipcMain.handle('initial-book', async () => {
-  if (!initialPath) return null;
-  try {
-    return await loadBook(path.resolve(initialPath));
-  } catch (err) {
-    console.error(err);
-    if (smoke) app.exit(2);
-    return null;
-  }
-});
+ipcMain.handle('initial-book', () => (initialPath ? loadOrTell(path.resolve(initialPath)) : null));
 
 ipcMain.on('mode-changed', (_event, state: ModeState) => {
   const menu = Menu.getApplicationMenu();

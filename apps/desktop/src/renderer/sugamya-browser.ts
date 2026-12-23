@@ -34,7 +34,7 @@ import type { BookInfo, ReaderApi } from '../shared/api';
 import type { DownloadProgress } from './download-progress';
 import { openDialog } from './open-dialog';
 import { makeRovingList } from './roving-list';
-import { sayAfterFocus, sayStatus } from './status-speech';
+import { sayAfterFocus, sayError, sayStatus } from './status-speech';
 import { t, tp } from '../shared/i18n';
 
 interface Elements {
@@ -130,6 +130,10 @@ export class SugamyaBrowser {
     sayStatus(this.el.status, message);
   }
 
+  private setError(message: string): void {
+    sayError(this.el.status, message);
+  }
+
   private async fetch(path: string): Promise<string> {
     return this.api.fetchSugamya(path);
   }
@@ -153,10 +157,11 @@ export class SugamyaBrowser {
       this.el.heading.focus();
       sayAfterFocus(this.el.status);
     } catch (err) {
-      this.setStatus(errorMessage(err));
+      this.setError(errorMessage(err));
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.textContent = t('Try again');
+      retry.className = 'primary';
       retry.addEventListener('click', () => void this.show(view, remember));
       this.el.results.replaceChildren(retry);
       retry.focus();
@@ -271,7 +276,7 @@ export class SugamyaBrowser {
         this.setStatus(progress());
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
       }
       more.disabled = false;
     });
@@ -322,7 +327,7 @@ export class SugamyaBrowser {
         this.setStatus(t('{shown} of {total}', { shown: list.children.length, total }));
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
       }
       more.disabled = false;
     });
@@ -380,7 +385,7 @@ export class SugamyaBrowser {
       try {
         this.setStatus(sentence(await this.api.sugamya.setContact(chosen)));
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
       }
       save.disabled = false;
     });
@@ -401,6 +406,7 @@ export class SugamyaBrowser {
       })
       .catch((err) => {
         note.textContent = errorMessage(err);
+        note.className = 'ui-catalog-status error';
       });
     return fieldset;
   }
@@ -464,7 +470,7 @@ export class SugamyaBrowser {
         this.setStatus(t('{shown} of {total}', { shown: list.children.length, total }));
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
       }
       more.disabled = false;
     });
@@ -622,7 +628,7 @@ export class SugamyaBrowser {
         return;
       }
       if (!l.length && !f.length) {
-        this.setStatus(t('Tick at least one language or format.'));
+        this.setError(t('Tick at least one language or format.'));
         return;
       }
       // One language or one format alone is the library's own list, with its count.
@@ -683,7 +689,7 @@ export class SugamyaBrowser {
         this.setStatus(added ? tp('{count} book', '{count} books', list.children.length) : t('No more books found.'));
         list.children[before]?.querySelector('button')?.focus();
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
       }
       more.disabled = false;
     });
@@ -805,7 +811,7 @@ export class SugamyaBrowser {
         this.setStatus(reply);
         note.focus();
       } catch (err) {
-        this.setStatus(t('{title}: {reason}', { title, reason: errorMessage(err) }));
+        this.setError(t('{title}: {reason}', { title, reason: errorMessage(err) }));
         ask.disabled = false;
       }
     });
@@ -865,7 +871,7 @@ export class SugamyaBrowser {
         await this.show(previous ?? { kind: 'start' }, false);
         this.setStatus(t('Signed in as {name}.', { name: this.account.name || this.account.user }));
       } catch (err) {
-        this.setStatus(errorMessage(err));
+        this.setError(errorMessage(err));
         submit.disabled = false;
         password.select();
         password.focus();
@@ -942,7 +948,7 @@ export class SugamyaBrowser {
       const fresh = (await this.api.sugamya.requests()).filter(same);
       now = fresh.find((x) => x.ready) ?? fresh[0];
     } catch (err) {
-      return this.setStatus(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+      return this.setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
     }
     if (now?.ready) return this.download(now.url, now.title);
     const status = now?.status.trim();
@@ -985,7 +991,7 @@ export class SugamyaBrowser {
       this.setStatus(t("{title}: AbleRead asked for a new link, but it isn't ready yet. Choose Refresh in a minute.", { title: r.title }));
     } catch (err) {
       this.downloading = '';
-      this.setStatus(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
+      this.setError(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
     }
   }
 
@@ -1027,7 +1033,7 @@ export class SugamyaBrowser {
           : t('{title}: Sugamya Pustakalaya says: {reply}', { title: r.title, reply }),
       );
     } catch (err) {
-      this.setStatus(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
+      this.setError(t('{title}: {reason}', { title: r.title, reason: errorMessage(err) }));
     }
   }
 
@@ -1047,7 +1053,7 @@ export class SugamyaBrowser {
     } catch (err) {
       this.progress.finish();
       this.downloading = '';
-      this.setStatus(t('Download failed. {reason}', { reason: errorMessage(err) }));
+      this.setError(t('Download failed. {reason}', { reason: errorMessage(err) }));
     }
   }
 

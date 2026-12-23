@@ -59,6 +59,7 @@ function nameFocus(message: string): void {
  * so the same message twice is still a change.
  */
 export function sayStatus(el: HTMLElement, message: string, fresh = false): void {
+  el.classList.remove('error');
   last.set(el, message);
   const write = (live: boolean) => {
     el.setAttribute('aria-live', live ? 'polite' : 'off');
@@ -81,6 +82,12 @@ export function sayStatus(el: HTMLElement, message: string, fresh = false): void
     },
     () => write(true),
   );
+}
+
+/** As sayStatus, for something that went wrong: shown as an error panel (styles.css) until the next message. */
+export function sayError(el: HTMLElement, message: string): void {
+  sayStatus(el, message);
+  el.classList.add('error');
 }
 
 /** How long a screen reader takes to start reading a new focus, found by Paperback (30 to 100 ms). */

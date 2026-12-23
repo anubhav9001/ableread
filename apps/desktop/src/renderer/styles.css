@@ -870,6 +870,35 @@ dialog input {
   color: var(--muted);
 }
 
+.ui-catalog-status.error {
+  position: relative;
+  max-width: 60em;
+  margin-block: 12px;
+  padding-block: 12px;
+  padding-inline: 48px 16px;
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--danger);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* The mark is for the eye only (the empty text after the slash): the message says what is wrong. */
+.ui-catalog-status.error::before {
+  content: '!' / '';
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--danger);
+  color: var(--bg);
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
 .ui-download {
   margin: 0 0 12px;
 }

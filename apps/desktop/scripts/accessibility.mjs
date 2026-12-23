@@ -21,7 +21,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const electron = createRequire(path.join(desktop, 'package.json'))('electron');
 const profile = mkdtempSync(path.join(tmpdir(), 'ableread-check-'));
-const app = spawn(electron, [desktop, `--user-data-dir=${profile}`, `--remote-debugging-port=${PORT}`], {
+// The proxy leads nowhere, so nothing is fetched from a real library.
+const app = spawn(electron, [desktop, `--user-data-dir=${profile}`, '--proxy-server=127.0.0.1:9', `--remote-debugging-port=${PORT}`], {
   env: { ...process.env, READER_MUTE: '1' },
   stdio: 'ignore',
 });
@@ -160,6 +161,16 @@ for (const theme of ['light', 'dark']) {
     await click(`ui-settings-tab-${tab}`);
     await check(`settings-${tab}-${theme}`);
   }
+  await close();
+  // No internet (see --proxy-server above): the library says so, in an error panel.
+  await command('catalogs');
+  let failed = false;
+  for (let i = 0; i < 40 && !failed; i++) {
+    await sleep(250);
+    failed = await run(`document.getElementById('ui-catalog-status').classList.contains('error')`);
+  }
+  if (!failed) problems.push(`library-error-${theme}: no error panel without the internet`);
+  await check(`library-error-${theme}`);
   await close();
   await command('goto-page');
   await check(`go-to-page-${theme}`);

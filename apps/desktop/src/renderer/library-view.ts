@@ -1,7 +1,7 @@
 import type { BookInfo, BookSource, LibraryEntry, ReaderApi } from '../shared/api';
 import { language, t, tp } from '../shared/i18n';
 import { openDialog } from './open-dialog';
-import { sayStatus } from './status-speech';
+import { sayError, sayStatus } from './status-speech';
 
 interface Elements {
   dialog: HTMLDialogElement;
@@ -302,7 +302,10 @@ export class LibraryView {
   private render(announce = false): void {
     const total = this.entries.length;
     this.el.heading.textContent = t('My books ({count})', { count: total });
-    if (!announce) this.el.status.textContent = '';
+    if (!announce) {
+      this.el.status.textContent = '';
+      this.el.status.classList.remove('error');
+    }
     this.controls.hidden = total === 0;
     if (!total) {
       const p = document.createElement('p');
@@ -493,7 +496,7 @@ export class LibraryView {
       this.el.dialog.close();
       await this.onBook(info);
     } catch (err) {
-      sayStatus(this.el.status, errorMessage(err));
+      sayError(this.el.status, errorMessage(err));
     }
   }
 

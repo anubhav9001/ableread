@@ -2619,15 +2619,8 @@ async function openFromDialog(): Promise<void> {
 }
 
 async function openSample(): Promise<void> {
-  try {
-    await openBook(await window.reader.openSampleBook());
-  } catch (err) {
-    announce(
-      t('Could not open the sample book. {reason}', {
-        reason: err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err),
-      }),
-    );
-  }
+  const info = await window.reader.openSampleBook();
+  if (info) await openBook(info);
 }
 
 function handle(command: Command): void {
