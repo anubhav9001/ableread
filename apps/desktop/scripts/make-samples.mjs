@@ -1,5 +1,6 @@
 // Builds sample books for trying the reader before real Sugamya books are available:
-//   samples/sample-daisy202.zip  DAISY 2.02 full text + full audio, narrated by the Windows voice
+//   samples/sample-daisy202.zip  DAISY 2.02 full text + full audio, narrated by the Windows voice, with
+//                                equations and a table; both apps offer it as Try a sample book
 //   samples/sample-text.epub     EPUB 3 with text only (for the device-voice read-aloud)
 //   samples/sample-math.epub     EPUB 3 with maths (MathML): fractions, roots, formulas, a table, Hindi
 // Run: npm run samples   (Windows; falls back to silent audio if speech synthesis fails)
@@ -13,6 +14,14 @@ import { strToU8, zipSync } from 'fflate';
 const outDir = path.resolve('samples');
 mkdirSync(outDir, { recursive: true });
 
+const M = 'xmlns="http://www.w3.org/1998/Math/MathML"';
+const PYTHAGORAS = '<msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup><mo>=</mo><msup><mi>c</mi><mn>2</mn></msup>';
+const QUADRATIC =
+  '<mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac>';
+const power = (n, p, value) => `<math ${M}><msup><mn>${n}</mn><mn>${p}</mn></msup><mo>=</mo><mn>${value}</mn></math>`;
+
+// A phrase is its words, or { text: what is narrated, html: the element shown, given its id }.
+// `before` and `after` are markup around it that has no narration of its own (a table's rows).
 const chapters = [
   {
     heading: 'Chapter 1. The Library',
@@ -37,6 +46,36 @@ const chapters = [
     level: 2,
     phrases: ['Press Control Space to play or pause.', 'Press Alt Down Arrow to move to the next heading.'],
   },
+  {
+    heading: 'Chapter 3. Maths and Tables',
+    level: 1,
+    page: '3',
+    phrases: [
+      {
+        text: 'Equations are read in words. Three quarters is a fraction, and x squared is a power.',
+        html: (id) =>
+          `<p id="${id}">Equations are read in words. <math ${M}><mfrac><mn>3</mn><mn>4</mn></mfrac></math> is a fraction, and <math ${M}><msup><mi>x</mi><mn>2</mn></msup></math> is a power.</p>`,
+      },
+      'This is the Pythagorean theorem.',
+      { text: 'a squared plus b squared equals c squared', html: (id) => `<math ${M} display="block" id="${id}">${PYTHAGORAS}</math>` },
+      'This is the quadratic formula.',
+      {
+        text: 'x equals negative b, plus or minus the square root of b squared minus 4 a c, all over 2 a',
+        html: (id) => `<math ${M} display="block" id="${id}">${QUADRATIC}</math>`,
+      },
+      'The table below has three columns: a number, its square and its cube.',
+      { text: 'Number', before: '<table><thead><tr>', html: (id) => `<th scope="col" id="${id}">Number</th>` },
+      { text: 'Square', html: (id) => `<th scope="col" id="${id}">Square</th>` },
+      { text: 'Cube', html: (id) => `<th scope="col" id="${id}">Cube</th>`, after: '</tr></thead><tbody>' },
+      { text: '2', before: '<tr>', html: (id) => `<td id="${id}">2</td>` },
+      { text: '2 squared equals 4', html: (id) => `<td id="${id}">${power(2, 2, 4)}</td>` },
+      { text: '2 cubed equals 8', html: (id) => `<td id="${id}">${power(2, 3, 8)}</td>`, after: '</tr>' },
+      { text: '3', before: '<tr>', html: (id) => `<td id="${id}">3</td>` },
+      { text: '3 squared equals 9', html: (id) => `<td id="${id}">${power(3, 2, 9)}</td>` },
+      { text: '3 cubed equals 27', html: (id) => `<td id="${id}">${power(3, 3, 27)}</td>`, after: '</tr></tbody></table>' },
+      'After the table, the text goes on as usual.',
+    ],
+  },
 ];
 
 // ---- audio ----
@@ -44,7 +83,7 @@ const chapters = [
 const items = [];
 chapters.forEach((ch, c) => {
   items.push({ id: `c${c}h`, text: ch.heading });
-  ch.phrases.forEach((text, p) => items.push({ id: `c${c}p${p}`, text }));
+  ch.phrases.forEach((phrase, p) => items.push({ id: `c${c}p${p}`, text: phrase.text ?? phrase }));
 });
 
 const work = path.join(tmpdir(), `reader-samples-${process.pid}`);
@@ -135,8 +174,9 @@ chapters.forEach((ch, c) => {
     nccBody.push(`<span class="page-normal" id="np${c}"><a href="${smil}#c${c}p0">${ch.page}</a></span>`);
     content.push(`<span class="page-normal" id="pg${ch.page}">${ch.page}</span>`);
   }
-  ch.phrases.forEach((text, p) => {
-    content.push(`<p id="t_c${c}p${p}">${esc(text)}</p>`);
+  ch.phrases.forEach((phrase, p) => {
+    const id = `t_c${c}p${p}`;
+    content.push(phrase.html ? `${phrase.before ?? ''}${phrase.html(id)}${phrase.after ?? ''}` : `<p id="${id}">${esc(phrase)}</p>`);
     pars.push(par(`c${c}p${p}`, `t_c${c}p${p}`));
   });
   daisy[smil] = `<?xml version="1.0" encoding="utf-8"?>
@@ -147,11 +187,11 @@ ${pars.join('\n')}
 for (const item of items) daisy[`${item.id}.wav`] = item.audio;
 
 daisy['ncc.html'] = `<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Sample Book</title>
-<meta name="dc:title" content="Sample Book for the Reader"/>
-<meta name="dc:creator" content="Accessible Reader team"/>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>AbleRead by Saksham: sample book</title>
+<meta name="dc:title" content="AbleRead by Saksham: sample book"/>
+<meta name="dc:creator" content="Saksham"/>
 <meta name="dc:language" content="en"/>
-<meta name="dc:identifier" content="sample-daisy202-0001"/>
+<meta name="dc:identifier" content="sample-daisy202-0002"/>
 <meta name="ncc:narrator" content="${spoken ? 'Windows voice' : 'Silence'}"/>
 <meta name="ncc:multimediaType" content="audioFullText"/>
 <meta name="ncc:totalTime" content="${hms(total)}"/>
@@ -159,7 +199,7 @@ daisy['ncc.html'] = `<?xml version="1.0" encoding="utf-8"?>
 ${nccBody.join('\n')}
 </body></html>`;
 daisy['content.html'] = `<?xml version="1.0" encoding="utf-8"?>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>Sample Book</title></head><body>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><title>AbleRead by Saksham: sample book</title></head><body>
 ${content.join('\n')}
 </body></html>`;
 
@@ -174,7 +214,7 @@ ${chapters
     (ch, c) =>
       `<h${ch.level} id="h${c}">${esc(ch.heading)}</h${ch.level}>` +
       (ch.page ? `<span epub:type="pagebreak" role="doc-pagebreak" id="page${ch.page}" aria-label="Page ${ch.page}"/>` : '') +
-      ch.phrases.map((t) => `<p>${esc(t)}</p>`).join('') +
+      ch.phrases.map((t, p) => (t.html ? `${t.before ?? ''}${t.html(`e_c${c}p${p}`)}${t.after ?? ''}` : `<p>${esc(t)}</p>`)).join('') +
       // A footnote, for trying Go back (Backspace) after following a link.
       (c === 0 ? '<p>This sentence has a footnote.<a epub:type="noteref" role="doc-noteref" href="#fn1" id="ref1">1</a> Follow it, then go back.</p>' : ''),
   )
@@ -187,7 +227,7 @@ const epub = {
   'EPUB/package.opf': `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">sample-epub-0001</dc:identifier><dc:title>Sample Text-only EPUB</dc:title><dc:language>en</dc:language></metadata>
-<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c" href="content.xhtml" media-type="application/xhtml+xml"/></manifest>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="c" href="content.xhtml" media-type="application/xhtml+xml" properties="mathml"/></manifest>
 <spine><itemref idref="c"/></spine></package>`,
   'EPUB/nav.xhtml': `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
@@ -201,7 +241,6 @@ writeFileSync(path.join(outDir, 'sample-text.epub'), zipSync(toBytes(epub)));
 // ---- EPUB 3 with maths (MathML), for trying how maths is shown and read ----
 // Some equations carry alttext (a description from the book), some don't, as in real books.
 
-const M = 'xmlns="http://www.w3.org/1998/Math/MathML"';
 const mathXhtml = `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><title>Maths sample</title></head><body>
 <h1 id="m0">Chapter 1. Numbers</h1>

@@ -2,6 +2,7 @@ import { ZipContainer, type Container } from './container.js';
 import { findPackage, parseDaisy3 } from './daisy3.js';
 import { findNcc, parseDaisy202 } from './daisy202.js';
 import { EBRAILLE_INDEX, EBRAILLE_PACKAGE, parseEpub } from './epub.js';
+import { BOOK_LIMITS } from './limits.js';
 import type { BookFormat, Publication } from './model.js';
 import type { XmlPlatform } from './xml.js';
 
@@ -29,9 +30,24 @@ export function wrappedBookPath(container: Container): string | undefined {
 }
 
 /** Opens any supported book (EPUB 2/3, DAISY 3, DAISY 2.02) into the common publication model. */
-export async function openPublication(container: Container, xml: XmlPlatform, depth = 0): Promise<Publication> {
+export async function openPublication(
+  container: Container,
+  xml: XmlPlatform,
+  depth = 0,
+  openBy = Date.now() + BOOK_LIMITS.openMs,
+): Promise<Publication> {
+  if (!(container instanceof ZipContainer)) return openWithin(container, xml, depth, openBy);
+  container.openBy = openBy;
+  try {
+    return await openWithin(container, xml, depth, openBy);
+  } finally {
+    container.openBy = undefined;
+  }
+}
+
+async function openWithin(container: Container, xml: XmlPlatform, depth: number, openBy: number): Promise<Publication> {
   const inner = depth < 2 ? wrappedBookPath(container) : undefined;
-  if (inner) return openPublication(ZipContainer.fromBytes(await container.readBytes(inner)), xml, depth + 1);
+  if (inner) return openPublication(ZipContainer.fromBytes(await container.readBytes(inner)), xml, depth + 1, openBy);
   const publication = await parse(container, xml);
   await Promise.all(
     publication.readingOrder.map(async (r) => {

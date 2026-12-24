@@ -64,6 +64,14 @@ class Shelf {
       jsonEncode(
           {'search': search, 'sort': sort, 'format': format, 'source': source, 'status': status, 'tag': tag, 'grid': grid}));
 
+  void clearFilters() => format = source = status = tag = '';
+
+  /// The search too.
+  void clear() {
+    search = '';
+    clearFilters();
+  }
+
   /// How many filters are on (not counting the search).
   int get filters => [format, source, status, tag].where((f) => f.isNotEmpty).length;
 
@@ -199,6 +207,28 @@ class ShelfChips extends StatelessWidget {
   }
 }
 
+/// Nothing found in My books: says so, with a button that brings every book back.
+class NoBooksMatch extends StatelessWidget {
+  const NoBooksMatch({super.key, required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            ExcludeSemantics(child: Icon(Icons.search_off, size: 40, color: Theme.of(context).colorScheme.primary)),
+            const SizedBox(height: 12),
+            // The line above has just said that no books match.
+            Text(t('Change the search or the filters to see more.'), textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: onClear, child: Text(t('Clear search and filters'), textAlign: TextAlign.center)),
+          ]),
+        ),
+      );
+}
+
 /// The book's cover, from its folder, or one made from its title. Hidden from TalkBack (the title says it all).
 class BookCover extends StatelessWidget {
   const BookCover({super.key, required this.store, required this.book, required this.width, required this.height});
@@ -279,11 +309,7 @@ Future<void> showSortAndFilter(BuildContext context, Shelf shelf, List<StoredBoo
                     if (shelf.filters > 0)
                       TextButton(
                         onPressed: () {
-                          setState(() => shelf
-                            ..format = ''
-                            ..source = ''
-                            ..status = ''
-                            ..tag = '');
+                          setState(shelf.clearFilters);
                           onChanged();
                         },
                         child: Text(t('Clear filters')),
@@ -347,10 +373,10 @@ Future<List<String>?> editTags(BuildContext context, StoredBook book, List<Store
 }
 
 /// Book details from My books: what was kept when the book was last opened.
-Widget bookDetailsScreen(BuildContext context, StoredBook book) {
+Widget bookDetailsScreen(BuildContext context, BookStore store, StoredBook book) {
   String date(DateTime d) => DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(d);
   final opened = book.format != null;
-  return InfoScreen(title: t('Book details'), sections: [
+  return InfoScreen(title: t('Book details'), top: InfoBookTop(store: store, book: book), sections: [
     InfoSection(t('About this book'), [
       (t('Title'), book.title),
       (book.authors.length > 1 ? t('Authors') : t('Author'), book.authors.join(', ')),
@@ -372,6 +398,38 @@ Widget bookDetailsScreen(BuildContext context, StoredBook book) {
         (t('Accessibility'), opened ? t('The book gives no accessibility information.') : t('Open the book once to see this.')),
     ]),
   ]);
+}
+
+/// The book at the top of an information screen, for the eye: the rows below say the same.
+class InfoBookTop extends StatelessWidget {
+  const InfoBookTop({super.key, required this.store, required this.book, this.progress = false});
+
+  final BookStore store;
+  final StoredBook book;
+
+  /// With how far the book has been read.
+  final bool progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ExcludeSemantics(
+      child: Row(children: [
+        // The words need the room at the largest text sizes.
+        if (MediaQuery.textScalerOf(context).scale(1) < 1.6) ...[
+          BookCover(store: store, book: book, width: 72, height: 102),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            BookText(book.title, style: text.titleLarge),
+            if (book.authors.isNotEmpty) BookText(book.authors.join(', '), style: text.bodySmall),
+            if (progress && bookStateText(book).isNotEmpty) ...[const SizedBox(height: 8), BookProgress(book: book)],
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 /// "Finished", "38% read" or "New"; empty when AbleRead doesn't know yet.
@@ -407,6 +465,27 @@ class BookProgress extends StatelessWidget {
       words,
     ]);
   }
+}
+
+/// The book is in My books already: open that copy, add this one too, or neither?
+Future<CopyChoice> askAboutCopy(BuildContext context, StoredBook mine, {bool download = false}) async {
+  if (!context.mounted) return CopyChoice.cancel;
+  final choice = await showDialog<CopyChoice>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(t('Already in My books')),
+      content: Text('${t('"{title}" is already in My books.', {'title': mine.title})} '
+          '${t('Open your copy to carry on from your place, with your bookmarks and notes.')}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, CopyChoice.cancel), child: Text(t('Cancel'))),
+        TextButton(
+            onPressed: () => Navigator.pop(context, CopyChoice.add), child: Text(download ? t('Download another copy') : t('Add another copy'))),
+        FilledButton(onPressed: () => Navigator.pop(context, CopyChoice.open), child: Text(t('Open my copy'))),
+      ],
+    ),
+  );
+  return choice ?? CopyChoice.cancel;
 }
 
 /// One line about a book under its title: author, format, tags. How far it is read is beside it (BookProgress).

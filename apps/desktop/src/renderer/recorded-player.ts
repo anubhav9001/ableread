@@ -107,6 +107,13 @@ export class RecordedPlayer {
     else this.events.clip(index);
   }
 
+  /** The reader moved to another clip in the text: Play and the time start there. No event. */
+  moveTo(index: number): void {
+    if (this.playing || index === this.index) return;
+    this.index = index;
+    this.pendingOffset = 0;
+  }
+
   setRate(rate: number): void {
     this.rate = rate;
     this.audio.playbackRate = rate;

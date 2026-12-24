@@ -34,6 +34,7 @@ import 'reading_stats.dart';
 import 'scrolling_page.dart';
 import 'settings.dart';
 import 'text_direction.dart';
+import 'user_guide.dart';
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({super.key, required this.store, required this.server, required this.book});
@@ -50,6 +51,9 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   late final ReaderBridge _bridge = ReaderBridge(
     onLink: _followLink,
     onPlace: _onPlace,
+    onTable: (open) {
+      if (mounted) setState(() => _tableOpen = open);
+    },
     onPicture: (src, alt) =>
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PictureScreen(src: src, alt: alt))),
     onAnswers: (changes) => _answers.save(changes),
@@ -715,6 +719,18 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final settings = await AppSettings.load();
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(settings: settings)));
+    await _applySettings(settings);
+  }
+
+  Future<void> _openUserGuide() async {
+    await _pauseAll();
+    if (!mounted) return;
+    await openUserGuide(context);
+    // The speed, colours or other settings may have been changed there.
+    if (mounted) await _applySettings(await AppSettings.load());
+  }
+
+  Future<void> _applySettings(AppSettings settings) async {
     if (!mounted) return;
     if (settings.rate != _rate) {
       _rate = settings.rate;
@@ -999,7 +1015,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     final book = _book;
     if (book == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => InfoScreen(title: t('Book information'), sections: bookInfoSections(book))));
+        builder: (_) => InfoScreen(title: t('Book information'), top: InfoBookTop(store: widget.store, book: widget.book), sections: bookInfoSections(book))));
   }
 
   /// Your place in the book, how reading is set up, and how long this book has been read.
@@ -1222,7 +1238,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       ]),
     ];
     await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => InfoScreen(title: t('Where am I?'), sections: sections)));
+        .push(MaterialPageRoute<void>(builder: (_) => InfoScreen(title: t('Where am I?'), top: InfoBookTop(store: widget.store, book: widget.book, progress: true), sections: sections)));
   }
 
   // ---- location -----------------------------------------------------------------------
@@ -1348,6 +1364,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       ]),
       (t('App'), [
         ('settings', t('Settings')),
+        ('guide', t('User guide')),
         ('help', t('Help: reading commands')),
       ]),
     ];
@@ -1419,13 +1436,28 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         _openSettings();
       case 'close':
         Navigator.of(context).maybePop();
+      case 'guide':
+        _openUserGuide();
       case 'help':
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen()));
     }
   }
 
+  /// A table is open over the text (screen reader mode): Back closes it, not the book.
+  bool _tableOpen = false;
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_tableOpen,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && _tableOpen) unawaited(_bridge.call('closeTable'));
+      },
+      child: _buildScreen(context),
+    );
+  }
+
+  Widget _buildScreen(BuildContext context) {
     final book = _book;
     // Swipes on or off as the book opens and as TalkBack is turned on or off.
     MediaQuery.of(context).accessibleNavigation;
@@ -1472,7 +1504,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                         maintainState: true,
                         child: WebViewWidget(controller: _bridge.controller),
                       ),
-                      if (book == null) Center(child: CircularProgressIndicator(semanticsLabel: t('Opening book'))),
+                      if (book == null) _opening(),
                       if (book != null && _mode == ReadingMode.audio)
                         _nowPlaying(book),
                     ],
@@ -1539,6 +1571,21 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
   }
 
   /// Audio only mode: the book, large, as on a player.
+  /// While the book opens: its cover, so it is plain that the right one was chosen. TalkBack has the
+  /// title at the top, and "Opening book".
+  Widget _opening() => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            BookCover(store: widget.store, book: widget.book, width: isShortScreen(context) ? 78 : 170, height: isShortScreen(context) ? 110 : 240),
+            const SizedBox(height: 24),
+            CircularProgressIndicator(semanticsLabel: t('Opening book')),
+            const SizedBox(height: 12),
+            ExcludeSemantics(child: Text(t('Opening book'), textAlign: TextAlign.center)),
+          ]),
+        ),
+      );
+
   Widget _nowPlaying(OpenedBook book) => Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

@@ -19,6 +19,7 @@ With no book open, the window shows **Start reading** with four buttons: **Open 
 - **Online libraries** (Ctrl+L) has a **Library** choice at the top:
   - **Sugamya Pustakalaya:** search by title or author, or browse categories, school books by grade, popular books and the latest books, and read each book's details. To download, choose **Sign in** and use your Sugamya Pustakalaya user ID or email and password. On a book in a DAISY or EPUB format, choose **Ask for this book**. The library prepares it, which can take a few hours, and lets you know by email or SMS. Then open **My download requests**, choose the book, and AbleRead downloads it into My books and opens it. Download links last 7 days. AbleRead keeps your password encrypted on your PC, for your Windows user only.
   - **Project Gutenberg:** search or browse free classics, then download and open a book.
+  - **Cancel download**, under the progress bar, stops a download from either library.
 
   Each list of books, categories or grades is one Tab stop: use Up and Down Arrow to move through it (Page Up and Page Down by 10, Home and End for the first and last) and Enter to choose. Tab goes on to **More results**. In the search box, Enter searches. AbleRead remembers which library you used last.
 
@@ -67,7 +68,7 @@ Every command is also in the menu bar. Press Alt or F10 to reach it, or Alt with
 
 ## Settings
 
-Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **Reading aloud**, **Display**, **Navigation**, **Screen reader** and **General**. The tabs are one Tab stop: use the arrow keys to move between them, and the tab's settings show straight away. In Display, sample text at the top shows your choices. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
+Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **General**, **Reading aloud**, **Display**, **Navigation** and **Screen reader**. The tabs are one Tab stop: use the arrow keys to move between them, and the tab's settings show straight away. In Display, sample text at the top shows your choices. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
 - **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
@@ -86,7 +87,7 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 - **Show text on toolbar buttons:** the toolbar shows icons only unless this is on. Screen readers read each button's name either way.
 - **Screen reader mode.**
 
-**Help → Report a problem** opens the form for reporting a bug, and **Help → About AbleRead** shows the version.
+**Help → User guide** opens the help document for the app as a book; it is not listed in My books. **Help → Report a problem** opens the form for reporting a bug, and **Help → About AbleRead** shows the version.
 
 ## Read and listen
 

@@ -59,7 +59,9 @@ class ReaderAudioHandler extends BaseAudioHandler {
     unawaited(_setUpSession());
   }
 
-  PlaybackControls? _controls;
+  /// The open books, the one on top last: the user guide opens over the book being read.
+  final _open = <PlaybackControls>[];
+  PlaybackControls? get _controls => _open.lastOrNull;
   AudioSession? _session;
   bool _active = false;
 
@@ -97,14 +99,18 @@ class ReaderAudioHandler extends BaseAudioHandler {
 
   /// The open book takes over the controls.
   void attach(PlaybackControls controls) {
-    _controls = controls;
+    _open
+      ..remove(controls)
+      ..add(controls);
     _pausedByInterruption = false;
   }
 
-  /// The book is closed: the notification and lock-screen controls go.
+  /// The book is closed: the notification and lock-screen controls go. A book under it takes them
+  /// over when it is played again.
   Future<void> detach(PlaybackControls controls) async {
-    if (_controls != controls) return;
-    _controls = null;
+    final shown = _controls == controls;
+    _open.remove(controls);
+    if (!shown) return;
     playbackState.add(PlaybackState(processingState: AudioProcessingState.idle, playing: false));
     mediaItem.add(null);
     await _deactivate();

@@ -32,15 +32,18 @@ const sayProgressEvery = Duration(seconds: 3);
 int downloadStep(int received, int total) => total > 0 ? (received * 10 ~/ total).clamp(0, 10) : received ~/ 10000000;
 
 /// A book download's progress: a bar TalkBack reads as "Downloading <title>, 40 percent, 12 MB
-/// of 30 MB", with the same words shown above it.
+/// of 30 MB", with the same words shown above it, and a button to stop it.
 class DownloadProgressBar extends StatelessWidget {
-  const DownloadProgressBar({super.key, required this.title, required this.received, required this.total});
+  const DownloadProgressBar({super.key, required this.title, required this.received, required this.total, this.onCancel});
 
   final String title;
   final int received;
 
   /// The whole size, or 0 when the library doesn't say.
   final int total;
+
+  /// Stops the download; null once it is down.
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +69,11 @@ class DownloadProgressBar extends StatelessWidget {
               minHeight: 8,
               semanticsLabel: t('Downloading {title}', {'title': title}),
               semanticsValue: text,
+            ),
+          if (onCancel != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(onPressed: onCancel, child: Text(t('Cancel download'))),
             ),
         ],
       ),

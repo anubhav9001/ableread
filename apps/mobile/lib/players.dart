@@ -206,9 +206,19 @@ class RecordedPlayer {
   }
 }
 
+/// The phone's voice. One for the whole app: each new FlutterTts takes the voice's messages away from
+/// the one before, and the open book then stopped after one paragraph.
+final phoneVoice = FlutterTts();
+
 /// Reads text blocks aloud with the phone's text-to-speech voice.
 class SpeechReader {
   SpeechReader({required this.onBlock, required this.onState, required this.onFinished, required this.onVoiceFailed, this.onWord}) {
+    _listen();
+  }
+
+  /// The voice's messages come to this book: again on each play, as another book (the user guide)
+  /// may have been open over it.
+  void _listen() {
     _tts.setCompletionHandler(_onDone);
     // Word positions as the voice reads (Android 8 and later), for the word or sentence highlight.
     _tts.setProgressHandler((text, start, end, word) {
@@ -228,7 +238,7 @@ class SpeechReader {
   /// The phone's speech engine could not be started.
   final void Function() onVoiceFailed;
 
-  final FlutterTts _tts = FlutterTts();
+  final FlutterTts _tts = phoneVoice;
   List<TextBlock> blocks = const [];
   int index = 0;
   bool playing = false;
@@ -280,6 +290,7 @@ class SpeechReader {
       return;
     }
     playing = true;
+    _listen();
     onState(true);
     if (!await (_ready ??= _connect())) {
       _ready = null; // Try again on the next Play.

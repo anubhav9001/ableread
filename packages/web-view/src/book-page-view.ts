@@ -3,6 +3,7 @@ import { innermostBlocks, PAGE_MARKERS, parseBookDocument, REMOVED } from './doc
 import { isDisplayMath, mathDescription, mathSymbols, prepareMath } from './math.js';
 import { skippableKind } from './speech-text.js';
 import { prepareAnswerFields } from './answers.js';
+import { tablesAsText } from './table-text.js';
 
 // Structure kept in the text-only page, so a screen reader can still move by heading, list,
 // table and link. Everything else (styling, pictures, layout boxes) is left out.
@@ -61,14 +62,17 @@ export class BookPageView {
   currentPath: string | undefined;
   current: HTMLElement | undefined;
   lang = '';
+  /** The real table behind each table's first line (table-text.ts). */
+  readonly tables = new Map<Element, HTMLTableElement>();
   private sections = new Map<string, { el: HTMLElement; lang: string }>();
 
   constructor(
     private readonly el: HTMLElement,
     private readonly url: (path: string) => string,
     private readonly onLink: (target: TextRef) => void,
+    clicks: EventTarget = el,
   ) {
-    el.addEventListener('click', (event) => {
+    clicks.addEventListener('click', (event) => {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-target]');
       if (!link) return;
       event.preventDefault();
@@ -121,6 +125,7 @@ export class BookPageView {
   clear(): void {
     this.el.replaceChildren();
     this.sections.clear();
+    this.tables.clear();
     this.currentPath = undefined;
     this.current = undefined;
   }
@@ -292,6 +297,7 @@ export class BookPageView {
     const fragment = document.createDocumentFragment();
     for (const child of Array.from(body.childNodes)) copy(child, fragment);
     for (const li of Array.from(fragment.querySelectorAll('li'))) flattenListItem(li);
+    tablesAsText(fragment, this.tables);
     // Neighbouring pieces of text become one, so each paragraph is read as one piece.
     fragment.normalize();
     return fragment;

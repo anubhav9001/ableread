@@ -33,6 +33,7 @@ import { browserPlatform } from '@ableread/engine/browser';
 import type { BookInfo, ReaderApi } from '../shared/api';
 import { bookCover } from './book-cover';
 import type { DownloadProgress } from './download-progress';
+import { needsWords } from './search-button';
 import { openDialog } from './open-dialog';
 import { makeRovingList } from './roving-list';
 import { sayAfterFocus, sayError, sayStatus } from './status-speech';
@@ -733,8 +734,7 @@ export class SugamyaBrowser {
     const go = document.createElement('button');
     go.type = 'submit';
     go.textContent = t('Search');
-    // Enter in the field searches; the button is for the mouse, so it isn't another Tab stop.
-    go.tabIndex = -1;
+    needsWords(input, go);
     form.append(label, input, go);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -929,8 +929,16 @@ export class SugamyaBrowser {
     };
     const user = field(t('User ID or email'), 'text', 'username');
     const password = field(t('Password'), 'password', 'current-password');
+    const show = document.createElement('label');
+    show.className = 'ui-check';
+    const showBox = document.createElement('input');
+    showBox.type = 'checkbox';
+    showBox.addEventListener('change', () => (password.type = showBox.checked ? 'text' : 'password'));
+    show.append(showBox, ` ${t('Show password')}`);
+    form.append(show);
     const submit = document.createElement('button');
     submit.type = 'submit';
+    submit.className = 'primary';
     submit.textContent = t('Sign in');
     form.append(submit);
     form.addEventListener('submit', async (event) => {
@@ -993,7 +1001,7 @@ export class SugamyaBrowser {
   private async chooseRequest(r: SugamyaRequest): Promise<void> {
     switch (r.state) {
       case 'ready':
-        return this.download(r.url, r.title);
+        return this.download(r.url, r);
       case 'renew':
         return this.renew(r);
       case 'preparing':
@@ -1001,7 +1009,7 @@ export class SugamyaBrowser {
       case 'expired':
         return this.askAgain(r);
       default:
-        if (r.ready) return this.download(r.url, r.title);
+        if (r.ready) return this.download(r.url, r);
         return this.setStatus(
           t(
             '{title}: no download link yet. If you asked for it more than {days} days ago, the link has expired: ' +
@@ -1027,7 +1035,7 @@ export class SugamyaBrowser {
     } catch (err) {
       return this.setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
     }
-    if (now?.ready) return this.download(now.url, now.title);
+    if (now?.ready) return this.download(now.url, now);
     const status = now?.status.trim();
     this.setStatus(
       status
@@ -1084,7 +1092,7 @@ export class SugamyaBrowser {
         const fresh = (await this.api.sugamya.requests()).find((x) => x.ready && sameRequest(x, { title, format }));
         if (fresh) {
           this.downloading = '';
-          await this.download(fresh.url, title);
+          await this.download(fresh.url, { title, format });
           return true;
         }
       }
@@ -1114,14 +1122,28 @@ export class SugamyaBrowser {
     }
   }
 
-  private async download(url: string, title: string): Promise<void> {
+  private async download(url: string, { title, format }: { title: string; format: string }): Promise<void> {
     if (this.downloading) return this.setStatus(t('Still downloading {title}.', { title: this.downloading }));
     this.downloading = title;
+    const asked = { title, key: format };
+    try {
+      const mine = await this.api.askAboutCopy('sugamya', asked);
+      if (mine !== 'download') {
+        this.downloading = '';
+        if (mine === 'cancel') return this.setStatus(this.progress.cancelledText(title));
+        this.el.dialog.close();
+        return await this.onBook(mine);
+      }
+    } catch (err) {
+      this.downloading = '';
+      return this.setError(errorMessage(err));
+    }
     this.progress.start(title, (message) => this.setStatus(message));
     try {
-      const info = await this.api.sugamya.download(url, title);
+      const info = await this.api.sugamya.download(url, asked);
       this.progress.finish();
       this.downloading = '';
+      if (!info) return this.setStatus(this.progress.cancelledText(title));
       this.el.dialog.close();
       const got = info.metadata.title;
       await this.onBook(info, got && sugamyaTitlesDiffer(title, got)

@@ -35,13 +35,14 @@ export class DownloadProgress {
    * Narrator the bar takes focus and changes only when the progress is to be said.
    */
   private narrator = false;
-  /** Where focus was before the bar took it, to go back to if the window stays open. */
+  /** Where focus was at the start, to go back to if the window stays open (cancelled, or failed). */
   private before: HTMLElement | null = null;
 
   constructor(
-    private readonly el: { box: HTMLElement; label: HTMLElement; bar: HTMLProgressElement },
+    private readonly el: { box: HTMLElement; label: HTMLElement; bar: HTMLProgressElement; cancel: HTMLElement },
     api: ReaderApi,
   ) {
+    el.cancel.addEventListener('click', () => api.cancelDownload());
     api.onDownloadProgress((received, total) => this.update(received, total));
     api.onNarrator((running) => (this.narrator = running));
     void api.narratorRunning().then((running) => (this.narrator = running));
@@ -58,11 +59,16 @@ export class DownloadProgress {
     this.el.box.hidden = false;
     this.saidAt = Date.now();
     say(t("Downloading {title}. AbleRead will say how it's going.", { title }));
+    this.before = document.activeElement as HTMLElement | null;
     if (this.narrator) {
-      this.before = document.activeElement as HTMLElement | null;
       this.el.bar.tabIndex = -1;
       this.el.bar.focus();
     }
+  }
+
+  /** What to say when the reader cancelled. */
+  cancelledText(title: string): string {
+    return t('{title}: download cancelled.', { title });
   }
 
   private update(received: number, total: number): void {
@@ -100,13 +106,13 @@ export class DownloadProgress {
   /** When progress was last said, so messages don't come too close to be heard. */
   private saidAt = 0;
 
-  /** The download ended (done or failed). */
+  /** The download ended (done, cancelled or failed). */
   finish(): void {
     this.title = '';
-    const hadFocus = document.activeElement === this.el.bar;
+    const hadFocus = this.el.box.contains(document.activeElement);
     this.el.box.hidden = true;
     this.el.bar.removeAttribute('tabindex');
-    // If the window stays open (the download failed), focus goes back to where it was.
+    // If the window stays open, focus goes back to where it was.
     if (hadFocus && this.before?.isConnected) this.before.focus();
     this.before = null;
   }

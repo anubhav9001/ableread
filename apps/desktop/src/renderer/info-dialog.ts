@@ -1,6 +1,10 @@
 import type { BookInfo } from '../shared/api';
 import { t, tp } from '../shared/i18n';
+import { bookCover, type CoverBook } from './book-cover';
 import { openDialog } from './open-dialog';
+
+/** The book shown at the top of the window, for the eye: the tables say the same. */
+export type InfoBook = CoverBook;
 
 /** One part of an information dialog: a heading and a table of label and value. */
 export interface InfoSection {
@@ -13,11 +17,15 @@ export interface InfoSection {
  * two-column table (label, value), so a screen reader can move by heading and read the table
  * row by row, and every value can be selected and copied.
  */
-export function showInfo(dialog: HTMLDialogElement, title: string, sections: InfoSection[]): void {
+export function showInfo(dialog: HTMLDialogElement, title: string, sections: InfoSection[], book?: Promise<InfoBook | undefined>, percent?: number): void {
   const heading = dialog.querySelector<HTMLElement>('h2')!;
   heading.textContent = title;
   const body = dialog.querySelector<HTMLElement>('.ui-info-body')!;
-  body.replaceChildren();
+  const top = document.createElement('div');
+  top.className = 'ui-info-top';
+  top.setAttribute('aria-hidden', 'true');
+  body.replaceChildren(top);
+  void book?.then((b) => b && top.isConnected && top.append(...infoTop(b, percent)));
   for (const section of sections) {
     const rows = section.rows.filter((r): r is [string, string] => !!r[1]?.trim());
     if (!rows.length) continue;
@@ -38,9 +46,37 @@ export function showInfo(dialog: HTMLDialogElement, title: string, sections: Inf
       td.textContent = value;
       tr.prepend(th);
     }
-    body.append(h, table);
+    const part = document.createElement('div');
+    part.className = 'ui-info-part';
+    part.append(h, table);
+    body.append(part);
   }
   openDialog(dialog, () => heading);
+}
+
+function infoTop(book: InfoBook, percent: number | undefined): HTMLElement[] {
+  const text = document.createElement('div');
+  text.className = 'library-text';
+  const title = document.createElement('p');
+  title.className = 'library-resume-title';
+  title.textContent = book.title;
+  title.dir = 'auto';
+  text.append(title);
+  if (book.author) {
+    const author = document.createElement('p');
+    author.textContent = book.author;
+    author.dir = 'auto';
+    text.append(author);
+  }
+  if (percent !== undefined && !Number.isNaN(percent)) {
+    const bar = document.createElement('span');
+    bar.className = 'library-progress';
+    const fill = document.createElement('span');
+    fill.style.width = `${percent}%`;
+    bar.append(fill);
+    text.append(bar);
+  }
+  return [bookCover(book), text];
 }
 
 /** A book format's name (a function: the words are in the app's language, set after this module loads). */

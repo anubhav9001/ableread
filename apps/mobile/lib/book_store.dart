@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:path/path.dart' as p;
 
 import 'app_log.dart';
 import 'i18n.dart';
+import 'unpack_book.dart';
 
 /// Why a book can't be added or opened, in plain words.
 class BookProblem implements Exception {
@@ -15,6 +16,7 @@ class BookProblem implements Exception {
   factory BookProblem.from(Object error) {
     if (error is BookProblem) return error;
     AppLog.error('book', error);
+    if (error is BookLimitException) return BookProblem(t('This book is too large for AbleRead to open safely.'));
     if (error is FileSystemException) {
       // 28: no space left on the device.
       return BookProblem(error.osError?.errorCode == 28
@@ -39,6 +41,7 @@ class StoredBook {
     this.authors = const [],
     required this.addedAt,
     this.wrappedName,
+    this.asked,
     DateTime? lastOpened,
     this.source = 'device',
     List<String>? tags,
@@ -75,6 +78,10 @@ class StoredBook {
           (name: (e as Map<String, dynamic>)['name'] as String, value: e['value'] as String)
       ],
       cover: json['cover'] as String?,
+      asked: switch (json['asked']) {
+        {'title': final String title, 'key': final String key} => (title: title, key: key),
+        _ => null,
+      },
     );
   }
 
@@ -106,6 +113,10 @@ class StoredBook {
   /// The cover picture: a path inside the book's folder.
   String? cover;
 
+  /// What it was called in the library it was downloaded from, and what tells that library's copies
+  /// apart: the format on Sugamya Pustakalaya, the book's address elsewhere.
+  ({String title, String key})? asked;
+
   /// Just imported only: the name of the book file found inside a zip of its own (not saved).
   final String? wrappedName;
 
@@ -125,8 +136,23 @@ class StoredBook {
         'narrators': narrators,
         'accessibility': [for (final e in accessibility) {'name': e.name, 'value': e.value}],
         'cover': ?cover,
+        if (asked case (:final title, :final key)) 'asked': {'title': title, 'key': key},
       };
 }
+
+/// What to do with a book that is in My books already.
+enum CopyChoice { open, add, cancel }
+
+/// The book was in My books already, and the reader didn't want it again.
+class AddCancelled implements Exception {
+  const AddCancelled();
+}
+
+String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+
+/// The words of the names, in any order: "Austen, Jane" is "Jane Austen".
+Set<String> _names(List<String> authors) =>
+    {for (final a in authors) for (final m in RegExp(r'[\p{L}\p{M}]{3,}', unicode: true).allMatches(a.toLowerCase())) m[0]!};
 
 /// Imports zipped books (EPUB, zipped DAISY) by unpacking them under [root],
 /// one folder per book, and keeps a small index of what is there.
@@ -135,6 +161,16 @@ class BookStore {
 
   static Future<BookStore> open(Directory root) async {
     await root.create(recursive: true);
+    // What was left when the app was closed or stopped while adding a book.
+    await for (final e in root.list(followLinks: false)) {
+      if (e is Directory && RegExp(r'^\d+\.(partial|inner)$').hasMatch(p.basename(e.path))) {
+        try {
+          await e.delete(recursive: true);
+        } on FileSystemException catch (error) {
+          AppLog.error('book', error);
+        }
+      }
+    }
     final index = File(p.join(root.path, 'books.json'));
     final books = <StoredBook>[];
     if (await index.exists()) {
@@ -155,42 +191,93 @@ class BookStore {
   Directory folder(String id) => Directory(p.join(root.path, id));
 
   /// Imports a zipped book. [source] says where it came from: 'sugamya', 'gutenberg' or 'device'.
-  Future<StoredBook> import(String zipPath, String fileName, {String source = 'device'}) async {
+  /// It is unpacked beside its folder and moved there when complete, so a failed or interrupted
+  /// import leaves nothing behind (see [open]).
+  ///
+  /// When the same book is in My books already, [onCopy] decides: the reader's own copy is returned, this
+  /// one is added too, or [AddCancelled] is thrown.
+  Future<StoredBook> import(String zipPath, String fileName,
+      {String source = 'device',
+      BookLimits limits = const BookLimits(),
+      ({String title, String key})? asked,
+      Future<CopyChoice> Function(StoredBook mine)? onCopy}) async {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final target = folder(id);
+    final partial = '$id.partial';
+    final target = folder(partial);
+    final unpacked = folder('$id.inner');
     String? wrappedName;
     try {
       // Streams from disk, so large audio books are not loaded into memory at once.
-      await extractFileToDisk(zipPath, target.path);
-      var files = await listFiles(id);
+      await unpackBook(zipPath, target.path, limits: limits);
+      var files = await listFiles(partial);
       // Sugamya Pustakalaya sends an EPUB inside a .zip of its own: unpack the book inside.
       for (var depth = 0; depth < 2; depth++) {
         final inner = wrappedBookPath(files);
         if (inner == null) break;
         wrappedName = p.posix.basenameWithoutExtension(inner);
         if (!p.isWithin(target.path, p.join(target.path, inner))) throw const FormatException('Unsafe file path in archive.');
-        final unpacked = Directory('${target.path}.inner');
-        if (await unpacked.exists()) await unpacked.delete(recursive: true);
-        await extractFileToDisk(p.join(target.path, inner), unpacked.path);
+        await unpackBook(p.join(target.path, inner), unpacked.path, limits: limits);
         await target.delete(recursive: true);
         await unpacked.rename(target.path);
-        files = await listFiles(id);
+        files = await listFiles(partial);
       }
       if (files.isEmpty) throw const FormatException('The file is empty or not a zip archive.');
       for (final f in files) {
         if (!p.isWithin(target.path, p.join(target.path, f))) throw const FormatException('Unsafe file path in archive.');
       }
+      final mine = onCopy == null ? null : await _copyOf(target, files);
+      final choice = mine == null ? CopyChoice.add : await onCopy!(mine);
+      if (choice == CopyChoice.cancel) throw const AddCancelled();
+      if (choice == CopyChoice.open) {
+        await target.delete(recursive: true);
+        return mine!;
+      }
+      await target.rename(folder(id).path);
     } catch (e) {
       if (await target.exists()) await target.delete(recursive: true);
-      final unpacked = Directory('${target.path}.inner');
       if (await unpacked.exists()) await unpacked.delete(recursive: true);
+      if (e is AddCancelled) rethrow;
       throw BookProblem.from(e);
     }
     final book =
-        StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source, percent: 0);
+        StoredBook(id: id, title: p.basenameWithoutExtension(fileName), addedAt: DateTime.now(), wrappedName: wrappedName, source: source, asked: asked, percent: 0);
     books.insert(0, book);
     await save();
     return book;
+  }
+
+  /// The book in My books that the one unpacked in [dir] is another copy of: the file that describes the
+  /// whole book (an EPUB or DAISY 3 package, a DAISY 2.02 ncc.html) is the same to the last byte.
+  Future<StoredBook?> _copyOf(Directory dir, List<String> files) async {
+    final about = files.where((f) => f.toLowerCase().endsWith('.opf') || p.posix.basename(f.toLowerCase()) == 'ncc.html').toList();
+    if (about.isEmpty) return null;
+    File at(Directory d, String f) => File(p.joinAll([d.path, ...f.split('/')]));
+    final wanted = {for (final f in about) f: await at(dir, f).readAsBytes()};
+    for (final b in books) {
+      var same = true;
+      for (final MapEntry(key: f, value: bytes) in wanted.entries) {
+        final theirs = at(folder(b.id), f);
+        same = await theirs.exists() && await theirs.length() == bytes.length && listEquals(await theirs.readAsBytes(), bytes);
+        if (!same) break;
+      }
+      if (same) return b;
+    }
+    return null;
+  }
+
+  /// The book downloaded from this library before, if there is one.
+  StoredBook? downloaded(String source, ({String title, String key}) asked, [List<String> authors = const []]) {
+    bool same(StoredBook b) {
+      if (b.source != source) return false;
+      if (b.asked case (:final title, :final key)) return _norm(title) == _norm(asked.title) && _norm(key) == _norm(asked.key);
+      // Downloaded before AbleRead kept what was asked for: the book's own title, and what else is known.
+      if (_norm(b.title) != _norm(asked.title)) return false;
+      if (source == 'sugamya') return b.format == null || (_norm(asked.key).startsWith('epub') == (b.format == 'epub'));
+      final theirs = _names(authors), ours = _names(b.authors);
+      return theirs.isEmpty || ours.isEmpty || theirs.any(ours.contains);
+    }
+
+    return books.where(same).firstOrNull;
   }
 
   /// The book's files as container paths ("dir/file.ext", forward slashes).

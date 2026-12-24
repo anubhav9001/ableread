@@ -36,6 +36,8 @@ export class CatalogBrowser {
   private catalog: Catalog = BUILT_IN_CATALOGS[0]!;
   private history: string[] = [];
   private current: string | undefined;
+  /** Counts the pages asked for, so a slow one doesn't replace what the reader went to since. */
+  private asked = 0;
   /** False while another library uses the same window. */
   active = true;
 
@@ -63,7 +65,7 @@ export class CatalogBrowser {
     this.el.searchLabel.textContent = t('Search {library}', { library: this.catalog.name });
     openDialog(this.el.dialog, () => null);
     // Show the page again: another library may have used the window since.
-    void this.load(this.current ?? this.catalog.url, false).then(() => this.el.searchInput.focus());
+    void this.load(this.current ?? this.catalog.url, false).then(() => this.active && this.el.searchInput.focus());
   }
 
   private setStatus(message: string): void {
@@ -71,13 +73,17 @@ export class CatalogBrowser {
   }
 
   private async load(url: string, remember = true): Promise<void> {
+    const asked = ++this.asked;
+    const late = () => asked !== this.asked || !this.active;
     this.setStatus(t('Loading…'));
     try {
       const feed = readOpdsFeed(browserPlatform, await this.api.fetchCatalog(url), url);
+      if (late()) return;
       if (remember && this.current) this.history.push(this.current);
       this.current = url;
       this.render(feed);
     } catch (err) {
+      if (late()) return;
       sayError(this.el.status, errorMessage(err));
       const retry = document.createElement('button');
       retry.type = 'button';
@@ -164,17 +170,27 @@ export class CatalogBrowser {
       ? t('Download and open ({size} KB)', { size: Math.max(1, Math.round(length / 1024)) })
       : t('Download and open');
     button.addEventListener('click', async () => {
-      button.disabled = true;
-      this.progress.start(entry.title, (message) => this.setStatus(message));
+      const asked = { title: entry.title, key: href, authors: entry.authors };
       try {
-        const info = await this.api.downloadBook(href, entry.title);
+        const mine = await this.api.askAboutCopy('gutenberg', asked);
+        if (mine === 'cancel') return this.setStatus(this.progress.cancelledText(entry.title));
+        if (mine !== 'download') {
+          this.el.dialog.close();
+          return await this.onBook(mine);
+        }
+        this.progress.start(entry.title, (message) => this.setStatus(message));
+        button.disabled = true;
+        const info = await this.api.downloadBook(href, asked);
+        // Before finish(), which may put focus back on it.
+        button.disabled = false;
         this.progress.finish();
+        if (!info) return this.setStatus(this.progress.cancelledText(entry.title));
         this.el.dialog.close();
         await this.onBook(info);
       } catch (err) {
+        button.disabled = false;
         this.progress.finish();
         sayError(this.el.status, t('Download failed. {reason}', { reason: errorMessage(err) }));
-        button.disabled = false;
       }
     });
     details.append(button);

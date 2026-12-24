@@ -213,6 +213,12 @@ export function displayCss(scope: string, s: DisplaySettings, base: number, pad 
     rules.push(`${scope} mark.highlight-${colour}, ${scope} mark.highlight-${colour} * { background-color: ${bg} !important; color: #000 !important; }`);
   }
   rules.push(`${scope} mark.user-highlight { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.55); border-radius: 2px; }`);
+  // A printed page's number, told apart from the text by a thin outline. (:where(): a book's own look wins.
+  // Not an empty mark, nor one inside another.)
+  const markers = `:is(${PAGE_MARKERS}, .pagebreak)`;
+  rules.push(
+    `:where(${scope} ${markers}:not(:empty, ${markers} *)) { width: fit-content; padding: 0 0.5em; border: 1px solid currentColor; border-radius: 0.4em; font-size: 0.85em; }`,
+  );
   if (s.hidePages) rules.push(`${scope} :is(${PAGE_MARKERS}), ${scope} .pagebreak { display: none !important; }`);
   // The highlight while reading aloud: the phrase (.current-phrase, each app's class), or the
   // sentence or word (the reader-reading highlight, speech-text.ts), in the chosen colour.

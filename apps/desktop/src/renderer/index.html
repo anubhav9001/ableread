@@ -43,6 +43,7 @@
       </nav>
       <main>
         <section id="ui-start" class="ui-start" aria-labelledby="ui-start-heading" hidden>
+          <div class="ui-start-brand" aria-hidden="true"><img src="logo.svg" alt="" width="88" height="88" /><p translate="no">AbleRead <span>by Saksham</span></p></div>
           <h1 id="ui-start-heading" tabindex="-1">Start reading</h1>
           <p>Choose where your book comes from.</p>
           <div class="ui-start-actions">
@@ -63,7 +64,11 @@
         </section>
         <section class="ui-now" aria-labelledby="ui-now-label">
           <h2 id="ui-now-label" class="visually-hidden">Now reading</h2>
-          <p id="ui-sr-badge" class="ui-sr-badge" hidden>Screen reader mode: the book as plain text</p>
+          <div id="ui-sr-badge" class="ui-sr-badge" hidden>
+            <p>Screen reader mode: the book as plain text</p>
+            <!-- For the mouse. The keyboard has Control+Shift+R and the check box in the player, so this isn't another Tab stop. -->
+            <button id="ui-sr-off" type="button" tabindex="-1" aria-label="Turn off screen reader mode">Turn off</button>
+          </div>
           <p><span id="ui-now-heading-text" dir="auto"></span> <span id="ui-now-page"></span></p>
           <p id="ui-now-time" class="visually-hidden"></p>
         </section>
@@ -125,13 +130,13 @@
       <form id="ui-catalog-search" class="ui-catalog-search" role="search">
         <label id="ui-catalog-search-label" for="ui-catalog-input">Search</label>
         <input id="ui-catalog-input" type="search" autocomplete="off" />
-        <!-- Enter in the field searches; the button is for the mouse, so it isn't another Tab stop. -->
-        <button type="submit" tabindex="-1">Search</button>
+        <button id="ui-catalog-go" type="submit" disabled>Search</button>
       </form>
       <p id="ui-catalog-status" class="ui-catalog-status" role="status"></p>
       <div id="ui-download" class="ui-download" hidden>
         <label id="ui-download-label" for="ui-download-bar"></label>
         <progress id="ui-download-bar"></progress>
+        <button id="ui-download-cancel" type="button">Cancel download</button>
       </div>
       <h2 id="ui-catalog-heading" tabindex="-1">Online library</h2>
       <div id="ui-catalog-results"></div>
@@ -139,57 +144,67 @@
     <dialog id="ui-help" class="ui-help" aria-labelledby="ui-help-title">
       <h2 id="ui-help-title" tabindex="-1">Reading commands</h2>
       <p>Every command is also in the menu bar; press Alt to reach it.</p>
-      <table>
-        <caption>Books</caption>
+      <p><button type="button" id="ui-help-guide">Open the user guide</button></p>
+      <nav class="ui-help-contents" aria-label="Contents">
+        <button type="button" data-help="ui-help-books">Books</button>
+        <button type="button" data-help="ui-help-reading-modes">Reading modes</button>
+        <button type="button" data-help="ui-help-playback-and-navigation">Playback and navigation</button>
+        <button type="button" data-help="ui-help-touch-screen-and-touchpad">Touch screen and touchpad</button>
+        <button type="button" data-help="ui-help-moving-around-the-window">Moving around the window</button>
+        <button type="button" data-help="ui-help-screen-reader-mode">Screen reader mode</button>
+        <button type="button" data-help="ui-help-contents">Contents</button>
+      </nav>
+      <h3 id="ui-help-books" tabindex="-1">Books</h3>
+      <table aria-labelledby="ui-help-books">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">My books</th><td>Ctrl+B</td><td>Lists every book you have opened or downloaded. Search, sort and filter them (by format, source, finished and your tags), as a list or a grid with covers. Up and Down move between books, Enter opens one; then come Book details (Alt+Enter), Tags, Mark as finished and Remove (Delete).</td></tr>
-          <tr><th scope="row">Open book</th><td>Ctrl+O</td><td>Opens an EPUB, a zipped DAISY book, or a DAISY folder's ncc.html or .opf file.</td></tr>
-          <tr><th scope="row">Close book</th><td>Ctrl+W</td><td>Closes the book, keeping your place, and goes back to My books.</td></tr>
-          <tr><th scope="row">Online libraries</th><td>Ctrl+L</td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step. Each list is one Tab stop: Up and Down Arrow move through it, and Enter chooses.</td></tr>
+          <tr><th scope="row">My books</th><td><kbd>Ctrl+B</kbd></td><td>Lists every book you have opened or downloaded. Search, sort and filter them (by format, source, finished and your tags), as a list or a grid with covers. Up and Down move between books, Enter opens one; then come Book details (Alt+Enter), Tags, Mark as finished and Remove (Delete).</td></tr>
+          <tr><th scope="row">Open book</th><td><kbd>Ctrl+O</kbd></td><td>Opens an EPUB, a zipped DAISY book, or a DAISY folder's ncc.html or .opf file.</td></tr>
+          <tr><th scope="row">Close book</th><td><kbd>Ctrl+W</kbd></td><td>Closes the book, keeping your place, and goes back to My books.</td></tr>
+          <tr><th scope="row">Online libraries</th><td><kbd>Ctrl+L</kbd></td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step. Each list is one Tab stop: Up and Down Arrow move through it, and Enter chooses.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Reading modes</caption>
+      <h3 id="ui-help-reading-modes" tabindex="-1">Reading modes</h3>
+      <table aria-labelledby="ui-help-reading-modes">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Text only</th><td>Ctrl+1</td><td>Shows the text. Play reads it aloud with the Windows voice.</td></tr>
-          <tr><th scope="row">Audio only</th><td>Ctrl+2</td><td>Plays the recorded narration (or the Windows voice) with the text hidden.</td></tr>
-          <tr><th scope="row">Text and audio</th><td>Ctrl+3</td><td>Plays the narration and highlights each phrase as it is read.</td></tr>
-          <tr><th scope="row">Faster / Slower</th><td>Ctrl+] / Ctrl+[</td><td>Changes the reading speed, from half speed to three times normal.</td></tr>
+          <tr><th scope="row">Text only</th><td><kbd>Ctrl+1</kbd></td><td>Shows the text. Play reads it aloud with the Windows voice.</td></tr>
+          <tr><th scope="row">Audio only</th><td><kbd>Ctrl+2</kbd></td><td>Plays the recorded narration (or the Windows voice) with the text hidden.</td></tr>
+          <tr><th scope="row">Text and audio</th><td><kbd>Ctrl+3</kbd></td><td>Plays the narration and highlights each phrase as it is read.</td></tr>
+          <tr><th scope="row">Faster / Slower</th><td><kbd>Ctrl+]</kbd> / <kbd>Ctrl+[</kbd></td><td>Changes the reading speed, from half speed to three times normal.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Playback and navigation</caption>
+      <h3 id="ui-help-playback-and-navigation" tabindex="-1">Playback and navigation</h3>
+      <table aria-labelledby="ui-help-playback-and-navigation">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Play or pause</th><td>Ctrl+Space</td><td>Starts or stops reading from the current phrase.</td></tr>
-          <tr><th scope="row">Next / previous phrase</th><td>Alt+Right / Alt+Left</td><td>Moves one phrase or paragraph.</td></tr>
-          <tr><th scope="row">Next / previous heading</th><td>Alt+Shift+Down / Alt+Shift+Up</td><td>Jumps to the next or previous chapter or section heading. Alt+Down and Alt+Up also work, unless your screen reader uses them: NVDA's SentenceNav add-on does. In screen reader mode's text box, use H and Shift+H instead.</td></tr>
-          <tr><th scope="row">Next / previous page</th><td>Alt+Page Down / Alt+Page Up</td><td>Moves by printed page.</td></tr>
-          <tr><th scope="row">Next / previous section</th><td>Ctrl+Page Down / Ctrl+Page Up</td><td>Moves to the next or previous section of the table of contents at the same level, skipping its sub-sections (for example, chapter to chapter). Next heading stops at every heading instead.</td></tr>
-          <tr><th scope="row">Go to page</th><td>Ctrl+G</td><td>Goes to a printed page number.</td></tr>
-          <tr><th scope="row">Skip back / Skip forward</th><td>Alt+Shift+Left / Alt+Shift+Right</td><td>In recorded audio, moves back or forward by 10 seconds (change the time in Settings).</td></tr>
-          <tr><th scope="row">Go to time or percentage</th><td>Ctrl+Shift+G</td><td>Type a percentage of the book, such as 50 for halfway, or in recorded audio a time, such as 1:30:00.</td></tr>
-          <tr><th scope="row">Step out of table, list or note</th><td>Ctrl+Shift+E</td><td>Goes to what follows the table, list, note or sidebar you are in, also while reading aloud.</td></tr>
-          <tr><th scope="row">Read selected text</th><td>Ctrl+Shift+Space</td><td>Reads aloud the text you selected with Shift and the arrow keys, or the mouse.</td></tr>
-          <tr><th scope="row">Sleep timer</th><td>Ctrl+Shift+S</td><td>Stops reading after 5 minutes to 2 hours. Where am I (Ctrl+I) says how long is left.</td></tr>
+          <tr><th scope="row">Play or pause</th><td><kbd>Ctrl+Space</kbd></td><td>Starts or stops reading from the current phrase.</td></tr>
+          <tr><th scope="row">Next / previous phrase</th><td><kbd>Alt+Right</kbd> / <kbd>Alt+Left</kbd></td><td>Moves one phrase or paragraph.</td></tr>
+          <tr><th scope="row">Next / previous heading</th><td><kbd>Alt+Shift+Down</kbd> / <kbd>Alt+Shift+Up</kbd></td><td>Jumps to the next or previous chapter or section heading. Alt+Down and Alt+Up also work, unless your screen reader uses them: NVDA's SentenceNav add-on does. In screen reader mode's text box, use H and Shift+H instead.</td></tr>
+          <tr><th scope="row">Next / previous page</th><td><kbd>Alt+Page Down</kbd> / <kbd>Alt+Page Up</kbd></td><td>Moves by printed page.</td></tr>
+          <tr><th scope="row">Next / previous section</th><td><kbd>Ctrl+Page Down</kbd> / <kbd>Ctrl+Page Up</kbd></td><td>Moves to the next or previous section of the table of contents at the same level, skipping its sub-sections (for example, chapter to chapter). Next heading stops at every heading instead.</td></tr>
+          <tr><th scope="row">Go to page</th><td><kbd>Ctrl+G</kbd></td><td>Goes to a printed page number.</td></tr>
+          <tr><th scope="row">Skip back / Skip forward</th><td><kbd>Alt+Shift+Left</kbd> / <kbd>Alt+Shift+Right</kbd></td><td>In recorded audio, moves back or forward by 10 seconds (change the time in Settings).</td></tr>
+          <tr><th scope="row">Go to time or percentage</th><td><kbd>Ctrl+Shift+G</kbd></td><td>Type a percentage of the book, such as 50 for halfway, or in recorded audio a time, such as 1:30:00.</td></tr>
+          <tr><th scope="row">Step out of table, list or note</th><td><kbd>Ctrl+Shift+E</kbd></td><td>Goes to what follows the table, list, note or sidebar you are in, also while reading aloud.</td></tr>
+          <tr><th scope="row">Read selected text</th><td><kbd>Ctrl+Shift+Space</kbd></td><td>Reads aloud the text you selected with Shift and the arrow keys, or the mouse.</td></tr>
+          <tr><th scope="row">Sleep timer</th><td><kbd>Ctrl+Shift+S</kbd></td><td>Stops reading after 5 minutes to 2 hours. Where am I (Ctrl+I) says how long is left.</td></tr>
           <tr><th scope="row">What is read aloud</th><td>Settings (Ctrl+,)</td><td>Choose whether page numbers, footnotes, sidebars and producer's notes, and picture descriptions are read aloud.</td></tr>
-          <tr><th scope="row">Go back / Go forward</th><td>Backspace / Shift+Backspace</td><td>After following a link or footnote, or jumping by the contents, a page number or a bookmark, goes back to where you were (and forward again). Works in the book text and the contents.</td></tr>
-          <tr><th scope="row">Add bookmark</th><td>Ctrl+D</td><td>Bookmarks your place. Type a name or keep the suggested one (the start of the paragraph), then press Enter.</td></tr>
-          <tr><th scope="row">Bookmarks</th><td>Ctrl+Shift+B</td><td>Lists this book's bookmarks in book order. Enter goes to one, F2 renames it, Delete removes it.</td></tr>
+          <tr><th scope="row">Go back / Go forward</th><td><kbd>Backspace</kbd> / <kbd>Shift+Backspace</kbd></td><td>After following a link or footnote, or jumping by the contents, a page number or a bookmark, goes back to where you were (and forward again). Works in the book text and the contents.</td></tr>
+          <tr><th scope="row">Add bookmark</th><td><kbd>Ctrl+D</kbd></td><td>Bookmarks your place. Type a name or keep the suggested one (the start of the paragraph), then press Enter.</td></tr>
+          <tr><th scope="row">Bookmarks</th><td><kbd>Ctrl+Shift+B</kbd></td><td>Lists this book's bookmarks in book order. Enter goes to one, F2 renames it, Delete removes it.</td></tr>
           <tr><th scope="row">Answer boxes</th><td>Tab, or E / Shift+E in screen reader mode</td><td>Books with exercises have boxes to answer in: type in them as in any form. Your answers are kept with the book. In screen reader mode, E and Shift+E go to the next and previous answer box, and Enter writes an answer, ticks a tick box or picks a choice.</td></tr>
-          <tr><th scope="row">Add highlight or note</th><td>Ctrl+H</td><td>Highlights the selected text in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or, in a book with narration only, the passage being read).</td></tr>
-          <tr><th scope="row">Highlights and notes</th><td>Ctrl+Shift+H</td><td>Lists this book's highlights in book order, with their notes. Enter goes to one, F2 changes its colour or note, Delete removes it. Export saves them all as a web page or text file, for revision notes or an essay plan.</td></tr>
-          <tr><th scope="row">Next / previous highlight</th><td>F8 / Shift+F8</td><td>Goes to the next or previous highlight and reads it, with its note. Show highlights in the View menu hides or shows their colours.</td></tr>
+          <tr><th scope="row">Add highlight or note</th><td><kbd>Ctrl+H</kbd></td><td>Highlights the selected text in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or, in a book with narration only, the passage being read).</td></tr>
+          <tr><th scope="row">Highlights and notes</th><td><kbd>Ctrl+Shift+H</kbd></td><td>Lists this book's highlights in book order, with their notes. Enter goes to one, F2 changes its colour or note, Delete removes it. Export saves them all as a web page or text file, for revision notes or an essay plan.</td></tr>
+          <tr><th scope="row">Next / previous highlight</th><td><kbd>F8</kbd> / <kbd>Shift+F8</kbd></td><td>Goes to the next or previous highlight and reads it, with its note. Show highlights in the View menu hides or shows their colours.</td></tr>
           <tr><th scope="row">Heading depth</th><td>Settings, or Navigate menu</td><td>Chooses which heading levels next and previous heading stop at.</td></tr>
           <tr><th scope="row">Display</th><td>Settings (Ctrl+,), Display</td><td>How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour. Changes show at once and are remembered; Reset display settings goes back to the start.</td></tr>
           <tr><th scope="row">eBraille: braille or print text</th><td>Ctrl+Shift+T, or View menu</td><td>eBraille books open as print text, translated back from braille, so they can be read aloud like any book. This switches to the braille itself (for a braille display) and back; AbleRead remembers the choice.</td></tr>
           <tr><th scope="row">Enlarge a picture</th><td>Click the picture</td><td>Opens it as large as fits the window, with its description. Ctrl+= and Ctrl+- make it larger and smaller, Ctrl+0 fits it to the window again; Escape closes it.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Touch screen and touchpad</caption>
+      <h3 id="ui-help-touch-screen-and-touchpad" tabindex="-1">Touch screen and touchpad</h3>
+      <table aria-labelledby="ui-help-touch-screen-and-touchpad">
         <thead><tr><th scope="col">Gesture</th><th scope="col">What it does</th></tr></thead>
         <tbody>
           <tr><th scope="row">Swipe left or right on the book text (two fingers on a touchpad)</th><td>Next or previous phrase. Settings, Navigation can make it move by page or heading instead. In a right-to-left book, swipe right to move on.</td></tr>
@@ -197,38 +212,38 @@
           <tr><th scope="row">Tap with two fingers (touch screen)</th><td>Play or pause.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Moving around the window</caption>
+      <h3 id="ui-help-moving-around-the-window" tabindex="-1">Moving around the window</h3>
+      <table aria-labelledby="ui-help-moving-around-the-window">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Table of contents</th><td>Ctrl+T</td><td>Moves to the contents list; choose an entry to go there.</td></tr>
-          <tr><th scope="row">Book text</th><td>Ctrl+E</td><td>Moves to your place in the book text, for reading with your screen reader. Tabbing into the text lands there too.</td></tr>
-          <tr><th scope="row">Where am I?</th><td>Ctrl+I</td><td>Opens a window with your place (section, heading, page, how far through the book, time left), the reading mode and speed, and how long you have read this book. Escape closes it.</td></tr>
-          <tr><th scope="row">Book information</th><td>Ctrl+Shift+I</td><td>Opens a window with everything the book says about itself: title, authors, narrator, publisher, subject, description, format, accessibility, and every other metadata entry. Escape closes it.</td></tr>
-          <tr><th scope="row">Settings</th><td>Ctrl+Comma</td><td>Reading speed, voice, heading depth, how much of the contents is shown open, text on the toolbar buttons, and screen reader mode.</td></tr>
-          <tr><th scope="row">Reading commands</th><td>F1</td><td>Shows this list.</td></tr>
+          <tr><th scope="row">Table of contents</th><td><kbd>Ctrl+T</kbd></td><td>Moves to the contents list; choose an entry to go there.</td></tr>
+          <tr><th scope="row">Book text</th><td><kbd>Ctrl+E</kbd></td><td>Moves to your place in the book text, for reading with your screen reader. Tabbing into the text lands there too.</td></tr>
+          <tr><th scope="row">Where am I?</th><td><kbd>Ctrl+I</kbd></td><td>Opens a window with your place (section, heading, page, how far through the book, time left), the reading mode and speed, and how long you have read this book. Escape closes it.</td></tr>
+          <tr><th scope="row">Book information</th><td><kbd>Ctrl+Shift+I</kbd></td><td>Opens a window with everything the book says about itself: title, authors, narrator, publisher, subject, description, format, accessibility, and every other metadata entry. Escape closes it.</td></tr>
+          <tr><th scope="row">Settings</th><td><kbd>Ctrl+Comma</kbd></td><td>Reading speed, voice, heading depth, how much of the contents is shown open, text on the toolbar buttons, and screen reader mode.</td></tr>
+          <tr><th scope="row">Reading commands</th><td><kbd>F1</kbd></td><td>Shows this list.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Screen reader mode</caption>
+      <h3 id="ui-help-screen-reader-mode" tabindex="-1">Screen reader mode</h3>
+      <table aria-labelledby="ui-help-screen-reader-mode">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Screen reader mode</th><td>Ctrl+Shift+R</td><td>Turns it on or off (also the checkbox and the View menu). The book is shown as plain text. Read with the arrow keys and say all (say all may stop after a few pages; press it again); AbleRead remembers exactly where your cursor is, and puts it back there when you open the book again.</td></tr>
-          <tr><th scope="row">Next / previous heading</th><td>H / Shift+H</td><td>Anywhere in the book.</td></tr>
+          <tr><th scope="row">Screen reader mode</th><td><kbd>Ctrl+Shift+R</kbd></td><td>Turns it on or off (also the checkbox and the View menu). The book is shown as plain text. Read with the arrow keys and say all (say all may stop after a few pages; press it again); AbleRead remembers exactly where your cursor is, and puts it back there when you open the book again.</td></tr>
+          <tr><th scope="row">Next / previous heading</th><td><kbd>H</kbd> / <kbd>Shift+H</kbd></td><td>Anywhere in the book.</td></tr>
           <tr><th scope="row">Heading at a level</th><td>1 to 6 / Shift+1 to Shift+6</td><td>Next or previous heading at that level.</td></tr>
           <tr><th scope="row">Sentence</th><td>. (full stop) / Shift+.</td><td>Next or previous sentence, and reads it. Works with any screen reader, including Narrator.</td></tr>
-          <tr><th scope="row">Page</th><td>P / Shift+P</td><td>Next or previous printed page.</td></tr>
-          <tr><th scope="row">Link</th><td>K / Shift+K</td><td>Next or previous link. Enter or Space follows a link inside the book; Backspace comes back.</td></tr>
-          <tr><th scope="row">Table</th><td>T / Shift+T</td><td>Next or previous table. A line before the table gives its size; each row is a line, cells divided by a bar and each cell starting with its column heading, then End of table. Enter on a table opens it as a real table, for your screen reader's table commands.</td></tr>
-          <tr><th scope="row">Equation</th><td>M / Shift+M</td><td>Next or previous equation (maths). Equations are read in words, in English or Hindi to match the book, for example "x equals the fraction with numerator …"; one on a line of its own starts with "Equation:". Enter on an equation opens it on its own, with its words and the equation as drawn.</td></tr>
-          <tr><th scope="row">List, list item</th><td>L / Shift+L, I / Shift+I</td><td>Next or previous list, or list item.</td></tr>
+          <tr><th scope="row">Page</th><td><kbd>P</kbd> / <kbd>Shift+P</kbd></td><td>Next or previous printed page.</td></tr>
+          <tr><th scope="row">Link</th><td><kbd>K</kbd> / <kbd>Shift+K</kbd></td><td>Next or previous link. Enter or Space follows a link inside the book; Backspace comes back.</td></tr>
+          <tr><th scope="row">Table</th><td><kbd>T</kbd> / <kbd>Shift+T</kbd></td><td>Next or previous table. A line before the table gives its size; each row is a line, cells divided by a bar and each cell starting with its column heading, then End of table. Enter on a table opens it as a real table, for your screen reader's table commands.</td></tr>
+          <tr><th scope="row">Equation</th><td><kbd>M</kbd> / <kbd>Shift+M</kbd></td><td>Next or previous equation (maths). Equations are read in words, in English or Hindi to match the book, for example "x equals the fraction with numerator …"; one on a line of its own starts with "Equation:". Enter on an equation opens it on its own, with its words and the equation as drawn.</td></tr>
+          <tr><th scope="row">List, list item</th><td><kbd>L</kbd> / <kbd>Shift+L</kbd>, <kbd>I</kbd> / <kbd>Shift+I</kbd></td><td>Next or previous list, or list item.</td></tr>
           <tr><th scope="row">Image, figure, separator</th><td>G, F, S (Shift goes back)</td><td>Next or previous image, figure or separator.</td></tr>
-          <tr><th scope="row">Section</th><td>] / [</td><td>Next or previous section (a part or chapter file of the book).</td></tr>
-          <tr><th scope="row">Where in the book</th><td>=</td><td>Says how far through the book you are, and the page.</td></tr>
+          <tr><th scope="row">Section</th><td><kbd>]</kbd> / <kbd>[</kbd></td><td>Next or previous section (a part or chapter file of the book).</td></tr>
+          <tr><th scope="row">Where in the book</th><td><kbd>=</kbd></td><td>Says how far through the book you are, and the page.</td></tr>
         </tbody>
       </table>
-      <table>
-        <caption>Contents</caption>
+      <h3 id="ui-help-contents" tabindex="-1">Contents</h3>
+      <table aria-labelledby="ui-help-contents">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
           <tr><th scope="row">Contents</th><td>Ctrl+T, then arrow keys</td><td>Up and Down move between entries, Right and Left open and close a part, Home and End go to the first and last, a letter jumps to an entry starting with it, and Enter goes there. The entry you are reading is marked as current.</td></tr>
@@ -242,13 +257,34 @@
       <h2 id="ui-settings-title" tabindex="-1">Settings</h2>
       <p>Changes take effect straight away and are remembered. The arrow keys move between the tabs; Control Tab goes to the next tab from anywhere in Settings.</p>
       <div id="ui-settings-tabs" class="ui-tabs" role="tablist" aria-label="Settings">
-        <button id="ui-settings-tab-reading" type="button" role="tab" aria-selected="true" aria-controls="ui-settings-panel-reading">Reading aloud</button>
+        <button id="ui-settings-tab-general" type="button" role="tab" aria-selected="true" aria-controls="ui-settings-panel-general">General</button>
+        <button id="ui-settings-tab-reading" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-reading" tabindex="-1">Reading aloud</button>
         <button id="ui-settings-tab-display" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-display" tabindex="-1">Display</button>
         <button id="ui-settings-tab-navigation" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-navigation" tabindex="-1">Navigation</button>
         <button id="ui-settings-tab-screen-reader" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-screen-reader" tabindex="-1">Screen reader</button>
-        <button id="ui-settings-tab-general" type="button" role="tab" aria-selected="false" aria-controls="ui-settings-panel-general" tabindex="-1">General</button>
       </div>
-      <div id="ui-settings-panel-reading" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-reading">
+      <div id="ui-settings-panel-general" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-general">
+        <fieldset>
+          <legend>Language</legend>
+          <label for="ui-set-language">App language</label>
+          <select id="ui-set-language"></select>
+        </fieldset>
+        <fieldset>
+          <legend>Starting up</legend>
+          <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>
+        </fieldset>
+        <fieldset>
+          <legend>Appearance</legend>
+          <label for="ui-set-theme">App theme</label>
+          <select id="ui-set-theme">
+            <option value="system">Same as Windows</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+          <label class="ui-check"><input id="ui-set-toolbar-text" type="checkbox" /> Show text on toolbar buttons (otherwise icons only)</label>
+        </fieldset>
+      </div>
+      <div id="ui-settings-panel-reading" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-reading" hidden>
         <fieldset>
           <legend>Speed and voice</legend>
           <label for="ui-speed">Reading speed</label>
@@ -315,27 +351,6 @@
           <label class="ui-check"><input id="ui-set-native" type="checkbox" /> Use the Windows text box (faster, especially with Narrator)</label>
         </fieldset>
       </div>
-      <div id="ui-settings-panel-general" class="ui-tab-panel" role="tabpanel" aria-labelledby="ui-settings-tab-general" hidden>
-        <fieldset>
-          <legend>Language</legend>
-          <label for="ui-set-language">App language</label>
-          <select id="ui-set-language"></select>
-        </fieldset>
-        <fieldset>
-          <legend>Starting up</legend>
-          <label class="ui-check"><input id="ui-set-open-last" type="checkbox" /> Open the last book read when AbleRead starts</label>
-        </fieldset>
-        <fieldset>
-          <legend>Appearance</legend>
-          <label for="ui-set-theme">App theme</label>
-          <select id="ui-set-theme">
-            <option value="system">Same as Windows</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-          <label class="ui-check"><input id="ui-set-toolbar-text" type="checkbox" /> Show text on toolbar buttons (otherwise icons only)</label>
-        </fieldset>
-      </div>
       <form method="dialog"><button value="close">Close</button></form>
     </dialog>
     <dialog id="ui-info" class="ui-help ui-info" aria-labelledby="ui-info-title">
@@ -397,7 +412,8 @@
     </dialog>
     <dialog id="ui-table-dialog" class="ui-help ui-table-dialog" aria-labelledby="ui-table-title">
       <h2 id="ui-table-title" tabindex="-1">Table</h2>
-      <p>Move from cell to cell with the arrow keys; Home and End go to the ends of a row, Control+Home and Control+End to the first and last cells. Your screen reader's table commands work too. Escape goes back to the text.</p>
+      <p id="ui-table-help">Move from cell to cell with the arrow keys; Home and End go to the ends of a row, Control+Home and Control+End to the first and last cells. Your screen reader's table commands work too. Escape goes back to the text.</p>
+      <p id="ui-math-help" hidden>The equation in words, then as it is drawn. Escape goes back to the text.</p>
       <div id="ui-table-body" role="application" aria-roledescription="table window"></div>
       <form method="dialog"><button value="close">Close</button></form>
     </dialog>

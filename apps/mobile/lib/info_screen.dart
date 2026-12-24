@@ -15,9 +15,12 @@ class InfoSection {
 /// Book information or Where am I: each part a heading (TalkBack's headings control moves between
 /// them), each row one item read as "label, value". Empty rows are left out.
 class InfoScreen extends StatelessWidget {
-  const InfoScreen({super.key, required this.title, required this.sections});
+  const InfoScreen({super.key, required this.title, required this.sections, this.top});
 
   final String title;
+
+  /// Above the parts: the book, for the eye.
+  final Widget? top;
   final List<InfoSection> sections;
 
   @override
@@ -26,13 +29,12 @@ class InfoScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ScrollingPage(
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
+          if (top != null) Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: top),
           for (final section in sections)
-            if (section.rows.any((r) => (r.$2 ?? '').trim().isNotEmpty)) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                child: Semantics(header: true, child: Text(section.heading, style: theme.textTheme.titleMedium)),
-              ),
+            if (section.rows.any((r) => (r.$2 ?? '').trim().isNotEmpty))
+              SettingsGroup(title: section.heading, children: [
               for (final (label, value) in section.rows)
                 if ((value ?? '').trim().isNotEmpty)
                   // One item for TalkBack, label then value ("Author: DAISY Consortium").
@@ -46,7 +48,7 @@ class InfoScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-            ],
+              ]),
         ],
       ),
     );

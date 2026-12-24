@@ -9,6 +9,7 @@ import 'field_label.dart';
 import 'app_theme.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
+import 'my_books.dart';
 import 'i18n.dart';
 import 'opds.dart';
 import 'result_card.dart';
@@ -47,6 +48,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   String? _error;
   bool _loadingMore = false;
   bool _downloading = false;
+
+  /// Stops the download under way; null once the book is down.
+  DownloadCancel? _cancel;
 
   /// Bytes so far and the whole size (0 when unknown) of the download under way.
   (int, int) _progress = (0, 0);
@@ -132,8 +136,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Future<void> _download(OpdsEntry entry, OpdsLink link) async {
+    final asked = (title: entry.title, key: link.href);
+    final mine = widget.store.downloaded('gutenberg', asked, entry.authors);
+    final choice = mine == null ? null : await askAboutCopy(context, mine, download: true);
+    if (choice == CopyChoice.cancel || !mounted) return;
+    if (choice == CopyChoice.open) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return widget.onBook(mine!);
+    }
+    final cancel = DownloadCancel();
     setState(() {
       _downloading = true;
+      _cancel = cancel;
       _progress = (0, 0);
       _lastStep = 0;
     });
@@ -157,9 +171,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
           said = now;
           _announce(downloadProgressText(received, total));
         }
-      });
-      final book = await widget.store.import(file.path, '${entry.title}.epub', source: 'gutenberg');
-      if (entry.authors.isNotEmpty) {
+      }, cancel);
+      cancel.check();
+      if (mounted) setState(() => _cancel = null);
+      final book = await widget.store.import(file.path, '${entry.title}.epub',
+          source: 'gutenberg', asked: asked, onCopy: choice == null ? (mine) => askAboutCopy(context, mine) : null);
+      if (entry.authors.isNotEmpty && book.authors.isEmpty) {
         book.authors = entry.authors;
         await widget.store.save();
       }
@@ -169,7 +186,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _downloading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Download failed: {error}', {'error': e}))));
+      if (e is AddCancelled) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e is DownloadCancelled ? t('{title}: download cancelled.', {'title': entry.title}) : t('Download failed: {error}', {'error': e}))));
     } finally {
       if (await file.exists()) await file.delete();
     }
@@ -258,7 +277,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     : t('Download and open ({size} KB)', {'size': size})),
           ),
         ),
-        if (_downloading) DownloadProgressBar(title: entry.title, received: _progress.$1, total: _progress.$2),
+        if (_downloading) DownloadProgressBar(title: entry.title, received: _progress.$1, total: _progress.$2, onCancel: _cancel?.cancel),
         if (entry.summary != null) Text(entry.summary!),
       ],
     );

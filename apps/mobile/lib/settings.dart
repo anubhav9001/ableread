@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 import 'display_settings.dart';
 import 'help_screen.dart';
+import 'players.dart' show phoneVoice;
+import 'user_guide.dart';
 import 'i18n.dart';
 import 'scrolling_page.dart';
 
@@ -220,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _chooseVoice() async {
     List<Map<String, String>> voices = const [];
     try {
-      final raw = await FlutterTts().getVoices.timeout(const Duration(seconds: 4)) as List<dynamic>?;
+      final raw = await phoneVoice.getVoices.timeout(const Duration(seconds: 4)) as List<dynamic>?;
       voices = [
         for (final v in raw ?? const [])
           if (v is Map && v['name'] != null && v['locale'] != null)
@@ -390,6 +391,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
           SettingsGroup(title: t('Help'), children: [
+            ListTile(
+              title: Text(t('User guide')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openUserGuide(context),
+            ),
             ListTile(
               title: Text(t('Help: reading commands')),
               trailing: const Icon(Icons.chevron_right),

@@ -294,6 +294,8 @@ body:not(.home) .ui-brand,
 }
 
 .ui-home {
+  /* Holds the visually hidden texts of the list, which otherwise gave the window a second scroll bar. */
+  position: relative;
   width: min(1040px, 100%);
   margin: 0 auto;
   padding: 24px;
@@ -589,6 +591,11 @@ button.danger,
 }
 
 .ui-sr-badge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  justify-content: space-between;
   margin: 0 0 6px;
   padding: 6px 12px;
   border: 1px solid var(--selected-edge);
@@ -597,6 +604,10 @@ button.danger,
   background: var(--selected-bg);
   color: var(--fg);
   font-weight: 600;
+}
+
+.ui-sr-badge p {
+  margin: 0;
 }
 
 .ui-layout {
@@ -698,6 +709,32 @@ main {
 .ui-start p {
   margin: 0 0 16px;
   color: var(--muted);
+}
+
+.ui-start-brand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  margin: 0 0 28px;
+  padding: 24px;
+  border-radius: 14px;
+  background: var(--bar);
+}
+
+.ui-start .ui-start-brand p {
+  margin: 0;
+  color: var(--on-bar);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ui-start-brand span {
+  display: block;
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .ui-start-actions {
@@ -1166,6 +1203,10 @@ dialog input {
   border-radius: 999px;
 }
 
+.ui-download button {
+  margin-top: 8px;
+}
+
 .ui-download progress {
   width: 100%;
   height: 1.25em;
@@ -1277,15 +1318,23 @@ dialog input {
 
 .sugamya-sign-in {
   display: grid;
-  grid-template-columns: max-content minmax(0, 320px);
-  gap: 8px 12px;
-  align-items: center;
+  gap: 4px;
+  max-width: 420px;
   margin: 0 0 16px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--canvas);
+}
+
+.sugamya-sign-in input:not([type='checkbox']) {
+  width: 100%;
+  margin: 0 0 8px;
 }
 
 .sugamya-sign-in button {
-  grid-column: 2;
   justify-self: start;
+  margin-top: 8px;
 }
 
 #ui-catalog-results > button {
@@ -1324,23 +1373,62 @@ dialog input {
   border-collapse: collapse;
 }
 
-.ui-help caption {
-  padding: 4px 0;
-  font-weight: 600;
-  text-align: left;
+.ui-help h3 {
+  margin: 24px 0 8px;
+  font-size: 1.125rem;
+}
+
+.ui-help-contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.ui-help-contents button {
+  border-radius: 999px;
+}
+
+.ui-help kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--field);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--bg);
+  font: 600 0.9375rem/1.8 'Segoe UI', system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* Every other row shaded, to follow a row across. */
+.ui-help tbody tr:nth-child(even) {
+  background: var(--canvas);
 }
 
 .ui-help th,
 .ui-help td {
-  padding: 6px 8px;
+  padding: 8px 10px;
   border-bottom: 1px solid var(--border);
-  text-align: left;
+  text-align: start;
   vertical-align: top;
 }
 
-.ui-help td:nth-child(2) {
-  white-space: nowrap;
+/* The commands in one column down the whole window; keys stay whole, and wrap between them. */
+#ui-help table {
+  table-layout: fixed;
 }
+
+#ui-help th:nth-child(1):not(:nth-last-child(2)) {
+  width: 24%;
+}
+
+#ui-help th:nth-child(2):not(:last-child) {
+  width: 25%;
+}
+
+#ui-help th:first-child:nth-last-child(2) {
+  width: 49%;
+}
+
 
 /* Settings tabs: a row of tabs across the top; the chosen one joins its page below. */
 .ui-tabs {
@@ -1610,9 +1698,29 @@ dialog input {
 
 /* About AbleRead: the logo beside the name and version, then Saksham, the licence and credits. */
 .ui-about-brand {
+  /* On the bar's navy the focus ring is amber, as in the bar. */
+  --focus: var(--accent);
+  --bg: var(--bar);
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 20px;
   align-items: center;
+  margin: -24px -24px 0;
+  padding: 24px;
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.ui-about-brand > div {
+  flex: 1 1 200px;
+}
+
+.ui-about-brand p {
+  margin-bottom: 0;
+}
+
+.ui-about table {
+  overflow-wrap: anywhere;
 }
 
 .ui-about-brand img {
@@ -1634,8 +1742,48 @@ dialog input {
   gap: 8px;
 }
 
-.ui-about td:nth-child(2) {
-  white-space: normal;
+/* Book information and Where am I: the book, then each part on a card. */
+.ui-info-top {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.ui-info-top p {
+  margin: 0;
+}
+
+.ui-info-top .library-progress {
+  display: block;
+  max-width: 320px;
+  margin-top: 8px;
+}
+
+.ui-info-part {
+  margin: 16px 0;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.ui-info-part h3 {
+  margin: 0 0 6px;
+}
+
+.ui-info-part table {
+  margin: 0;
+}
+
+.ui-info-part th {
+  width: 34%;
+}
+
+.ui-info-part td {
+  overflow-wrap: anywhere;
+}
+
+.ui-info-part tr:last-child > * {
+  border-bottom: 0;
 }
 
 /* My books: search, sort and filters above the books; the chosen book's buttons below. */
@@ -1993,7 +2141,33 @@ dialog input {
 }
 
 .library-sub {
-  width: min(560px, calc(100vw - 48px));
+  width: min(640px, calc(100vw - 48px));
+}
+
+.library-details-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+}
+
+.library-details-top .library-details {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+/* No book matches the search or the filters. */
+.library-none {
+  padding: 32px 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  text-align: center;
+}
+
+.library-none p {
+  margin: 0 0 16px;
 }
 
 .library-details {

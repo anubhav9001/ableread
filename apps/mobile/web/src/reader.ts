@@ -30,6 +30,7 @@ import {
   isSkippedBlock,
   normalizeDisplay,
   prepareBrailleToPrint,
+  ReadingWindow,
   setBookContents,
   setReadAloudOptions,
   showReading,
@@ -73,7 +74,7 @@ interface TextDoc {
 
 /** Tables, lists, notes and other structures Step out leaves, innermost first (as on Windows). */
 const STRUCTURES =
-  'table, ul, ol, dl, figure, aside, blockquote, [role="doc-footnote"], [role="doc-endnote"], .dtb-note, .dtb-sidebar, .dtb-prodnote';
+  'table, .table-text, ul, ol, dl, figure, aside, blockquote, [role="doc-footnote"], [role="doc-endnote"], .dtb-note, .dtb-sidebar, .dtb-prodnote';
 
 const post = (message: object) => window.ReaderChannel?.postMessage(JSON.stringify(message));
 // Errors in the reading page go to the app's tester log.
@@ -84,6 +85,17 @@ window.addEventListener('unhandledrejection', (e) =>
   post({ type: 'log', level: 'error', message: `Unhandled rejection: ${e.reason instanceof Error ? (e.reason.stack ?? e.reason.message) : String(e.reason)}` }),
 );
 const textEl = document.getElementById('text')!;
+
+/**
+ * Hears taps in the text. They are listened for on the page, never on the text's own box: Chrome
+ * calls a box with a tap listener clickable, so TalkBack stopped on the whole book as one item,
+ * and was silent for up to a minute while it gathered a long book's text.
+ */
+function onTextClick(listener: (event: MouseEvent) => void, capture = false): void {
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && textEl.contains(event.target)) listener(event);
+  }, capture);
+}
 
 // Swipes and two-finger taps on the text (issue #33), passed to the app, which decides what
 // they do. Off until the app turns them on (not with TalkBack, or when Settings turns them off).
@@ -96,12 +108,14 @@ let displaySettings = normalizeDisplay(undefined);
 const displayStyle = document.createElement('style');
 document.head.append(displayStyle);
 function showDisplay(): void {
-  displayStyle.textContent = displayCss('#text', displaySettings, 19 * fontScale, '18px', '46em');
+  displayStyle.textContent = [['#text', '18px'] as const, ['#table-body', '0px'] as const]
+    .map(([box, pad]) => displayCss(box, displaySettings, 19 * fontScale, pad, '46em'))
+    .join('\n');
 }
 showDisplay();
 
 // Tapping a picture opens it on a screen of its own, to enlarge (DAISY Must-have "enlarge images").
-textEl.addEventListener('click', (event) => {
+onTextClick((event) => {
   const picture = (event.target as Element).closest('img');
   if (!picture || picture.closest('a[href]') || !picture.currentSrc) return;
   event.preventDefault();
@@ -113,6 +127,8 @@ let book: PublicationData | undefined;
 let view: DocumentView | BookPageView | undefined;
 let bookUrl: (path: string) => string = (p) => p;
 let blocks: HTMLElement[] = [];
+/** The part of a long text TalkBack is shown (reading-window.ts); it follows the reader. */
+const near = new ReadingWindow(textEl);
 const blockIndex = new Map<Element, number>();
 /** The block the reader is at: set by the app's own moves, or by the screen reader (see trackPlace). */
 let place = -1;
@@ -149,8 +165,15 @@ function blockIndexFor(el: Element | undefined): number {
   }
   const i = blocks.findIndex((b) => el.contains(b));
   if (i >= 0) return i;
-  const after = blocks.findIndex((b) => el.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  return after >= 0 ? after : Math.max(0, blocks.length - 1);
+  // The next block after it, halving the list each time: comparing with every block is slow in a long file.
+  let low = 0;
+  let high = blocks.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (el.compareDocumentPosition(blocks[mid]!) & Node.DOCUMENT_POSITION_FOLLOWING) high = mid;
+    else low = mid + 1;
+  }
+  return Math.min(low, Math.max(0, blocks.length - 1));
 }
 
 function describeDoc(index: number): TextDoc {
@@ -186,11 +209,15 @@ async function show(ref: TextRef, focus: boolean): Promise<HTMLElement | undefin
   if (changed && view instanceof DocumentView) {
     paintHighlights();
     fillAnswers(textEl, answers);
+    near.reset(blocks);
+    near.around(blocks[0]);
   }
   const el = ref.fragment ? view.highlight(ref.fragment) : undefined;
   if (!ref.fragment) view.highlightElement(undefined);
   if (changed || el) place = blockIndexFor(el);
-  if (focus) view.focus(el);
+  near.around(el);
+  // Never the text's own box, which is the whole book to TalkBack.
+  if (focus) focusOn(el ?? view.current ?? blocks[0]);
   return el;
 }
 
@@ -213,15 +240,65 @@ function focusable(list: HTMLElement[]): HTMLElement[] {
   blockIndex.clear();
   clipsByBlock = undefined;
   list.forEach((b, i) => {
-    if (!b.hasAttribute('tabindex')) b.tabIndex = -1;
+    const stop = stopOf(b);
+    // A paragraph with a link or picture in it can't be one item for TalkBack, only its pieces
+    // can: focusable as well, it was read whole and then again piece by piece.
+    if (!stop.hasAttribute('tabindex') && !stop.querySelector(PIECES)) stop.tabIndex = -1;
     blockIndex.set(b, i);
   });
   return list;
 }
 
+const PIECES = 'a[href], img, svg, math, audio, video, input, select, textarea, button';
+
+/** Where TalkBack stops for a place in the text: its block, or in screen reader mode its table's row. */
+function stopOf(el: HTMLElement): HTMLElement {
+  const row = el.closest<HTMLElement>('.table-row');
+  if (row) return row;
+  // A sentence: the whole paragraph, or the sentence would be an item of its own again.
+  for (let up: HTMLElement | null = el; up && up !== textEl; up = up.parentElement) if (blockIndex.has(up)) return up;
+  return el;
+}
+
+/** Puts the screen reader's cursor at a place in the text. */
+function focusOn(el: HTMLElement | undefined): void {
+  if (!el) return;
+  const stop = stopOf(el);
+  // Only for now, where the pieces are the items (see focusable).
+  if (!stop.hasAttribute('tabindex')) stop.addEventListener('blur', () => stop.removeAttribute('tabindex'), { once: true });
+  view?.focus(stop);
+}
+
 function isOnScreen(el: HTMLElement): boolean {
   const r = el.getBoundingClientRect();
   return r.bottom > 0 && r.top < window.innerHeight;
+}
+
+/**
+ * The block each id of the current document is in (or the next block, for an id between blocks),
+ * in one pass. Looking each clip's id up by itself took half a minute or more in a book with
+ * thousands of clips in one file, and TalkBack was silent all that time.
+ */
+function blocksById(): Map<string, number> {
+  const { view } = requireBook();
+  const found = new Map<string, number>();
+  const whole = view instanceof BookPageView;
+  const root = whole ? textEl.querySelector(`.book-doc[data-doc="${CSS.escape(view.currentPath ?? '')}"]`) : textEl;
+  if (!root || !blocks.length) return found;
+  let passed = -1;
+  let inside: HTMLElement | undefined;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+  for (let el = walker.nextNode() as HTMLElement | null; el; el = walker.nextNode() as HTMLElement | null) {
+    const own = blockIndex.get(el);
+    if (own !== undefined) {
+      passed = own;
+      inside = el;
+    }
+    const ids = whole ? [el.dataset.id, ...(el.dataset.ids?.split(' ') ?? [])] : [el.id || el.dataset.id];
+    const at = inside?.contains(el) ? passed : Math.min(passed + 1, blocks.length - 1);
+    for (const id of ids) if (id && !found.has(id)) found.set(id, at);
+  }
+  return found;
 }
 
 /** The clip narrating a block, or the last clip before it in the same document. */
@@ -230,13 +307,12 @@ function clipNear(index: number): number | null {
     const { book, view } = requireBook();
     const path = view.currentPath?.toLowerCase();
     const first: (number | null)[] = blocks.map(() => null);
+    const blockOf = blocksById();
     for (const clip of book.narration) {
       const text = clip.text;
       if (!text?.fragment || text.path.toLowerCase() !== path) continue;
-      const el = view.element(text.fragment);
-      if (!el) continue;
-      const at = blockIndexFor(el);
-      if (first[at] === null) first[at] = clip.index;
+      const at = blockOf.get(text.fragment);
+      if (at !== undefined && first[at] === null) first[at] = clip.index;
     }
     let last: number | null = null;
     clipsByBlock = first.map((c) => (last = c ?? last));
@@ -247,8 +323,7 @@ function clipNear(index: number): number | null {
 /** Where a followed link leaves from, for Go back; and no place reports while it is followed. */
 let linkFrom: { path: string; index: number } | null = null;
 let followingLink = false;
-textEl.addEventListener(
-  'click',
+onTextClick(
   (event) => {
     const link = (event.target as Element).closest('a');
     if (!link || !view?.currentPath) return;
@@ -280,9 +355,12 @@ function reportPlace(index: number) {
  */
 function reportPlaceIn(el: Element | undefined) {
   if (!(view instanceof BookPageView) || !el || followingLink) return;
-  const block = el.closest<HTMLElement>('[data-block]');
+  const block = el.closest<HTMLElement>('[data-block]') ?? el.querySelector<HTMLElement>('[data-block]');
   const path = view.documentOf(el);
   if (!block || !path) return;
+  // Already in this row of a table: the place stays at its cell.
+  const at = blocks[place];
+  if (path === view.currentPath && el.matches('.table-row') && at && el.contains(at)) return;
   if (path === view.currentPath) return reportPlace(blockIndexFor(block));
   if (!tracking) return;
   markPlace(block);
@@ -292,6 +370,7 @@ function reportPlaceIn(el: Element | undefined) {
 let marked: HTMLElement | undefined;
 /** A visible "you are here" outline on the place, in screen reader mode. */
 function markPlace(el: HTMLElement | undefined) {
+  el = el?.closest<HTMLElement>('.table-row') ?? el;
   if (!(view instanceof BookPageView) || el === marked) return;
   marked?.classList.remove('reader-place');
   marked = el;
@@ -317,7 +396,7 @@ document.addEventListener('selectionchange', () => {
   }
 });
 // A tap in the text itself (not one that starts a selection) lets go of the kept one.
-textEl.addEventListener('click', () => {
+onTextClick(() => {
   if (window.getSelection()?.isCollapsed) keptSelection = undefined;
 });
 
@@ -334,11 +413,21 @@ function trackPlace() {
   textEl.addEventListener('focusin', (event) => {
     const target = event.target as HTMLElement;
     if (target === textEl) return;
+    near.around(target);
     if (view instanceof BookPageView) reportPlaceIn(target);
     else reportPlace(blockIndexFor(target));
   });
   let timer: number | undefined;
+  let following = false;
   window.addEventListener('scroll', () => {
+    // Soon, and while still scrolling: TalkBack must not reach the end of what it is shown.
+    if (!following) {
+      following = true;
+      window.setTimeout(() => {
+        following = false;
+        near.follow();
+      }, 80);
+    }
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       if (place >= 0 && blocks[place] && isOnScreen(blocks[place]!)) return;
@@ -466,7 +555,7 @@ const methods = {
     const explicit = (ref && resource(ref.path) ? ref : undefined) ?? textForClip(clipIndex);
     const target: TextRef =
       explicit ??
-      (view.currentPath ? { path: view.currentPath, fragment: view.current?.id || undefined } : { path: book.readingOrder[0]!.path });
+      (view.currentPath ? { path: view.currentPath, fragment: view.current?.id || view.current?.dataset.id || undefined } : { path: book.readingOrder[0]!.path });
     const el = await show(target, false);
     if (!blocks.length) blocks = focusable(view.blocks());
     // With no particular place asked for, start at the first page with text, not a cover picture.
@@ -489,8 +578,9 @@ const methods = {
     if (!el) return;
     place = index;
     markPlace(el);
+    near.around(el);
     view.highlightElement(el);
-    if (focus) view.focus(el);
+    if (focus) focusOn(el);
   },
 
   /** Next/previous printed page marker in the current document, as a block index. */
@@ -509,7 +599,8 @@ const methods = {
   clipForBlock(blockIndex: number) {
     const { book, view } = requireBook();
     const el = blocks[blockIndex];
-    const id = el?.id || el?.querySelector('[id]')?.id;
+    const inside = el?.querySelector<HTMLElement>('[id], [data-id]');
+    const id = (view instanceof BookPageView ? el?.dataset.id : undefined) || el?.id || el?.dataset.id || inside?.id || inside?.dataset.id;
     if (!id || !view.currentPath) return null;
     const path = view.currentPath.toLowerCase();
     return book.narration.find((c) => c.text?.fragment === id && c.text.path.toLowerCase() === path)?.index ?? null;
@@ -524,8 +615,9 @@ const methods = {
     if (!el) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     markPlace(el);
+    near.around(el);
     view?.highlightElement(el);
-    view?.focus(el);
+    focusOn(el);
   },
 
   /**
@@ -599,7 +691,7 @@ const methods = {
     const here = byClip ? (view.current ?? blocks[place]) : blocks[index];
     const structure = here?.closest(STRUCTURES);
     if (!here || !structure) return null;
-    const name = structure.localName === 'table' ? 'table' : /^(ul|ol|dl)$/.test(structure.localName) ? 'list' : 'note';
+    const name = structure.matches('table, .table-text') ? 'table' : /^(ul|ol|dl)$/.test(structure.localName) ? 'list' : 'note';
     const after = blocks.findIndex((b) => !structure.contains(b) && !!(structure.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
     return { name, index: after, clip: after >= 0 ? clipNear(after) : null };
   },
@@ -634,6 +726,7 @@ const methods = {
 };
 
 async function useView(textOnly: boolean) {
+  near.reset([]);
   view?.clear();
   blocks = [];
   blockIndex.clear();
@@ -645,15 +738,43 @@ async function useView(textOnly: boolean) {
     linkFrom = null;
   };
   if (textOnly && book) {
-    const page = new BookPageView(textEl, bookUrl, onLink);
+    const page = new BookPageView(textEl, bookUrl, onLink, document);
     view = page;
     await page.load(book.readingOrder.filter((r) => /html|xml|dtbook/i.test(r.mediaType)));
     paintHighlights();
     fillAnswers(textEl, answers);
+    const all = Array.from(textEl.querySelectorAll<HTMLElement>('[data-block]'));
+    near.reset(all);
+    near.around(all[0]);
   } else {
-    view = new DocumentView(textEl, bookUrl, onLink);
+    view = new DocumentView(textEl, bookUrl, onLink, document, true);
   }
 }
+
+// ---- tables in screen reader mode ------------------------------------------------------
+// They are lines of text there (table-text.ts); the first line opens the real table in a window
+// over the text, to move about by row and column. The phone's Back closes it, through the app.
+
+const tableWindow = document.getElementById('table-window') as HTMLDialogElement;
+const tableBody = document.getElementById('table-body')!;
+onTextClick((event) => {
+  const button = (event.target as Element).closest('.table-open');
+  const table = button && view instanceof BookPageView ? view.tables.get(button) : undefined;
+  if (!button || !table) return;
+  tableBody.lang = button.closest<HTMLElement>('[lang]')?.lang ?? '';
+  tableBody.dir = button.closest<HTMLElement>('[dir]')?.dir ?? '';
+  tableBody.replaceChildren(table.cloneNode(true));
+  // Closing it comes back to this line.
+  (button as HTMLElement).focus();
+  tableWindow.showModal();
+  post({ type: 'table', open: true });
+});
+document.getElementById('table-close')!.addEventListener('click', () => tableWindow.close());
+tableWindow.addEventListener('close', () => {
+  tableBody.replaceChildren();
+  post({ type: 'table', open: false });
+});
+Object.assign(methods, { closeTable: () => tableWindow.close() });
 
 // ---- answers ---------------------------------------------------------------------------
 // Books with exercises have fields to answer in (answers.ts in web-view). The app keeps what

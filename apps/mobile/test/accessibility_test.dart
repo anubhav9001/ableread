@@ -11,6 +11,7 @@
 // The reader itself (the book text) is a web view: test it on a phone with TalkBack.
 
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -20,6 +21,7 @@ import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
 import 'package:ableread/catalog_screen.dart';
 import 'package:ableread/display_settings.dart';
+import 'package:ableread/download_progress.dart';
 import 'package:ableread/help_screen.dart';
 import 'package:ableread/highlights.dart';
 import 'package:ableread/info_screen.dart';
@@ -78,6 +80,11 @@ SugamyaServices _sugamya({bool signedIn = false}) => SugamyaServices(
 
 /// An online library that answers with one book's details.
 class _OneBookCatalog extends CatalogClient {
+  /// Sends part of the book, then nothing until it is cancelled.
+  @override
+  Future<void> download(String url, File file, [void Function(int received, int total)? progress, DownloadCancel? cancel]) =>
+      cancel!.read(StreamController<List<int>>(onListen: () => progress!(400000, 1000000)).stream, (_) {});
+
   @override
   Future<OpdsFeed> feed(String url) async => const OpdsFeed(title: 'Pride and Prejudice', entries: [
         OpdsEntry(title: 'Pride and Prejudice', authors: ['Jane Austen'], language: 'en', summary: 'A novel of manners.', acquisitions: [
@@ -176,6 +183,27 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
       await tester.pumpAndSettle();
     }
   ),
+  'My books, Help menu': (
+    () => LibraryScreen(store: _store, server: _server),
+    (tester) async {
+      await tester.tap(find.byTooltip('Help'));
+      await tester.pumpAndSettle();
+    }
+  ),
+  'Already in My books': (
+    () => Builder(
+        builder: (context) => Scaffold(
+            body: TextButton(onPressed: () => askAboutCopy(context, _store.books.first, download: true), child: const Text('Ask')))),
+    (tester) async {
+      await tester.tap(find.text('Ask'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open my copy'), findsOneWidget);
+    }
+  ),
+  'Download progress': (
+    () => Scaffold(body: DownloadProgressBar(title: 'Gitanjali', received: 12000000, total: 30000000, onCancel: () {})),
+    null
+  ),
   'Player bar': (() => _player(), null),
   'Reading mode sheet': (
     () => const _ModeHost(),
@@ -201,6 +229,15 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
       await tester.pumpAndSettle();
     }
   ),
+  'My books, nothing found': (
+    () => LibraryScreen(store: _store, server: _server),
+    (tester) async {
+      await tester.enterText(find.byType(TextField).first, 'zzz');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+  ),
+  'Book details': (() => Builder(builder: (context) => bookDetailsScreen(context, _store, _store.books.first)), null),
   'Settings': (() => SettingsScreen(settings: _settings), null),
   'Settings, reading speed dialog': (
     () => SettingsScreen(settings: _settings),
@@ -335,7 +372,7 @@ void main() {
     testWidgets('My books: Help, book menus and Add book are labelled buttons', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, LibraryScreen(store: _store, server: _server));
-      for (final label in ['Help: reading commands', 'More options for Gitanjali']) {
+      for (final label in ['Help', 'More options for Gitanjali']) {
         expect(tester.getSemantics(find.byTooltip(label)), isSemantics(tooltip: label, isButton: true), reason: label);
       }
       expect(find.bySemanticsLabel('Add book'), findsOneWidget);
@@ -565,6 +602,16 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('My books: the Help menu has the user guide and the reading commands', (tester) async {
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      await tester.tap(find.byTooltip('Help'));
+      await tester.pumpAndSettle();
+      expect(find.text('User guide'), findsOneWidget);
+      await tester.tap(find.text('Reading commands'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpScreen), findsOneWidget);
+    });
+
     testWidgets('Help: each group of commands has a heading, and each command is read as one item', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, const HelpScreen());
@@ -624,6 +671,36 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('A download can be cancelled, and the book asked for again', (tester) async {
+      const paths = MethodChannel('plugins.flutter.io/path_provider');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(paths, (_) async => Directory.systemTemp.path);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(paths, null));
+      await _show(
+          tester,
+          CatalogScreen(
+              catalog: const Catalog(id: 'g', name: 'Project Gutenberg', url: 'https://example.org/'),
+              url: 'https://example.org/1342',
+              client: _OneBookCatalog(),
+              store: _store,
+              onBook: (_) async => fail('the cancelled book opened')));
+      Future<void> settle() async {
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      expect(find.text('Cancel download'), findsNothing);
+      await tester.tap(find.text('Download and open (1000 KB)'));
+      await settle();
+      expect(find.text('Downloading…'), findsOneWidget);
+      await tester.tap(find.text('Cancel download'));
+      await settle();
+      expect(find.text('Pride and Prejudice: download cancelled.'), findsOneWidget);
+      expect(find.text('Cancel download'), findsNothing);
+      expect(find.text('Download and open (1000 KB)'), findsOneWidget);
+    });
+
     testWidgets('Details and menus are not lists: TalkBack says no "4 of 5" after each line', (tester) async {
       final semantics = tester.ensureSemantics();
       final services = SugamyaServices(client: _OneBookSugamya(), account: _sugamya().account, store: _store, onBook: (_) async {});
@@ -666,6 +743,45 @@ void main() {
       expect(tester.getSemantics(fields.at(1)), isSemantics(tooltip: 'Password', label: '', isTextField: true, isObscured: true));
       expect(tester.getSemantics(find.widgetWithText(FilledButton, 'Sign in')), isSemantics(isButton: true));
       semantics.dispose();
+    });
+
+    testWidgets('Sugamya sign-in: the password can be shown and hidden again', (tester) async {
+      await _show(tester, SugamyaSignInScreen(services: _sugamya()));
+      bool hidden() => tester.widget<EditableText>(find.byType(EditableText).at(1)).obscureText;
+      expect(hidden(), isTrue);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pump();
+      expect(hidden(), isFalse);
+      await tester.tap(find.byTooltip('Hide password'));
+      await tester.pump();
+      expect(hidden(), isTrue);
+    });
+
+    testWidgets('My books, nothing found: one button brings every book back', (tester) async {
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      await tester.enterText(find.byType(TextField).first, 'zzz');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Add book'), findsNothing);
+      await tester.tap(find.text('Clear search and filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clear search and filters'), findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, isEmpty);
+    });
+
+    testWidgets('My books: after a search, coming back from another screen leaves the keyboard closed', (tester) async {
+      await _show(tester, LibraryScreen(store: _store, server: _server));
+      bool typing() => tester.widget<EditableText>(find.byType(EditableText).first).focusNode.hasFocus;
+      for (final open in [find.byTooltip('Help'), find.byTooltip(RegExp('^More options for')).first]) {
+        await tester.tap(find.byType(TextField).first);
+        await tester.pumpAndSettle();
+        expect(typing(), isTrue);
+        await tester.tap(open);
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(typing(), isFalse);
+      }
     });
 
     testWidgets('Highlights: each is read with its colour, words and note; the colour choices are named', (tester) async {

@@ -7,7 +7,7 @@
 //  - and that at 400% zoom (320 pixels wide) nothing needs scrolling sideways (1.4.10).
 // It does not replace testing with NVDA, JAWS and Narrator. Pictures: --shots <folder>.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -30,8 +30,31 @@ const BOOKS = [
   ([id, title, author, language, format, size]) =>
     `<result><id>${id}</id><title>${title}</title><author>${author}</author><language>${language}</language><download-format>${format}</download-format><dtbook-size>${size}</dtbook-size></result>`,
 );
-const libraryServer = createServer((_request, response) => {
+// Its one download sends a little and then waits, until it is cancelled.
+let downloadsStopped = 0;
+const libraryServer = createServer((request, response) => {
+  // The sample book itself: a second copy of the one in My books.
+  if (request.url.startsWith('/downloadFile/sample')) {
+    response.writeHead(200, { 'content-type': 'application/zip' });
+    return response.end(readFileSync(path.join(desktop, 'samples', 'sample-daisy202.zip')));
+  }
+  if (request.url.startsWith('/downloadFile/')) {
+    response.writeHead(200, { 'content-type': 'application/epub+zip', 'content-length': '30000000' });
+    response.write(Buffer.alloc(3000000));
+    setTimeout(() => response.write(Buffer.alloc(1000)), 400);
+    response.on('close', () => downloadsStopped++);
+    return;
+  }
   response.setHeader('content-type', 'application/xml');
+  if (request.url.includes('getUserInfo')) {
+    return response.end('<nalp><user><list><result><name>Test Reader</name></result></list></user></nalp>');
+  }
+  if (request.url.includes('fetchUserDownloadRequests')) {
+    const url = `http://127.0.0.1:${libraryServer.address().port}/downloadFile/a.epub`;
+    return response.end(
+      `<nalp><total-results>1</total-results><books><list><result><available-to-download>Available for Download</available-to-download><download-format>EPUB Text Only</download-format><downloadUrl>${url}</downloadUrl><title>Sample Science</title></result></list></books></nalp>`,
+    );
+  }
   response.end(`<nalp><total-results>${BOOKS.length}</total-results><books><list>${BOOKS.join('')}</list></books></nalp>`);
 });
 await new Promise((resolve) => libraryServer.listen(0, '127.0.0.1', resolve));
@@ -39,7 +62,7 @@ await new Promise((resolve) => libraryServer.listen(0, '127.0.0.1', resolve));
 const profile = mkdtempSync(path.join(tmpdir(), 'ableread-check-'));
 // The proxy leads nowhere, so nothing is fetched from a real library.
 const app = spawn(electron, [desktop, `--user-data-dir=${profile}`, '--proxy-server=127.0.0.1:9', `--remote-debugging-port=${PORT}`], {
-  env: { ...process.env, READER_MUTE: '1', READER_SUGAMYA_TEST_SERVER: `http://127.0.0.1:${libraryServer.address().port}` },
+  env: { ...process.env, READER_MUTE: '1', READER_TEST_COPY_ANSWERS: 'open,cancel,add,cancel,open', READER_SUGAMYA_TEST_SERVER: `http://127.0.0.1:${libraryServer.address().port}` },
   stdio: 'ignore',
 });
 const problems = [];
@@ -58,7 +81,7 @@ async function finish(code) {
 setTimeout(() => {
   console.error('The check took too long.');
   void finish(1);
-}, 75000);
+}, 110000);
 
 let page;
 for (let i = 0; i < 50 && !page; i++) {
@@ -169,6 +192,7 @@ for (const theme of ['light', 'dark']) {
     await sleep(1200);
   }
   await check(`reader-${theme}`);
+  const placeBefore = await run('(async () => (await reader.listLibrary())[0].percent)()');
   // The player: the slider's words, and moving by the arrow keys.
   const words = await run(`document.getElementById('ui-place').getAttribute('aria-valuetext')`);
   if (!/^\d+ percent/.test(words ?? '')) problems.push(`reader-${theme}: the place slider does not say the place (${words})`);
@@ -200,13 +224,33 @@ for (const theme of ['light', 'dark']) {
   const pressed = await run(`[...document.querySelectorAll('.chip')].map((c) => c.getAttribute('aria-pressed')).join()`);
   if (pressed !== 'false,false,true') problems.push(`my-books-${theme}: the Finished filter does not say it is on (${pressed})`);
   await run(`document.querySelector('.chip[data-status=""]').click()`);
+  // Nothing found: a button brings every book back, and the keyboard goes to the search box.
+  await run(`(() => { const i = document.getElementById('library-search'); i.value = 'zzz'; i.dispatchEvent(new Event('input')); })()`);
+  await sleep(500);
+  await check(`my-books-none-${theme}`);
+  await run(`document.querySelector('.library-none button').click()`);
+  const cleared = await run(`document.activeElement.id + ' ' + document.getElementById('library-search').value + document.querySelectorAll('.library-resume-card').length`);
+  if (cleared !== 'library-search 1') problems.push(`my-books-${theme}: Clear search and filters did not bring the books back (${cleared})`);
   // Escape goes back to the book, with the keyboard in it.
   await run(`document.getElementById('ui-library-heading').focus()`);
   for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(300);
   if (!(await run(`!!document.activeElement.closest('#ui-text') && document.getElementById('ui-player').checkVisibility()`))) problems.push(`my-books-${theme}: Escape did not go back to the book`);
+  // The windows about the book and the app.
+  for (const [what, id] of [['help', 'ui-help'], ['about', 'ui-about'], ['where-am-i', 'ui-info'], ['book-info', 'ui-info']]) {
+    await command(what);
+    await sleep(150);
+    await check(`${what}-${theme}`);
+    const wide = await run(`(() => { const d = document.getElementById('${id}'); return !d.open ? 'not open' : d.scrollWidth > d.clientWidth ? 'scrolls sideways' : ''; })()`);
+    if (wide) problems.push(`${what}-${theme}: ${wide}`);
+    if (what === 'help') {
+      const lost = await run(`[...document.querySelectorAll('[data-help]')].filter((b) => { b.click(); return document.activeElement.id !== b.dataset.help || document.activeElement.textContent !== b.textContent; }).map((b) => b.textContent).join()`);
+      if (lost) problems.push(`help-${theme}: these buttons do not go to their part: ${lost}`);
+    }
+    await close();
+  }
   await command('settings');
-  for (const tab of ['reading', 'display', 'navigation', 'screen-reader', 'general']) {
+  for (const tab of ['general', 'reading', 'display', 'navigation', 'screen-reader']) {
     await click(`ui-settings-tab-${tab}`);
     await check(`settings-${tab}-${theme}`);
   }
@@ -240,6 +284,18 @@ for (const theme of ['light', 'dark']) {
   await check(`sugamya-filtered-${theme}`);
   const chip = await run(`document.querySelector('.chip.removable')?.getAttribute('aria-label')`);
   if (chip !== 'Filter on: Hindi. Remove') problems.push(`sugamya-filtered-${theme}: no way to take the Hindi filter off (${chip})`);
+  // Signing in: the password can be shown.
+  await click('ui-catalog-start');
+  await sleep(300);
+  await run(`[...document.querySelectorAll('.catalog-account button')].pop().click()`);
+  await check(`sugamya-sign-in-${theme}`);
+  await run(`document.querySelector('.sugamya-sign-in input[type=checkbox]').click()`);
+  if ((await run(`document.getElementById('ui-sugamya-password').type`)) !== 'text') problems.push(`sugamya-sign-in-${theme}: Show password does not show it`);
+  // Project Gutenberg answers late (here with an error): it must not take over from the library chosen since.
+  if (theme === 'light') await run(`(() => { const s = document.getElementById('ui-catalog-library'); for (const v of ['gutenberg', 'sugamya']) { s.value = v; s.dispatchEvent(new Event('change')); } })()`);
+  if (theme === 'light') await sleep(2500);
+  const shown = await run(`document.getElementById('ui-catalog-heading').textContent + document.getElementById('ui-catalog-status').classList.contains('error')`);
+  if (theme === 'light' && shown !== 'Sugamya Pustakalayafalse') problems.push(`The library left behind took over the window (${shown})`);
   await run(`(() => { const s = document.getElementById('ui-catalog-library'); s.value = 'gutenberg'; s.dispatchEvent(new Event('change')); })()`);
   await close();
   if (await run(`document.querySelector('.sugamya-credit').checkVisibility()`)) problems.push('The Sugamya Pustakalaya credit shows on another library');
@@ -261,7 +317,7 @@ for (const theme of ['light', 'dark']) {
   // Opening and closing windows must not move the reader's place (Chapter 2, from next-heading).
   await sleep(1200);
   const place = await run('(async () => (await reader.listLibrary())[0].percent)()');
-  if (!(place > 30)) problems.push(`After closing windows (${theme}) the place went back to ${place}%`);
+  if (!(place > 0) || place < placeBefore) problems.push(`After closing windows (${theme}) the place went back from ${placeBefore}% to ${place}%`);
 }
 // The slider: Right Arrow moves the place on by a page (or 1 percent), and stays on the slider.
 const before = await run(`(() => { const p = document.getElementById('ui-place'); p.focus(); return p.getAttribute('aria-valuetext'); })()`);
@@ -273,6 +329,17 @@ console.log(`slider: ${before} -> ${after}`);
 const expect = async (what, expression) => {
   if (!(await run(expression))) problems.push(what);
 };
+// Paused, a heading or page moves the narration along with the text (it used to go back at once).
+await command('mode-textAudio');
+await run(`document.getElementById('ui-text').focus()`);
+const steps = [];
+for (const c of ['prev-heading', 'prev-heading', 'prev-heading', 'next-heading', 'next-page', 'prev-page']) {
+  await command(c);
+  await sleep(500);
+  steps.push(await run(`(() => { const s = readerDebug.state(); return s.clipIndex + ' ' + s.heading + ', ' + s.page + ', at ' + s.place; })()`));
+}
+const clips = steps.map((s) => parseInt(s, 10));
+if (!(clips[3] > clips[2] && clips[4] > clips[3] && clips[5] < clips[4]) || !steps[3].endsWith('at Chapter 2. Reading Modes')) problems.push(`Paused, the narration did not follow the headings and pages:\n  ${steps.join('\n  ')}`);
 // Text only mode has no times: the slider moves through the text, and the keyboard stays on it.
 await command('mode-text');
 await sleep(400);
@@ -316,8 +383,89 @@ await run(`reader.setTheme('light')`);
 await size(320, 256);
 await check('reader-zoom-400');
 const wide = await run('document.documentElement.scrollWidth');
+for (const what of ['help', 'about', 'book-info']) {
+  await command(what);
+  await sleep(200);
+  const side = await run(`(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth - d.clientWidth; })()`);
+  if (side > 0) problems.push(`At 400% zoom ${what} scrolls sideways (by ${side} pixels)`);
+  await close();
+}
 if (wide > 320) problems.push(`At 400% zoom the window scrolls sideways (${wide} pixels wide)`);
 if (!(await run(`document.getElementById('ui-text').clientHeight > 80`))) problems.push('At 400% zoom the book text has no room');
+await size(1200, 800);
+// A download can be cancelled, in either library: nothing is left behind, and focus goes back to the book chosen.
+await run(`reader.sugamya.signIn('test', 'test').then(() => 1)`);
+await command('catalogs');
+await sleep(300);
+await run(`(() => { const s = document.getElementById('ui-catalog-library'); s.value = 'sugamya'; s.dispatchEvent(new Event('change')); })()`);
+await sleep(500);
+// Search: its button is off until something is typed, then Tab goes from the box to it.
+const press = async (key, code) => {
+  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: code, ...(key === 'Enter' ? { text: '\r' } : {}) });
+  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code });
+};
+const searches = async (where, box, button) => {
+  await run(`(() => { const i = document.querySelector('${box}'); i.value = '  '; i.dispatchEvent(new Event('input')); i.focus(); })()`);
+  await expect(`${where}: Search is on with nothing to search for`, `document.querySelector('${button}').disabled`);
+  await cdp('Input.insertText', { text: 'science' });
+  await press('Tab', 9);
+  await expect(`${where}: Tab does not go from the box to Search`, `document.activeElement === document.querySelector('${button}')`);
+  await press('Enter', 13);
+  await sleep(900);
+  await expect(`${where}: Enter on Search did not search`, `/science/.test(document.getElementById('ui-catalog-heading').textContent)`);
+};
+await searches('Library search', '#ui-catalog-input', '#ui-catalog-go');
+await click('ui-catalog-start');
+await sleep(500);
+await run(`[...document.querySelectorAll('.tiles button')].find((b) => /format/i.test(b.textContent)).click()`);
+await sleep(400);
+await run(`document.querySelector('#ui-catalog-results .catalog-list button').click()`);
+await sleep(700);
+await searches('Search in one format', '.catalog-format-search input', '.catalog-format-search button');
+await click('ui-catalog-start');
+await sleep(500);
+await run(`document.querySelector('.catalog-account button').click()`);
+await sleep(700);
+await run(`(() => { const b = [...document.querySelectorAll('#ui-catalog-results button')].find((e) => /Sample Science/.test(e.textContent)); b.focus(); b.click(); })()`);
+await sleep(700);
+await expect('Download: no progress', `document.getElementById('ui-download-cancel').checkVisibility() && document.getElementById('ui-download-bar').getAttribute('aria-valuetext').startsWith('10 percent')`);
+await check('download');
+await run(`(() => { const b = document.getElementById('ui-download-cancel'); b.focus(); b.click(); })()`);
+await sleep(700);
+await expect('Download: not cancelled, or focus lost', `document.getElementById('ui-download').hidden && document.getElementById('ui-catalog-status').textContent === 'Sample Science: download cancelled.' && /Sample Science/.test(document.activeElement.textContent) && document.getElementById('ui-catalog').open`);
+if (downloadsStopped !== 1) problems.push('Download: Cancel did not stop it');
+await run(`(() => { window.cancelled = reader.downloadBook('http://127.0.0.1:${libraryServer.address().port}/downloadFile/b.epub', { title: 'Other', key: 'b' }); setTimeout(() => reader.cancelDownload(), 500); })()`);
+await expect('Download from another library: not cancelled', `window.cancelled.then((r) => r === null)`);
+if (downloadsStopped !== 2) problems.push('Download from another library: Cancel did not stop it');
+const left = existsSync(path.join(profile, 'books')) ? readdirSync(path.join(profile, 'books')) : [];
+if (left.length) problems.push(`Download: cancelled, but left ${left.join(', ')}`);
+// A book that is in My books already: the reader is asked (READER_TEST_COPY_ANSWERS answers, in turn).
+const again = `reader.downloadBook('http://127.0.0.1:${libraryServer.address().port}/downloadFile/sample.zip', { title: 'Library title', key: 'k1' })`;
+const ask = (key) => `reader.askAboutCopy('gutenberg', { title: 'Library title', key: '${key}' })`;
+const copies = `reader.listLibrary().then((l) => l.length)`;
+const files = () => (existsSync(path.join(profile, 'books')) ? readdirSync(path.join(profile, 'books')).length : 0);
+const mineId = await run(`reader.listLibrary().then((l) => l[0].id)`);
+await expect('Same book, Open my copy: another one opened', `${again}.then((b) => b.libraryId === '${mineId}')`);
+await expect('Same book, Cancel: it opened', `${again}.then((b) => b === null)`);
+await expect('Same book: listed twice though not wanted', `${copies}.then((n) => n === 1)`);
+if (files()) problems.push('Same book: the copy not wanted was left on the disk');
+await expect('Same book, Add another copy: not added', `${again}.then(async (b) => b.libraryId !== '${mineId}' && (await ${copies}) === 2)`);
+await expect('Downloading it again, Cancel: not asked first', `${ask('k1')}.then((a) => a === 'cancel')`);
+await expect('Downloading it again, Open my copy: not opened', `${ask('k1')}.then((a) => a.libraryId && a.libraryId !== '${mineId}')`);
+await expect('A library book not in My books: asked about', `${ask('k2')}.then((a) => a === 'download')`);
+await run(`reader.listLibrary().then((l) => reader.removeFromLibrary(l.find((b) => b.id !== '${mineId}').id))`);
+await run(`reader.sugamya.signOut()`);
+await close();
+// Help, User guide: from the Reading commands window, opens as a book, text only, with its tables and
+// contents; it is not listed in My books, and Continue reading still offers the reader's own book.
+await command('help');
+await click('ui-help-guide');
+await sleep(1500);
+await expect('User guide: did not open as a text book', `!document.querySelector('dialog[open]') && readerDebug.state().title === 'AbleRead by Saksham: User guide for Windows' && readerDebug.state().mode === 'text' && readerDebug.state().tocEntries > 80 && !!document.activeElement.closest('#ui-text')`);
+await check('user-guide');
+await command('library');
+await sleep(600);
+await expect('User guide: listed in My books, or took the place of the book to continue', `(async () => (await reader.listLibrary()).length === 1 && !/User guide/.test(document.querySelector('.library-resume').textContent))()`);
 
 console.log(problems.length ? `\n${problems.length} problems:\n${problems.join('\n')}` : '\nACCESSIBILITY CHECKS PASSED');
 await finish(problems.length ? 1 : 0);

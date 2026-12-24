@@ -1,12 +1,12 @@
-import { SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ableread/engine';
+import { BOOK_LIMITS, BookLimitError, SUGAMYA_API, isSugamyaPath, openPublication, type Container } from '@ableread/engine';
 import { xmldomPlatform } from '@ableread/engine/xmldom';
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, type MenuItem, type MenuItemConstructorOptions } from 'electron';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AppTheme, BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
+import type { AppTheme, AskedBook, BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
 import { availableLanguages, language, resolveLanguage, setLanguage, t } from '../shared/i18n';
 import { FileCache, mimeType, openContainer } from './book-files';
 import { Library } from './library';
@@ -56,6 +56,7 @@ async function readBook(file: string) {
     return await openPublication(await openContainer(file), xmldomPlatform);
   } catch (err) {
     log.error('book', `Could not open ${path.basename(file)}: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+    if (err instanceof BookLimitError) throw new Error(t('This book is too large for AbleRead to open safely.'));
     // Windows' own errors (ENOENT, EACCES…) are about the file, not what is in it.
     const code = (err as NodeJS.ErrnoException | undefined)?.code;
     if (typeof code === 'string' && /^E[A-Z]+$/.test(code)) throw new Error(t('The book file could not be opened. It may have been moved or deleted.'));
@@ -63,8 +64,11 @@ async function readBook(file: string) {
   }
 }
 
-async function loadBook(file: string, source?: BookSource): Promise<BookInfo> {
-  const { container: c, ...info } = await readBook(file);
+/** Help, User guide (scripts/user-guide.mjs). */
+const userGuideFile = () => (app.isPackaged ? path.join(process.resourcesPath, 'user-guide.epub') : path.join(__dirname, 'user-guide.epub'));
+
+async function loadBook(file: string, source?: BookSource, read?: Awaited<ReturnType<typeof readBook>>, asked?: AskedBook): Promise<BookInfo> {
+  const { container: c, ...info } = read ?? (await readBook(file));
   container = c;
   cache.clear();
   log.info(
@@ -77,8 +81,53 @@ async function loadBook(file: string, source?: BookSource): Promise<BookInfo> {
   currentFile = file;
   const cover = info.metadata.cover;
   const coverBytes = cover ? () => c.readBytes(cover) : undefined;
-  const libraryId = smoke ? undefined : await library?.record(file, info, source, coverBytes, coverThumbnail);
+  // The user guide stays out of My books, so Continue reading still offers the reader's own book.
+  const libraryId = smoke || file === userGuideFile() ? undefined : await library?.record(file, info, source, coverBytes, coverThumbnail, asked);
   return { ...info, libraryId };
+}
+
+/** Development only: answers to the question below, for the checks (READER_TEST_COPY_ANSWERS=open,add,cancel). */
+const testAnswers = app.isPackaged ? [] : (process.env.READER_TEST_COPY_ANSWERS ?? '').split(',').filter(Boolean);
+
+/** The book is in My books already: open that copy, add this one too, or neither? */
+async function askAboutCopy(title: string, download = false): Promise<'open' | 'add' | 'cancel'> {
+  const test = testAnswers.shift();
+  if (test) return test as 'open' | 'add' | 'cancel';
+  const { response } = await dialog.showMessageBox(window!, {
+    type: 'question',
+    title: t('Already in My books'),
+    message: t('"{title}" is already in My books.', { title }),
+    detail: t('Open your copy to carry on from your place, with your bookmarks and notes.'),
+    buttons: [t('Open my copy'), download ? t('Download another copy') : t('Add another copy'), t('Cancel')],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  });
+  return (['open', 'add', 'cancel'] as const)[response] ?? 'cancel';
+}
+
+/** Opens a book that may be new to My books; null when it is there already and the reader cancelled. */
+async function loadNew(file: string, source?: BookSource, asked?: AskedBook): Promise<BookInfo | null> {
+  const book = await readBook(file);
+  const mine = smoke || file === userGuideFile() ? undefined : await library?.copyOf(file, book);
+  const choice = mine ? await askAboutCopy(mine.title) : 'add';
+  if (choice === 'cancel') return null;
+  return mine && choice === 'open' ? loadBook(mine.file) : loadBook(file, source, book, asked);
+}
+
+/**
+ * Opens a book just downloaded. One that can't be opened, or isn't wanted after all, is deleted: it
+ * would only take up space. `another`: the reader has said they want a second copy.
+ */
+async function loadDownload(file: string, source: BookSource, asked: AskedBook, another: boolean): Promise<BookInfo | null> {
+  try {
+    const info = another ? await loadBook(file, source, undefined, asked) : await loadNew(file, source, asked);
+    if (!info || currentFile !== file) await rm(file, { force: true }).catch(() => undefined);
+    return info;
+  } catch (err) {
+    await rm(file, { force: true }).catch(() => undefined);
+    throw err;
+  }
 }
 
 ipcMain.handle('library-list', () => library?.list() ?? []);
@@ -107,23 +156,30 @@ class CatalogError extends Error {}
  * Catalogue traffic is HTTPS only and happens only when the reader asks for it. Busy
  * answers and network failures are tried twice more, waiting 2 then 4 seconds.
  */
-async function catalogFetch(url: string, accept: string): Promise<globalThis.Response> {
+/** With `cancelled` (a book download), the 30 seconds are for the library to answer, not for the whole book. */
+async function catalogFetch(url: string, accept: string, cancelled?: AbortSignal): Promise<globalThis.Response> {
   const testServer = !!sugamyaTestServer && url.startsWith(`${sugamyaTestServer}/`);
   if (new URL(url).protocol !== 'https:' && !testServer) throw new Error(t('Only secure (HTTPS) catalogues can be used.'));
   for (let attempt = 0; ; attempt++) {
     let failure: string;
+    const late = new AbortController();
+    const timer = cancelled && setTimeout(() => late.abort(), 30000);
     try {
-      const response = await net.fetch(url, { headers: { 'user-agent': USER_AGENT, accept }, signal: AbortSignal.timeout(30000) });
+      const signal = cancelled ? AbortSignal.any([cancelled, late.signal]) : AbortSignal.timeout(30000);
+      const response = await net.fetch(url, { headers: { 'user-agent': USER_AGENT, accept }, signal });
       if (response.ok) return response;
       if (!BUSY.has(response.status)) throw new CatalogError(t('The library answered with an error ({status}).', { status: response.status }));
       failure = t('The library is busy right now (error {status}). Please try again in a minute.', { status: response.status });
     } catch (err) {
-      if (err instanceof CatalogError) throw err;
+      if (err instanceof CatalogError || cancelled?.aborted) throw err;
       failure = t('Could not reach the library. Check the internet connection and try again.');
+    } finally {
+      clearTimeout(timer);
     }
     log.info('network', `Catalogue request failed (attempt ${attempt + 1}): ${failure}`);
     if (attempt === 2) throw new Error(failure);
     await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+    cancelled?.throwIfAborted();
   }
 }
 
@@ -182,9 +238,50 @@ function progressSender(sender: Electron.WebContents): (received: number, total:
   };
 }
 
-ipcMain.handle('sugamya-download', async (event, url: string, title: string) => {
-  const file = await sugamya.download(String(url), String(title), booksDir(), progressSender(event.sender));
-  return loadBook(file, 'sugamya');
+/** The reader has just said to download a book again: it isn't asked about a second time. */
+let anotherCopy = false;
+ipcMain.handle('ask-about-copy', async (_event, source: BookSource, asked: unknown) => {
+  anotherCopy = false;
+  const mine = await library?.downloaded(source, askedBook(asked));
+  if (!mine) return 'download';
+  const choice = await askAboutCopy(mine.title, true);
+  if (choice === 'open') return loadBook(mine.file);
+  anotherCopy = choice === 'add';
+  return anotherCopy ? 'download' : 'cancel';
+});
+const askedBook = (value: unknown): AskedBook => {
+  const { title, key, authors } = (value ?? {}) as Partial<AskedBook>;
+  return { title: String(title ?? ''), key: String(key ?? ''), authors: Array.isArray(authors) ? authors.map(String) : [] };
+};
+
+let downloading: AbortController | undefined;
+ipcMain.on('cancel-download', () => downloading?.abort());
+
+/** Downloads a book with `get` (which returns its file) and opens it, or gives null when the reader cancelled. */
+async function downloadAndOpen(source: BookSource, asked: AskedBook, get: (cancelled: AbortSignal) => Promise<string>): Promise<BookInfo | null> {
+  const mine = new AbortController();
+  const another = anotherCopy;
+  anotherCopy = false;
+  downloading = mine;
+  try {
+    const file = await get(mine.signal);
+    if (mine.signal.aborted) await rm(file, { force: true });
+    mine.signal.throwIfAborted();
+    // Down: too late to cancel.
+    if (downloading === mine) downloading = undefined;
+    return await loadDownload(file, source, asked, another);
+  } catch (err) {
+    if (!mine.signal.aborted) throw err;
+    log.info('network', 'Download cancelled by the reader.');
+    return null;
+  } finally {
+    if (downloading === mine) downloading = undefined;
+  }
+}
+
+ipcMain.handle('sugamya-download', (event, url: string, value: unknown) => {
+  const asked = askedBook(value);
+  return downloadAndOpen('sugamya', asked, (cancelled) => sugamya.download(String(url), asked.title, booksDir(), progressSender(event.sender), cancelled));
 });
 ipcMain.handle('open-external', (_event, url: string) => {
   // Only the library's own website, from the sign-in screen.
@@ -202,16 +299,30 @@ ipcMain.handle('open-about-link', (_event, url: string) => {
   if (ABOUT_LINKS.includes(String(url))) void shell.openExternal(String(url));
 });
 
-ipcMain.handle('catalog-download', async (event, url: string, title: string) => {
-  const response = await catalogFetch(url, 'application/epub+zip, application/zip;q=0.9, */*;q=0.5');
+ipcMain.handle('catalog-download', (event, url: string, value: unknown) => {
+  const asked = askedBook(value);
+  return downloadAndOpen('gutenberg', asked, (cancelled) => catalogDownload(String(url), asked.title, progressSender(event.sender), cancelled));
+});
+
+/** Downloads a catalogue's book into the app's books folder; returns its file. */
+async function catalogDownload(url: string, title: string, progress: (received: number, total: number) => void, cancelled: AbortSignal): Promise<string> {
+  const response = await catalogFetch(url, 'application/epub+zip, application/zip;q=0.9, */*;q=0.5', cancelled);
   const total = Number(response.headers.get('content-length')) || 0;
-  const progress = progressSender(event.sender);
+  const tooLarge = () => new Error(t('This book is too large for AbleRead to open safely.'));
+  if (total > BOOK_LIMITS.archiveBytes) {
+    await response.body?.cancel();
+    throw tooLarge();
+  }
   const chunks: Uint8Array[] = [];
   let received = 0;
   const reader = response.body?.getReader();
   for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
-    chunks.push(part.value);
     received += part.value.length;
+    if (received > BOOK_LIMITS.archiveBytes) {
+      await reader!.cancel();
+      throw tooLarge();
+    }
+    chunks.push(part.value);
     progress(received, total);
   }
   const bytes = new Uint8Array(received);
@@ -226,8 +337,8 @@ ipcMain.handle('catalog-download', async (event, url: string, title: string) => 
   const safeTitle = title.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().slice(0, 80) || 'book';
   const file = path.join(dir, `${safeTitle} ${Date.now()}${ext}`);
   await writeFile(file, bytes);
-  return loadBook(file, 'gutenberg');
-});
+  return file;
+}
 
 function bytesResponse(bytes: Uint8Array, type: string, range: string | null): Response {
   const headers: Record<string, string> = {
@@ -406,6 +517,7 @@ function buildMenu(): void {
     {
       label: t('&Help'),
       submenu: [
+        item(t('&User guide'), 'user-guide'),
         item(t('&Reading commands'), 'help', 'F1'),
         { type: 'separator' },
         { label: t('Report a &problem…'), click: () => void shell.openExternal('https://github.com/anubhav9001/ableread/issues/new/choose') },
@@ -631,7 +743,7 @@ function createWindow(): void {
 /** Opens a book, or says in a Windows message box why it can't be opened (null then). */
 async function loadOrTell(file: string): Promise<BookInfo | null> {
   try {
-    return await loadBook(file);
+    return await loadNew(file);
   } catch (err) {
     if (smoke) app.exit(2);
     else dialog.showErrorBox(t('Could not open book'), err instanceof Error ? err.message : String(err));
@@ -660,6 +772,8 @@ ipcMain.handle('open-sample-book', () =>
       : path.join(app.getAppPath(), 'samples', 'sample-daisy202.zip'),
   ),
 );
+
+ipcMain.handle('open-user-guide', () => loadOrTell(userGuideFile()));
 
 ipcMain.handle('app-version', () => app.getVersion());
 

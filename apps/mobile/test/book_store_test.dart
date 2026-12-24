@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:ableread/book_server.dart';
 import 'package:ableread/book_store.dart';
+import 'package:ableread/unpack_book.dart';
+import 'package:ableread/user_guide.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -79,6 +81,176 @@ void main() {
     cutShort.writeAsBytesSync(cutShort.readAsBytesSync().sublist(0, 40));
     await expectLater(store.import(cutShort.path, 'cut.zip'), throwsA(isA<BookProblem>()));
     expect(store.books, isEmpty);
+  });
+
+  group('a crafted archive', () {
+    late BookStore store;
+    setUp(() async => store = await BookStore.open(Directory(p.join(temp.path, 'books'))));
+
+    /// Nothing of the book is left: no folder, and nothing in the list.
+    void expectNothingLeft() {
+      expect(store.books, isEmpty);
+      expect(store.root.listSync(), isEmpty);
+    }
+
+    String zip(Map<String, int> sizes) {
+      final archive = Archive();
+      sizes.forEach((name, size) => archive.addFile(ArchiveFile.bytes(name, Uint8List(size))));
+      return (File(p.join(temp.path, 'crafted.zip'))..writeAsBytesSync(ZipEncoder().encode(archive))).path;
+    }
+
+    Future<void> refused(String path, [BookLimits limits = const BookLimits()]) async {
+      await expectLater(store.import(path, 'crafted.zip', limits: limits),
+          throwsA(isA<BookProblem>().having((e) => '$e', 'message', startsWith('This book is too large'))));
+      expectNothingLeft();
+    }
+
+    /// Changes the unpacked size the archive gives: in its list of files, and in each file's own header.
+    void claim(String path, int size, {bool list = true, bool own = true}) {
+      final bytes = File(path).readAsBytesSync();
+      final data = ByteData.sublistView(bytes);
+      for (var i = 0; i + 30 < bytes.length; i++) {
+        final sign = data.getUint32(i, Endian.little);
+        if (list && sign == 0x02014b50) data.setUint32(i + 24, size, Endian.little);
+        if (own && sign == 0x04034b50) data.setUint32(i + 22, size, Endian.little);
+      }
+      File(path).writeAsBytesSync(bytes);
+    }
+
+    test('is refused when past a limit, and leaves nothing behind', () async {
+      await refused(zip({'ncc.html': 1, 'a.mp3': 1, 'b.mp3': 1}), const BookLimits(entries: 2));
+      await refused(zip({'ncc.html': 1, 'a.mp3': 101}), const BookLimits(fileBytes: 100));
+      await refused(zip({'ncc.html': 101}), const BookLimits(textBytes: 100));
+      await refused(zip({'a.mp3': 90, 'b.mp3': 90}), const BookLimits(totalBytes: 100));
+      await refused(zip({'a.mp3': 10}), const BookLimits(archiveBytes: 20));
+      await refused(zip({'a.mp3': 90000}), const BookLimits(ratioFromBytes: 1000));
+      await refused(zip({'a.mp3': 10, 'b.mp3': 10}), const BookLimits(time: Duration.zero));
+      // The same limits for a book inside the zip.
+      final inner = File(zip({'ncc.html': 1, 'a.mp3': 90000})).readAsBytesSync();
+      final outer = Archive()..addFile(ArchiveFile.bytes('book.zip', inner));
+      final wrapped = File(p.join(temp.path, 'outer.zip'))..writeAsBytesSync(ZipEncoder().encode(outer));
+      await refused(wrapped.path, const BookLimits(fileBytes: 50000));
+    });
+
+    test('that lies about its sizes is not unpacked past them', () async {
+      for (final (list, own) in [(true, true), (true, false), (false, true)]) {
+        final path = zip({'ncc.html': 1, 'a.mp3': 20000000});
+        claim(path, 1000, list: list, own: own);
+        try {
+          final book = await store.import(path, 'crafted.zip');
+          final a = File(p.join(store.folder(book.id).path, 'a.mp3'));
+          // Whichever size the library goes by, it was one that was checked.
+          expect(a.existsSync() ? a.lengthSync() : 0, lessThanOrEqualTo(20000000));
+          expect(list, isFalse, reason: 'the list of files gave 1000 bytes');
+          await store.remove(book.id);
+        } on BookProblem {
+          expectNothingLeft();
+        }
+        File(p.join(store.root.path, 'books.json')).existsSync() ? File(p.join(store.root.path, 'books.json')).deleteSync() : null;
+      }
+    });
+
+    test('cannot write outside its folder', () async {
+      final archive = Archive();
+      for (final name in ['../up.txt', '../../up.txt', 'a/../../up.txt', r'..\up.txt', '/abs.txt', r'C:\abs.txt', 'ncc.html']) {
+        archive.addFile(ArchiveFile.bytes(name, utf8.encode('x')));
+      }
+      final path = File(p.join(temp.path, 'crafted.zip'))..writeAsBytesSync(ZipEncoder().encode(archive));
+      Set<String> outside() => {
+            for (final e in temp.listSync(recursive: true))
+              if (e is File && !p.isWithin(store.root.path, e.path)) e.path
+          };
+      final before = outside();
+      final book = await store.import(path.path, 'crafted.zip');
+      expect(await store.listFiles(book.id), contains('ncc.html'));
+      expect(outside(), before);
+      expect(store.root.listSync().map((e) => p.basename(e.path)).toSet(), {book.id, 'books.json'});
+    });
+
+    test('with a link in it, or a kind of compression books do not use, is refused', () async {
+      final link = Archive()..addFile(ArchiveFile.symlink('ncc.html', '../books.json'));
+      final path = File(p.join(temp.path, 'link.zip'))..writeAsBytesSync(ZipEncoder().encode(link));
+      await expectLater(store.import(path.path, 'link.zip'), throwsA(isA<BookProblem>()));
+      final odd = zip({'ncc.html': 100});
+      final bytes = File(odd).readAsBytesSync();
+      final data = ByteData.sublistView(bytes);
+      for (var i = 0; i + 30 < bytes.length; i++) {
+        if (data.getUint32(i, Endian.little) == 0x02014b50) data.setUint16(i + 10, 14, Endian.little);
+      }
+      File(odd).writeAsBytesSync(bytes);
+      await expectLater(store.import(odd, 'odd.zip'), throwsA(isA<BookProblem>()));
+      expectNothingLeft();
+    });
+
+    test('interrupted by the app closing is cleaned up at the next start, and books are kept', () async {
+      final book = await store.import(zip({'ncc.html': 1}), 'Kept.zip');
+      Directory(p.join(store.root.path, '123.partial', 'x')).createSync(recursive: true);
+      Directory(p.join(store.root.path, '123.inner')).createSync();
+      final again = await BookStore.open(store.root);
+      expect(again.root.listSync().map((e) => p.basename(e.path)).toSet(), {book.id, 'books.json'});
+      expect(await again.listFiles(book.id), ['ncc.html']);
+    });
+  });
+
+  test('the user guide opens as a book, replaces an older one, and is not listed in My books', () async {
+    final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
+    final mine = await store.import(_writeZip(temp, {'ncc.html': 'x'}), 'Mine.zip');
+    Uint8List guide(String page) => File(_writeZip(temp, {'META-INF/container.xml': 'x', page: 'x'})).readAsBytesSync();
+    await prepareUserGuide(store, guide('old.xhtml'));
+    final book = await prepareUserGuide(store, guide('new.xhtml'));
+    expect((await store.listFiles(book.id)).toSet(), {'META-INF/container.xml', 'new.xhtml'});
+    await store.save();
+    final again = await BookStore.open(store.root);
+    expect([for (final b in again.books) b.id], [mine.id]);
+    expect(store.root.listSync().map((e) => p.basename(e.path)).toSet(), {mine.id, userGuideId, 'books.json'});
+  });
+
+  test('a book that is in My books already: asks, and does as told', () async {
+    final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
+    String zip(String ncc) => _writeZip(temp, {'book/ncc.html': ncc, 'book/a.mp3': 'x'});
+    final asked = <String>[];
+    Future<StoredBook> add(String ncc, CopyChoice choice) => store.import(zip(ncc), 'Another name.zip', onCopy: (mine) async {
+          asked.add(mine.id);
+          return choice;
+        });
+    final mine = await add('one', CopyChoice.cancel);
+    expect(asked, isEmpty, reason: 'nothing to ask about a new book');
+
+    expect((await add('one', CopyChoice.open)).id, mine.id);
+    await expectLater(add('one', CopyChoice.cancel), throwsA(isA<AddCancelled>()));
+    expect(store.books.length, 1);
+    expect(store.root.listSync().whereType<Directory>().length, 1, reason: 'the copy not wanted is deleted');
+
+    expect((await add('one', CopyChoice.add)).id, isNot(mine.id));
+    expect(store.books.length, 2);
+    expect(asked, [mine.id, mine.id, mine.id]);
+    // Same size, other words: another book.
+    await add('two', CopyChoice.cancel);
+    expect(store.books.length, 3);
+    expect(asked.length, 3);
+  });
+
+  test('knows a library book downloaded before, by what was asked for', () async {
+    final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
+    const audio = (title: 'Gitanjali', key: 'DAISY Audio Only');
+    final book = await store.import(_writeZip(temp, {'ncc.html': 'x'}), 'g.zip', source: 'sugamya', asked: audio);
+    book
+      ..title = 'Gitanjali, song offerings'
+      ..format = 'daisy202';
+    await store.save();
+    final again = await BookStore.open(store.root);
+    expect(again.downloaded('sugamya', (title: ' gitanjali ', key: 'DAISY Audio Only'))?.id, book.id);
+    expect(again.downloaded('sugamya', (title: 'Gitanjali', key: 'EPUB Text Only')), isNull);
+    expect(again.downloaded('gutenberg', audio), isNull);
+
+    // From before the app kept what was asked for.
+    again.books.single
+      ..asked = null
+      ..source = 'gutenberg'
+      ..title = 'Poems'
+      ..authors = ['Emily Dickinson'];
+    expect(again.downloaded('gutenberg', (title: 'Poems', key: 'u'), ['Dickinson, Emily'])?.id, book.id);
+    expect(again.downloaded('gutenberg', (title: 'Poems', key: 'u'), ['Eliot, T. S.']), isNull);
   });
 
   test('server serves assets and book files only with its token', () async {

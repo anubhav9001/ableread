@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { buildLocales } from '../../../scripts/locales.mjs';
+import { userGuide } from '../../../scripts/user-guide.mjs';
 
 // Output goes into the Flutter app's assets, which the app serves to its WebView.
 const out = '../assets/web';
@@ -25,6 +26,8 @@ await Promise.all([
     target: ['chrome100', 'safari15'],
     logLevel: 'warning',
   }),
+  // Help, User guide: a text-only EPUB made from docs/help/android.md.
+  userGuide('android').then((bytes) => writeFile(`${out}/user-guide.epub`, bytes)),
   cp('src/reader.html', `${out}/reader.html`),
   cp('src/reader.css', `${out}/reader.css`),
   // Maths in words (packages/web-view/src/math.ts): Speech Rule Engine and its rule files.

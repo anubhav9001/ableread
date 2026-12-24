@@ -1,4 +1,6 @@
 import {
+  BOOK_LIMITS,
+  BookLimitError,
   SUGAMYA_ACCOUNT_API,
   isSugamyaAuthFailure,
   sugamyaDownloadLink,
@@ -187,7 +189,13 @@ export class SugamyaAccount {
   }
 
   /** Downloads a ready book into `dir`, reporting progress (bytes so far, and the total or 0 when unknown). */
-  async download(url: string, title: string, dir: string, progress: (received: number, total: number) => void): Promise<string> {
+  async download(
+    url: string,
+    title: string,
+    dir: string,
+    progress: (received: number, total: number) => void,
+    cancelled: AbortSignal,
+  ): Promise<string> {
     const local = !!this.testServer && url.startsWith(this.testServer + '/');
     const link = local ? { url: new URL(url).href, shape: 'test server' } : sugamyaDownloadLink(url);
     if ('problem' in link) {
@@ -196,11 +204,12 @@ export class SugamyaAccount {
     }
     this.log.info('sugamya', `Download link: ${link.shape}`);
     url = link.url;
-    const init = { headers: { authorization: this.authorization(), 'user-agent': this.userAgent } };
+    const init = { headers: { authorization: this.authorization(), 'user-agent': this.userAgent }, signal: cancelled };
     let response: globalThis.Response;
     try {
       response = await net.fetch(url, init);
     } catch (err) {
+      if (cancelled.aborted) throw err;
       // The library sometimes sends its file name twice (two Content-Disposition headers), which
       // Chromium refuses outright (net::ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_DISPOSITION). Node's
       // own fetch accepts it, so the download is tried again that way. Chromium stays the first
@@ -231,12 +240,15 @@ export class SugamyaAccount {
     const body = Readable.fromWeb(response.body as import('node:stream/web').ReadableStream);
     body.on('data', (chunk: Buffer) => {
       received += chunk.length;
-      progress(received, total);
+      if (Math.max(received, total) > BOOK_LIMITS.archiveBytes) body.destroy(new BookLimitError('download'));
+      else progress(received, total);
     });
     try {
-      await pipeline(body, createWriteStream(file));
+      await pipeline(body, createWriteStream(file), { signal: cancelled });
     } catch (err) {
       await rm(file, { force: true });
+      if (cancelled.aborted) throw err;
+      if (err instanceof BookLimitError) throw new Error(t('This book is too large for AbleRead to open safely.'));
       this.log.write('warn', 'sugamya', `Download interrupted after ${received} bytes: ${err instanceof Error ? err.message : String(err)}`);
       throw new Error(t('The download was interrupted. Check the internet connection and try again.'));
     }

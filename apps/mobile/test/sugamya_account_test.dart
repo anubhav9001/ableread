@@ -148,6 +148,9 @@ void main() {
       await account.download(requests.first.url, file, (received, total) => steps.add((received, total)));
       expect(await file.readAsBytes(), [1, 2, 3, 4]);
       expect(steps.last.$1, 4);
+      final cancel = DownloadCancel();
+      await expectLater(account.download(requests.first.url, file, (_, _) => cancel.cancel(), cancel), throwsA(isA<DownloadCancelled>()));
+      expect(await file.exists(), isFalse, reason: 'nothing is left of a cancelled download');
       await expectLater(account.download('https://evil.example/x.zip', file, (_, _) {}),
           throwsA(isA<CatalogException>().having((e) => e.message, 'message', contains("won't send your password"))));
       await dir.delete(recursive: true);

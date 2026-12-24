@@ -101,16 +101,14 @@ class HelpScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('Reading commands'))),
       body: ScrollingPage(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          for (final (title, items) in _sections) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 20, bottom: 4),
-              child: Semantics(header: true, child: Text(title, style: theme.textTheme.titleLarge)),
-            ),
-            for (final (name, description) in items)
+          for (final (title, items) in _sections)
+            SettingsGroup(title: title, children: [
+              const SizedBox(height: 6),
+              for (final (name, description) in items)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 // Read as one item: the command name, then what it does.
                 child: MergeSemantics(
                   child: Column(
@@ -122,10 +120,11 @@ class HelpScreen extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
-          const Padding(padding: EdgeInsets.only(top: 24), child: AppVersionText()),
+              const SizedBox(height: 6),
+          ]),
+          const Padding(padding: EdgeInsets.fromLTRB(16, 24, 16, 0), child: AppVersionText()),
           Padding(
-            padding: const EdgeInsets.only(top: 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.info_outline),
               label: Text(t('About AbleRead')),
@@ -134,7 +133,7 @@ class HelpScreen extends StatelessWidget {
           ),
           // Google Play requires a link to the privacy policy inside the app.
           Padding(
-            padding: const EdgeInsets.only(top: 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.privacy_tip_outlined),
               label: Text(t('Privacy policy')),
@@ -144,7 +143,7 @@ class HelpScreen extends StatelessWidget {
           // Tester builds keep a log; copying it lets a tester paste it into a report.
           if (AppLog.enabled)
             Padding(
-              padding: const EdgeInsets.only(top: 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: OutlinedButton.icon(
                 icon: const Icon(Icons.copy),
                 label: Text(t('Copy the app log, for a problem report')),

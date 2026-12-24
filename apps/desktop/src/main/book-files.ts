@@ -1,4 +1,4 @@
-import { BaseContainer, ZipContainer, type Container } from '@ableread/engine';
+import { BaseContainer, BOOK_LIMITS, BookLimitError, ZipContainer, type Container } from '@ableread/engine';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -31,18 +31,26 @@ export class DirectoryContainer extends BaseContainer {
 /** Opens a book from a .epub/.zip file, or from a DAISY ncc.html / .opf inside a book folder. */
 export async function openContainer(file: string): Promise<Container> {
   const ext = path.extname(file).toLowerCase();
-  if (ext === '.epub' || ext === '.ebrl' || ext === '.zip') return ZipContainer.fromBytes(await readFile(file));
+  if (ext === '.epub' || ext === '.ebrl' || ext === '.zip') {
+    const { size } = await stat(file);
+    if (size > BOOK_LIMITS.archiveBytes) throw new BookLimitError(`The book file is too large: ${size} bytes`);
+    return ZipContainer.fromBytes(await readFile(file));
+  }
   return DirectoryContainer.open(path.dirname(file));
 }
 
 /**
  * Keeps the last few files in memory. Audio elements fetch the same file many times
  * (one range request per seek), and inflating it from a zip each time would be slow.
+ * Large files leave sooner: only the latest one may go past `bytes`.
  */
 export class FileCache {
   private readonly entries = new Map<string, Uint8Array>();
 
-  constructor(private readonly size = 4) {}
+  constructor(
+    private readonly size = 4,
+    private readonly bytes = 512 * 1024 * 1024,
+  ) {}
 
   async get(container: Container, file: string): Promise<Uint8Array> {
     const hit = this.entries.get(file);
@@ -53,7 +61,14 @@ export class FileCache {
     }
     const bytes = await container.readBytes(file);
     this.entries.set(file, bytes);
-    if (this.entries.size > this.size) this.entries.delete(this.entries.keys().next().value!);
+    let held = 0;
+    for (const e of this.entries.values()) held += e.length;
+    for (const [oldest, e] of this.entries) {
+      if (this.entries.size <= this.size && held <= this.bytes) break;
+      if (oldest === file) break;
+      this.entries.delete(oldest);
+      held -= e.length;
+    }
     return bytes;
   }
 

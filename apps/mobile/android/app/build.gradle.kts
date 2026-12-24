@@ -7,11 +7,17 @@ plugins {
 }
 
 // Release signing: android/key.properties and the keystore it names stay on the build PC,
-// out of git. Without them, release builds fall back to the debug key.
+// out of git. Without them a release build stops: it is never signed with the debug key, which
+// anyone has. (Debug and profile builds, the "AbleRead test" app, don't need them.)
 val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+/** What release signing lacks, by name only: the values never go in a build log. */
+val missingSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .filter { keyProperties.getProperty(it).isNullOrBlank() }
+    .ifEmpty { listOf("the keystore file").filterNot { file(keyProperties.getProperty("storeFile")).isFile } }
 
 android {
     namespace = "org.saksham.ableread"
@@ -40,7 +46,7 @@ android {
     }
 
     signingConfigs {
-        if (keyProperties.containsKey("storeFile")) {
+        if (missingSigning.isEmpty()) {
             create("release") {
                 storeFile = file(keyProperties.getProperty("storeFile"))
                 storePassword = keyProperties.getProperty("storePassword")
@@ -52,7 +58,8 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Null without the keys: see the check at the end of this file.
+            signingConfig = signingConfigs.findByName("release")
         }
         // flutter build apk --profile: "AbleRead test", an app of its own for trying changes on a
         // phone. It installs beside the real AbleRead and has its own books and settings.
@@ -70,4 +77,16 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Before anything of a release is built, whether as an APK or for the Play Store.
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val missing = missingSigning
+    doFirst {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "A release build needs the release signing key. Missing from android/key.properties: ${missing.joinToString()}.",
+            )
+        }
+    }
 }

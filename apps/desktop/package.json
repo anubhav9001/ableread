@@ -36,6 +36,7 @@
     "files": [
       "dist/**/*",
       "!dist/**/*.map",
+      "!dist/user-guide.epub",
       "package.json"
     ],
     "win": {
@@ -78,6 +79,10 @@
       {
         "from": "samples/sample-daisy202.zip",
         "to": "samples/sample-daisy202.zip"
+      },
+      {
+        "from": "dist/user-guide.epub",
+        "to": "user-guide.epub"
       },
       {
         "from": "vendor/nvda/${arch}",

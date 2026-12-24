@@ -190,6 +190,12 @@ function tableMarkup(table: Element): string {
       const alt = clean(el.getAttribute('alt') ?? el.getAttribute('aria-label'));
       return alt ? `[${escapeHtml(alt)}]` : '';
     }
+    // An equation: its words for screen readers, and drawn for the eye. (Its bare text loses the powers
+    // and fractions: 2 squared was "22".)
+    if (tag === 'math') {
+      const words = el.getAttribute('data-speech') || mathDescription(el) || mathSymbols(el);
+      return `<span class="visually-hidden">${escapeHtml(words)}</span><span aria-hidden="true">${safeMathMarkup(el)}</span>`;
+    }
     const inner = Array.from(el.childNodes).map(walk).join('');
     if (!TABLE_TAGS.has(tag)) return inner;
     const attributes = TABLE_ATTRIBUTES.filter((a) => /^[a-z0-9 -]{1,20}$/i.test(el.getAttribute(a) ?? ''))

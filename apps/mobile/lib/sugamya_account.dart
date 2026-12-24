@@ -10,6 +10,7 @@ import 'app_log.dart';
 import 'i18n.dart';
 import 'opds.dart';
 import 'sugamya.dart';
+import 'unpack_book.dart';
 
 // The reader's Sugamya Pustakalaya account: sign-in, download requests and downloads.
 // Mirrors the account part of packages/engine/src/sugamya.ts and the desktop's
@@ -498,7 +499,9 @@ class SugamyaAccount {
   }
 
   /// Downloads a ready book to [file], reporting progress (bytes so far, and the total or 0 when unknown).
-  Future<void> download(String url, File file, void Function(int received, int total) progress) async {
+  /// Throws [DownloadCancelled] when [cancel] is used.
+  Future<void> download(String url, File file, void Function(int received, int total) progress, [DownloadCancel? cancel]) async {
+    cancel ??= DownloadCancel();
     final link = _local && url.startsWith('$_base/')
         ? SugamyaDownloadLink(url: Uri.parse(url), shape: 'test server')
         : sugamyaDownloadLink(url);
@@ -507,11 +510,18 @@ class SugamyaAccount {
       throw CatalogException(link.problem!);
     }
     AppLog.info('sugamya', 'Download link: ${link.shape}');
-    final request = await _http.getUrl(link.url!);
-    request.headers.set(HttpHeaders.authorizationHeader, _authorization());
+    final authorization = _authorization();
+    Future<HttpClientResponse> ask() async {
+      final request = await _http.getUrl(link.url!);
+      request.headers.set(HttpHeaders.authorizationHeader, authorization);
+      return request.close().timeout(const Duration(seconds: 60));
+    }
+
     final HttpClientResponse response;
     try {
-      response = await request.close().timeout(const Duration(seconds: 60));
+      response = await cancel.answer(ask());
+    } on DownloadCancelled {
+      rethrow;
     } on Object {
       throw CatalogException(t('Could not reach Sugamya Pustakalaya. Check the internet connection and try again.'));
     }
@@ -523,18 +533,25 @@ class SugamyaAccount {
           : sugamyaAccountProblem('download', response.statusCode));
     }
     final total = response.contentLength;
+    const most = BookLimits();
     var received = 0;
     final sink = file.openWrite();
     try {
-      await for (final chunk in response) {
+      await cancel.read(response, (chunk) {
         received += chunk.length;
+        if (total > most.archiveBytes || received > most.archiveBytes) throw const BookLimitException('download');
         sink.add(chunk);
         progress(received, total > 0 ? total : 0);
-      }
+      });
       await sink.close();
     } catch (e) {
       await sink.close();
       if (await file.exists()) await file.delete();
+      if (e is DownloadCancelled) {
+        AppLog.info('sugamya', 'Download cancelled by the reader after $received bytes.');
+        rethrow;
+      }
+      if (e is BookLimitException) throw CatalogException(t('This book is too large for AbleRead to open safely.'));
       AppLog.info('sugamya', 'Download interrupted after $received bytes.');
       throw CatalogException(t('The download was interrupted. Check the internet connection and try again.'));
     }

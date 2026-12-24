@@ -8,7 +8,7 @@ import 'models.dart';
 
 /// Request/reply link to the reader page in the WebView (web/src/reader.ts).
 class ReaderBridge {
-  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture, this.onAnswers, this.onGesture}) {
+  ReaderBridge({required this.onLink, required this.onPlace, this.onPicture, this.onAnswers, this.onGesture, this.onTable}) {
     controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('ReaderChannel', onMessageReceived: _onMessage)
@@ -28,6 +28,8 @@ class ReaderBridge {
 
   /// A picture in the text was tapped: its address and description, to show it enlarged.
   final void Function(String src, String alt)? onPicture;
+  /// A table was opened from its line in screen reader mode, or closed again.
+  final void Function(bool open)? onTable;
 
   /// The reader answered in the book's exercises: field keys to their new answers (lib/answers.dart).
   final void Function(Map<String, Object?> changes)? onAnswers;
@@ -79,6 +81,8 @@ class ReaderBridge {
         onPicture?.call(msg['src'] as String, msg['alt'] as String? ?? '');
       case 'answers':
         onAnswers?.call((msg['changes'] as Map).cast<String, Object?>());
+      case 'table':
+        onTable?.call(msg['open'] == true);
       case 'gesture':
         onGesture?.call(msg['gesture'] as String);
     }

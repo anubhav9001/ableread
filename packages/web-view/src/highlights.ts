@@ -71,7 +71,9 @@ class TextMap {
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const node = n as Text;
       // A new paragraph (or heading, list item, cell) is a new word, even with no space between them in the markup.
-      const own = node.parentElement?.closest(`${BLOCKS}, div, section`) ?? null;
+      // The app's own words between a table's cells are not the book's (table-text.ts).
+      if (node.parentElement?.closest('[data-app]')) continue;
+      const own = node.parentElement?.closest(`${BLOCKS}, div, section, [data-block]`) ?? null;
       if (block !== undefined && own !== block && !space) {
         parts.push(' ');
         length++;
@@ -174,6 +176,12 @@ class TextMap {
   }
 }
 
+/** The blocks as numbered in every view: screen reader mode writes the numbers on them. */
+function blocksOf(root: Element): HTMLElement[] {
+  const numbered = Array.from(root.querySelectorAll<HTMLElement>('[data-block]'));
+  return numbered.length ? numbered : innermostBlocks(root);
+}
+
 /** Where each of the blocks starts in a map's text. */
 function blockStarts(map: TextMap, blocks: readonly Element[]): number[] {
   return blocks.map((b) => {
@@ -192,7 +200,7 @@ export function anchorFromRange(range: Range, root: Element, docPath: string): T
   while (start < end && map.text[start] === ' ') start++;
   while (end > start && map.text[end - 1] === ' ') end--;
   if (end <= start) return undefined;
-  const blocks = innermostBlocks(root);
+  const blocks = blocksOf(root);
   const starts = blockStarts(map, blocks);
   let block = 0;
   for (let i = 0; i < starts.length; i++) if (starts[i]! <= start) block = i;
@@ -202,7 +210,7 @@ export function anchorFromRange(range: Range, root: Element, docPath: string): T
 /** The page range of an anchor in the shown document, or undefined if its words are not there. */
 export function rangeOfAnchor(anchor: TextAnchor, root: Element): Range | undefined {
   const map = new TextMap(root);
-  const blocks = innermostBlocks(root);
+  const blocks = blocksOf(root);
   const starts = blockStarts(map, blocks);
   const near = (starts[Math.min(anchor.block, starts.length - 1)] ?? 0) + anchor.offset;
   const found = findText(map.text, anchor.text, near);
@@ -237,7 +245,7 @@ export function markRange(range: Range, highlight: Pick<Highlight, 'id' | 'colou
     if (to <= from || !text.data.slice(from, to).trim()) continue;
     // Text in places a mark can't go (a table's rows, a list's items) is left as it is.
     const parent = text.parentElement;
-    if (!parent || /^(table|thead|tbody|tfoot|tr|ul|ol|dl|select|math)$/i.test(parent.localName)) continue;
+    if (!parent || parent.closest('[data-app]') || /^(table|thead|tbody|tfoot|tr|ul|ol|dl|select|math)$/i.test(parent.localName)) continue;
     if (from > 0) {
       text = text.splitText(from);
       to -= from;

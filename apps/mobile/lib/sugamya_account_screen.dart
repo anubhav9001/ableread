@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'app_theme.dart';
 import 'app_log.dart';
 import 'download_progress.dart';
 import 'book_store.dart';
+import 'my_books.dart';
 import 'i18n.dart';
 import 'opds.dart';
 import 'result_card.dart';
@@ -161,6 +163,7 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
   SugamyaAccountInfo? _account;
   bool _loaded = false;
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
 
   @override
@@ -257,11 +260,23 @@ class _SugamyaSignInScreenState extends State<SugamyaSignInScreen> {
                     TextField(
                       controller: _password,
                       focusNode: _passwordFocus,
-                      obscureText: true,
+                      obscureText: !_showPassword,
+                      // Shown, it is still a password: nothing to correct or suggest.
+                      autocorrect: false,
+                      enableSuggestions: false,
                       autofillHints: const [AutofillHints.password],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _busy ? null : _signIn(),
-                      decoration: InputDecoration(label: FieldLabel(t('Password'), controller: _password), errorText: _error, errorMaxLines: 4),
+                      decoration: InputDecoration(
+                        label: FieldLabel(t('Password'), controller: _password),
+                        errorText: _error,
+                        errorMaxLines: 4,
+                        suffixIcon: IconButton(
+                          tooltip: _showPassword ? t('Hide password') : t('Show password'),
+                          icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                          onPressed: () => setState(() => _showPassword = !_showPassword),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     FilledButton(onPressed: _busy ? null : _signIn, child: Text(_busy ? t('Signing in…') : t('Sign in'))),
@@ -302,6 +317,9 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
 
   /// Bytes so far and the whole size (0 when unknown) of the download under way, or null.
   (int, int)? _progress;
+
+  /// Stops the download under way.
+  DownloadCancel _cancel = DownloadCancel();
 
   @override
   void initState() {
@@ -353,6 +371,11 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
   void dispose() {
     _announcer.dispose();
     super.dispose();
+  }
+
+  /// After waiting for a book just asked for (see [SugamyaRequestsScreen.waitFor]) the list isn't there yet.
+  void _loadIfNeeded() {
+    if (_requests == null && _error == null) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -492,6 +515,16 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
 
   Future<void> _download(SugamyaRequest r) async {
     if (_downloading.isNotEmpty) return;
+    final asked = (title: r.title, key: r.format);
+    final mine = widget.services.store.downloaded('sugamya', asked);
+    final choice = mine == null ? null : await askAboutCopy(context, mine, download: true);
+    if (!mounted) return;
+    if (choice == CopyChoice.cancel) return _loadIfNeeded();
+    if (choice == CopyChoice.open) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return widget.services.onBook(mine!);
+    }
+    final cancel = _cancel = DownloadCancel();
     setState(() {
       _downloading = r.title;
       _progress = (0, 0);
@@ -520,10 +553,12 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
           said = now;
           _announcer.say(context, done ? t('{title}: downloaded. Opening it.', {'title': r.title}) : downloadProgressText(received, total));
         }
-      });
+      }, cancel);
+      cancel.check();
       if (mounted) setState(() => _progress = null);
       // The title as the library gives it ("Business study NCERT 11th"), not the file's name.
-      final book = await widget.services.store.import(file.path, '${r.title}.zip', source: 'sugamya');
+      final book = await widget.services.store.import(file.path, '${r.title}.zip',
+          source: 'sugamya', asked: asked, onCopy: choice == null ? (mine) => askAboutCopy(context, mine) : null);
       if (!mounted) return;
       final got = book.wrappedName;
       if (got != null && sugamyaTitlesDiffer(r.title, got)) {
@@ -540,6 +575,12 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
         _downloading = '';
         _progress = null;
       });
+      _loadIfNeeded();
+      if (e is AddCancelled) return;
+      if (e is DownloadCancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('{title}: download cancelled.', {'title': r.title}))));
+        return;
+      }
       _announcer.say(context, t('Download failed. {error}', {'error': _message(e)}));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Download failed. {error}', {'error': _message(e)}))));
     } finally {
@@ -557,7 +598,7 @@ class _SugamyaRequestsScreenState extends State<SugamyaRequestsScreen> {
       ),
       bottomNavigationBar: SugamyaBottom(children: [
         if (_progress case (final received, final total))
-          DownloadProgressBar(title: _downloading, received: received, total: total),
+          DownloadProgressBar(title: _downloading, received: received, total: total, onCancel: _cancel.cancel),
         AnnouncementRegion(announcer: _announcer),
       ]),
       body: _error != null

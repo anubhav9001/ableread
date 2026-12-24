@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { BookInfo, BookSource, LibraryEntry, LibraryPatch } from '../shared/api';
+import type { AskedBook, BookInfo, BookSource, LibraryEntry, LibraryPatch } from '../shared/api';
 
 interface StoredEntry {
   id: string;
@@ -15,6 +15,12 @@ interface StoredEntry {
   lastOpened: number;
   /** Where the book came from; missing for books listed before this was kept. */
   source?: BookSource;
+  /** What it was called in the library it was downloaded from. */
+  asked?: AskedBook;
+  /** The book's own identifier; missing for books not opened since AbleRead kept this. */
+  identifier?: string;
+  /** Has recorded narration, so an audio copy is told from a text copy. */
+  narrated?: boolean;
   tags?: string[];
   finished?: boolean;
   /** How far through the book the reader is, 0 to 100; missing until the book is next read. */
@@ -30,6 +36,12 @@ interface StoredEntry {
 
 /** Metadata names that describe a book's accessibility. */
 const ACCESSIBILITY = /^(schema:access|a11y:|dcterms:conformsTo$|conformsTo$)/i;
+
+const norm = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+/** True unless both are known and differ. */
+const mayEqual = <T>(a: T | undefined, b: T | undefined) => a === undefined || b === undefined || a === b;
+/** The words of the names, in any order: "Austen, Jane" is "Jane Austen". */
+const names = (authors: string[]) => new Set(authors.flatMap((a) => a.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? []));
 
 /** A cover thumbnail, made by the caller (Electron's nativeImage lives in main.ts). */
 export type CoverMaker = (bytes: Uint8Array) => Uint8Array | undefined;
@@ -104,6 +116,7 @@ export class Library {
     source?: BookSource,
     cover?: () => Promise<Uint8Array | undefined>,
     makeCover?: CoverMaker,
+    asked?: AskedBook,
   ): Promise<string> {
     await this.load();
     const now = Date.now();
@@ -121,6 +134,9 @@ export class Library {
     entry.title = info.metadata.title || path.basename(file);
     entry.authors = info.metadata.authors;
     entry.format = info.format;
+    entry.identifier = info.metadata.identifier;
+    entry.narrated = info.narration.length > 0;
+    entry.asked = asked ?? entry.asked;
     entry.lastOpened = now;
     // Books listed before sources were kept: one the app didn't download came from this computer.
     entry.source = source ?? entry.source ?? (entry.downloaded ? undefined : 'device');
@@ -145,6 +161,49 @@ export class Library {
     }
     await this.save();
     return entry.id;
+  }
+
+  /**
+   * The book in the list that `file` is another copy of: the same title, authors, format and identifier.
+   * When that one's file is gone (the book was moved or renamed), its entry gets this file instead,
+   * keeping its tags and how far it was read.
+   */
+  async copyOf(file: string, info: Pick<BookInfo, 'metadata' | 'format' | 'narration'>): Promise<{ title: string; file: string } | undefined> {
+    await this.load();
+    const title = norm(info.metadata.title ?? '');
+    if (!title || this.entries.some((e) => e.file === file)) return undefined;
+    const same = this.entries.filter(
+      (e) =>
+        norm(e.title) === title &&
+        e.format === info.format &&
+        norm(e.authors.join()) === norm(info.metadata.authors.join()) &&
+        mayEqual(e.identifier, info.metadata.identifier) &&
+        mayEqual(e.narrated, info.narration.length > 0),
+    );
+    const mine = same.find((e) => existsSync(e.file));
+    if (mine) return { title: mine.title, file: mine.file };
+    if (same[0]) {
+      same[0].file = file;
+      same[0].downloaded = path.dirname(file) === this.booksDir;
+      await this.save();
+    }
+    return undefined;
+  }
+
+  /** The book downloaded from this library before, if it is still here. */
+  async downloaded(source: BookSource, asked: AskedBook): Promise<{ title: string; file: string } | undefined> {
+    await this.load();
+    const title = norm(asked.title);
+    const mine = this.entries.find((e) => {
+      if (e.source !== source || !existsSync(e.file)) return false;
+      if (e.asked) return norm(e.asked.title) === title && norm(e.asked.key) === norm(asked.key);
+      // Downloaded before AbleRead kept what was asked for: the book's own title, and what else is known.
+      if (norm(e.title) !== title) return false;
+      if (source === 'sugamya') return e.format.slice(0, 4) === norm(asked.key).slice(0, 4);
+      const [theirs, ours] = [names(asked.authors ?? []), names(e.authors)];
+      return !theirs.size || !ours.size || [...theirs].some((n) => ours.has(n));
+    });
+    return mine && { title: mine.title, file: mine.file };
   }
 
   /** Most recently read first. */

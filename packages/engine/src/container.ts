@@ -1,4 +1,5 @@
-import { unzipSync } from 'fflate';
+import { BOOK_LIMITS, checkFileSize, type BookLimits } from './limits.js';
+import { listZip, unpackEntry, type ZipEntry } from './zip.js';
 
 /**
  * Read-only access to the files of a book. Hosts provide their own implementation
@@ -44,6 +45,9 @@ export abstract class BaseContainer implements Container {
   async readBytes(path: string): Promise<Uint8Array> {
     const real = this.resolve(path);
     if (real === undefined) throw new Error(`File not found in book: ${path}`);
+    // Before reading it where the size is known, so a huge file never reaches memory.
+    const size = await this.storedSize(real);
+    if (size !== undefined) checkFileSize(real, size);
     return this.readStored(real);
   }
 
@@ -76,33 +80,32 @@ export class MemoryContainer extends BaseContainer {
   }
 }
 
-/** A zipped book held in memory. Entries are inflated one at a time, on demand. */
+/**
+ * A zipped book held in memory. Entries are inflated one at a time, on demand, within the
+ * limits in limits.ts: a book is not trusted to say how large it is.
+ */
 export class ZipContainer extends BaseContainer {
+  /** While the book is being opened: when to give up (Date.now()). See openPublication. */
+  openBy: number | undefined;
+
   private constructor(
     private readonly data: Uint8Array,
-    private readonly sizes: ReadonlyMap<string, number>,
+    private readonly entries: ReadonlyMap<string, ZipEntry>,
+    private readonly limits: BookLimits,
   ) {
-    super([...sizes.keys()]);
+    super([...entries.keys()]);
   }
 
-  static fromBytes(data: Uint8Array): ZipContainer {
-    const sizes = new Map<string, number>();
-    unzipSync(data, {
-      filter: (file) => {
-        if (!file.name.endsWith('/')) sizes.set(file.name, file.originalSize);
-        return false;
-      },
-    });
-    return new ZipContainer(data, sizes);
+  static fromBytes(data: Uint8Array, limits: BookLimits = BOOK_LIMITS): ZipContainer {
+    return new ZipContainer(data, listZip(data, limits), limits);
   }
 
   protected async readStored(path: string): Promise<Uint8Array> {
-    const out = unzipSync(this.data, { filter: (file) => file.name === path });
-    return out[path]!;
+    return unpackEntry(this.data, this.entries.get(path)!, Math.min(this.openBy ?? Infinity, Date.now() + this.limits.fileMs));
   }
 
   protected async storedSize(path: string): Promise<number | undefined> {
-    return this.sizes.get(path);
+    return this.entries.get(path)?.size;
   }
 }
 

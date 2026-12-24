@@ -19,6 +19,9 @@ import { prepareAnswerFields } from './answers.js';
 
 /** Elements read as one unit by the device voice, and stepped through as "phrases" in text mode. */
 export const BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,th,td,figcaption,caption,blockquote,pre,aside,div.dtb-line';
+const INLINE_IDS = ['span', 'b', 'i', 'em', 'strong', 'u', 's', 'sub', 'sup', 'small', 'big', 'font', 'cite', 'code', 'abbr', 'q', 'bdi', 'bdo']
+  .map((t) => `${t}[id]`)
+  .join(',');
 export const PAGE_MARKERS =
   '[role="doc-pagebreak"],[epub\\:type~="pagebreak"],[*|type~="pagebreak"],.page-normal,.page-front,.page-special,.pagenum,.dtb-pagenum';
 /**
@@ -119,8 +122,12 @@ export class DocumentView {
     private readonly el: HTMLElement,
     private readonly url: (path: string) => string,
     onLink: (target: TextRef) => void,
+    /** Where taps are heard: the phone app gives the page itself (see reader.ts, onTextClick). */
+    clicks: EventTarget = el,
+    /** For the phone app: ids inside paragraphs are kept out of the page (see quietIds). */
+    private readonly quiet = false,
   ) {
-    el.addEventListener('click', (event) => {
+    clicks.addEventListener('click', (event) => {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-book-href]');
       if (!link || !this.currentPath) return;
       event.preventDefault();
@@ -137,6 +144,7 @@ export class DocumentView {
     this.sanitize(body, path);
 
     this.el.replaceChildren(...Array.from(body.childNodes, (n) => document.importNode(n, true)));
+    this.quietIds();
     this.el.lang = this.lang;
     this.el.dir = this.dir;
     this.el.scrollTop = 0;
@@ -148,13 +156,14 @@ export class DocumentView {
 
   clear(): void {
     this.el.replaceChildren();
+    this.inline.clear();
     this.currentPath = undefined;
     this.current = undefined;
   }
 
   /** Highlights the element with this id (the phrase being read). */
   highlight(fragment: string | undefined): HTMLElement | undefined {
-    const target = fragment ? (this.el.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ?? undefined) : undefined;
+    const target = fragment ? this.element(fragment) : undefined;
     this.highlightElement(target);
     return target;
   }
@@ -182,7 +191,25 @@ export class DocumentView {
 
   /** The element with this id in the document. */
   element(fragment: string): HTMLElement | undefined {
-    return this.el.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ?? undefined;
+    return this.inline.get(fragment) ?? this.el.querySelector<HTMLElement>(`#${CSS.escape(fragment)}`) ?? undefined;
+  }
+
+  /** What had each id that quietIds took off. */
+  private inline = new Map<string, HTMLElement>();
+
+  /**
+   * Books with recorded sentences give each one an id, and Chrome makes an item of its own of
+   * anything with an id: TalkBack read a paragraph, and then every sentence in it again. The ids
+   * move to data-id, which Chrome takes no notice of, so a paragraph is one item.
+   */
+  private quietIds(): void {
+    this.inline.clear();
+    if (!this.quiet) return;
+    for (const el of Array.from(this.el.querySelectorAll<HTMLElement>(INLINE_IDS))) {
+      if (!this.inline.has(el.id)) this.inline.set(el.id, el);
+      el.dataset.id = el.id;
+      el.removeAttribute('id');
+    }
   }
 
   pageMarkers(): HTMLElement[] {

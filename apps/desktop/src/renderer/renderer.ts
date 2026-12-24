@@ -68,6 +68,7 @@ import { Bookmarks, type Spot } from './bookmarks';
 import { Highlights, type HighlightTarget } from './highlights';
 import { CatalogBrowser } from './catalog-browser';
 import { DownloadProgress } from './download-progress';
+import { needsWords } from './search-button';
 import { SugamyaBrowser } from './sugamya-browser';
 import { bookCover } from './book-cover';
 import { LibraryView } from './library-view';
@@ -79,7 +80,7 @@ import { log } from './log';
 import { PlainReader } from './plain-reader';
 import { RecordedPlayer } from './recorded-player';
 import { SpeechPlayer } from './speech-player';
-import { bookInfoSections, showInfo, type InfoSection } from './info-dialog';
+import { bookInfoSections, showInfo, type InfoBook, type InfoSection } from './info-dialog';
 import { DisplaySettingsView } from './display-settings';
 import { keepSaved } from './keep-saved';
 import { usePictureViewer } from './picture-viewer';
@@ -305,7 +306,7 @@ ui.home.addEventListener('keydown', (e) => {
 
 // One progress bar in the online library window, for downloads from either library.
 const downloadProgress = new DownloadProgress(
-  { box: $('ui-download'), label: $('ui-download-label'), bar: $<HTMLProgressElement>('ui-download-bar') },
+  { box: $('ui-download'), label: $('ui-download-label'), bar: $<HTMLProgressElement>('ui-download-bar'), cancel: $('ui-download-cancel') },
   window.reader,
 );
 const catalogs = new CatalogBrowser(
@@ -340,6 +341,8 @@ const sugamya = new SugamyaBrowser(
   (info, note) => openBook(info, note),
   downloadProgress,
 );
+
+needsWords($<HTMLInputElement>('ui-catalog-input'), $<HTMLButtonElement>('ui-catalog-go'));
 
 // Online libraries: one window, with a choice of library that is remembered.
 const libraryChoice = $<HTMLSelectElement>('ui-catalog-library');
@@ -475,6 +478,8 @@ function showMath(html: string, words: string): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
   const body = $('ui-table-body');
   body.setAttribute('aria-roledescription', t('equation window'));
+  $('ui-table-help').hidden = true;
+  $('ui-math-help').hidden = false;
   const said = document.createElement('p');
   said.className = 'ui-math-words';
   said.tabIndex = 0;
@@ -497,6 +502,8 @@ function showMath(html: string, words: string): void {
 function showTable(html: string, caption: string, rows: number): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
   $('ui-table-body').setAttribute('aria-roledescription', t('table window'));
+  $('ui-table-help').hidden = false;
+  $('ui-math-help').hidden = true;
   const template = document.createElement('template');
   template.innerHTML = html;
   const body = $('ui-table-body');
@@ -1185,6 +1192,15 @@ async function showPlaying(): Promise<void> {
   if (book === opened) $('ui-playing-cover').replaceChildren(bookCover({ title, author: opened.metadata.authors?.join(', '), picture }, true));
 }
 
+/** The open book as it is shown at the top of Book information and Where am I. */
+async function infoBook(): Promise<InfoBook | undefined> {
+  if (!book) return undefined;
+  const opened = book;
+  const title = opened.metadata.title || ui.title.textContent || '';
+  const picture = (await window.reader.listLibrary().catch(() => [])).find((b) => b.id === opened.libraryId)?.cover;
+  return { title, author: opened.metadata.authors.join(', '), picture };
+}
+
 function textDocuments(): Resource[] {
   return (book?.readingOrder ?? []).filter((r) => /html|xml|dtbook/i.test(r.mediaType));
 }
@@ -1329,7 +1345,11 @@ async function followElement(el: Element | undefined): Promise<void> {
   setPlace(block);
   // Recorded narration plays from a clip: start it at this paragraph's first clip.
   const clip = usesClips() ? clipFor(block) : undefined;
-  if (clip !== undefined) clipIndex = clip;
+  if (clip === undefined || clip === clipIndex) return;
+  clipIndex = clip;
+  recorded?.moveTo(clip);
+  updateNow();
+  savePosition();
 }
 
 /** The first narration clip of a paragraph in the chapter on screen. */
@@ -1588,11 +1608,14 @@ function onPlayState(playing: boolean): void {
   setButton(ui.play, playing ? t('Pause') : t('Play'), playing ? 'pause' : 'play');
 }
 
+/** Done once the text of the latest clip is on screen and is the place. */
+let clipShown: Promise<unknown> = Promise.resolve();
+
 function onClip(index: number): void {
   clipIndex = index;
   if (mode === 'textAudio') {
     const text = textForClip(index);
-    if (text) void showText(text, false);
+    if (text) clipShown = showText(text, false);
   }
   updateNow();
   savePosition();
@@ -1643,13 +1666,25 @@ async function onSpeechFinished(): Promise<void> {
 // ---- navigation ---------------------------------------------------------------------
 
 /**
+ * Moves the narration to a clip and waits for its text. Focusing the text any sooner focuses the
+ * old paragraph, which takes the narration back there (followElement). False if the reader has
+ * moved on meanwhile.
+ */
+async function seekClip(index: number): Promise<boolean> {
+  recorded?.seek(index);
+  await clipShown;
+  return isPlaying() || clipIndex === index;
+}
+
+/**
  * Goes to a contents entry, page or section. `focus` moves the keyboard to the text there; by
  * default only when not reading aloud (the contents always do: the reader chose where to go).
  */
 async function goToNav(item: { label: string; target: TextRef; clipIndex?: number }, focus = !isPlaying()): Promise<void> {
   if (usesClips() && item.clipIndex !== undefined) {
-    recorded?.seek(item.clipIndex);
+    const arrived = seekClip(item.clipIndex);
     if (!isPlaying()) announce(item.label);
+    if (!(await arrived)) return;
     placeCaret();
     if (focus && mode !== 'audio') focusPlace();
     return;
@@ -1883,7 +1918,7 @@ async function stepOut(): Promise<void> {
   }
   if (usesClips()) {
     const clip = clipFor(after);
-    if (clip !== undefined) recorded?.seek(clip);
+    if (clip !== undefined && !(await seekClip(clip))) return;
   } else {
     syncSpeech();
     speech.jump(blockIndexFor(speech.elements, after));
@@ -2522,7 +2557,7 @@ async function finishSlide(): Promise<void> {
   const to = slidingTo;
   if (!to || !book) return;
   if ('page' in to) {
-    recorded?.seek(to.page.clipIndex!);
+    await seekClip(to.page.clipIndex!);
     placeCaret();
   } else await goToFraction(Math.min(to.percent / 100, 0.9999));
   // Not if the reader has moved it again meanwhile.
@@ -2604,7 +2639,7 @@ async function toggleBraillePrint(): Promise<void> {
 
 function whereAmI(): void {
   if (!book) return announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
-  showInfo($<HTMLDialogElement>('ui-info'), t('Where am I?'), whereAmISections());
+  showInfo($<HTMLDialogElement>('ui-info'), t('Where am I?'), whereAmISections(), infoBook(), percentThrough());
 }
 
 /** Where am I: the place in the book, how reading is set up, and how long this book has been read. */
@@ -2781,6 +2816,17 @@ function stepRate(direction: 1 | -1): void {
 
 function showHelp(): void {
   const dialog = $<HTMLDialogElement>('ui-help');
+  if (!dialog.dataset.wired) {
+    dialog.dataset.wired = '1';
+    dialog.addEventListener('click', (e) => {
+      const to = (e.target as HTMLElement).closest<HTMLElement>('[data-help]')?.dataset.help;
+      if (to) $(to).focus();
+    });
+    $('ui-help-guide').addEventListener('click', () => {
+      dialog.close();
+      handle('user-guide');
+    });
+  }
   openDialog(dialog, () => $('ui-help-title'));
 }
 
@@ -2844,6 +2890,11 @@ async function openSample(): Promise<void> {
   if (info) await openBook(info);
 }
 
+async function openUserGuide(): Promise<void> {
+  const info = await window.reader.openUserGuide();
+  if (info) await openBook(info);
+}
+
 function handle(command: Command): void {
   log(`Command: ${command}`);
   if (command.startsWith('level-')) return setHeadingDepth(Number(command.slice(6)));
@@ -2853,6 +2904,7 @@ function handle(command: Command): void {
   if (command === 'close-book') return void closeBook();
   if (command === 'catalogs') return openLibrary();
   if (command === 'help') return showHelp();
+  if (command === 'user-guide') return void openUserGuide();
   if (command === 'about') return void showAbout();
   if (command === 'sr-mode') return void toggleScreenReaderMode();
   if (command === 'braille-print') return void toggleBraillePrint();
@@ -2930,7 +2982,7 @@ function handle(command: Command): void {
       return whereAmI();
     case 'book-info':
       return book
-        ? showInfo($<HTMLDialogElement>('ui-info'), t('Book information: {title}', { title: book.metadata.title || ui.title.textContent || '' }), bookInfoSections(book, spokenDuration))
+        ? showInfo($<HTMLDialogElement>('ui-info'), t('Book information: {title}', { title: book.metadata.title || ui.title.textContent || '' }), bookInfoSections(book, spokenDuration), infoBook())
         : announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
   }
 }
@@ -3169,8 +3221,9 @@ $('ui-contents').addEventListener('click', () => handle('focus-toc'));
 $('ui-bookmarks').addEventListener('click', () => handle('bookmarks'));
 $('ui-highlights').addEventListener('click', () => handle('highlights'));
 $('ui-help-button').addEventListener('click', () => handle('help'));
+$('ui-sr-off').addEventListener('click', () => handle('sr-mode'));
 $('ui-display').addEventListener('click', () => {
-  showSettingsTab(1);
+  showSettingsTab(2);
   showSettings();
 });
 ui.play.addEventListener('click', () => handle('toggle-play'));

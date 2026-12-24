@@ -6,6 +6,8 @@ Guides for people using and testing AbleRead, Saksham's accessible reading app f
 
 - [Getting started on Android](android-guide.md): install the app, add books, read and listen.
 - [Getting started on Windows](windows-guide.md): install the app, add books, read and listen.
+- [Help for Windows](help/windows.md): every feature, when to use it, and its shortcut, in chapters.
+- [Help for Android](help/android.md): every feature, when to use it, and where to find it, in chapters.
 - [Keyboard shortcuts (Windows)](keyboard-shortcuts.md)
 - [Frequently asked questions](faq.md)
 - [Testing guide](testing-guide.md): what to try and how to report what you find.

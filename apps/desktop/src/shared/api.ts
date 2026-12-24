@@ -60,6 +60,7 @@ export const COMMANDS = [
   'braille-print',
   'settings',
   'help',
+  'user-guide',
   'about',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -67,6 +68,14 @@ export type Command = (typeof COMMANDS)[number];
 export interface ModeState {
   mode: 'text' | 'audio' | 'textAudio';
   available: { text: boolean; audio: boolean; textAudio: boolean };
+}
+
+/** A book as an online library lists it, to know it again in My books. */
+export interface AskedBook {
+  title: string;
+  /** What tells its copies apart: the format on Sugamya Pustakalaya, the book's address elsewhere. */
+  key: string;
+  authors?: string[];
 }
 
 /** One book in "My books". */
@@ -128,6 +137,8 @@ export interface ReaderApi {
   openBookDialog(): Promise<BookInfo | null>;
   /** Opens the sample book that comes with AbleRead (text and recorded audio). */
   openSampleBook(): Promise<BookInfo | null>;
+  /** Opens the user guide that comes with AbleRead; it is not listed in My books. */
+  openUserGuide(): Promise<BookInfo | null>;
   /** The app's language: the reader's choice ("auto" follows Windows), the one in use, and the choices (issue #27). */
   getLanguage(): Promise<LanguageInfo>;
   /** Changes the app's language; the menus change at once, and the window applies the answer. */
@@ -153,13 +164,20 @@ export interface ReaderApi {
     contact(): Promise<'sms' | 'email' | 'both' | null>;
     /** Changes it; resolves to the library's reply. */
     setContact(contact: 'sms' | 'email' | 'both'): Promise<string>;
-    /** Downloads a ready book into My books and opens it. */
-    download(url: string, title: string): Promise<BookInfo>;
+    /** Downloads a ready book into My books and opens it; null when the reader cancelled it. */
+    download(url: string, asked: AskedBook): Promise<BookInfo | null>;
     /** Opens the library's website (sign-in help) in the browser. */
     openWebsite(url: string): void;
   };
-  /** Downloads a book from a catalogue into the app's books folder and opens it. */
-  downloadBook(url: string, title: string): Promise<BookInfo>;
+  /** Downloads a book from a catalogue into the app's books folder and opens it; null when the reader cancelled it. */
+  downloadBook(url: string, asked: AskedBook): Promise<BookInfo | null>;
+  /**
+   * Before a download: when My books has this library book, asks the reader what to do. Gives their own
+   * copy, opened, or whether to go on with the download.
+   */
+  askAboutCopy(source: BookSource, asked: AskedBook): Promise<BookInfo | 'download' | 'cancel'>;
+  /** Stops the download under way (either library), and deletes what had come. */
+  cancelDownload(): void;
   /** Progress of a book download (either library): bytes so far, and the total or 0 when unknown. */
   onDownloadProgress(listener: (received: number, total: number) => void): void;
   /** "My books", most recently read first. */

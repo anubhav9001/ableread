@@ -101,3 +101,74 @@ body {
 .ebraille #text {
   font-family: 'Noto Sans Symbols 2', 'Noto Sans Symbols', sans-serif;
 }
+
+/* Tables in screen reader mode: a line that opens the table, then a line for each row. */
+.table-open,
+#table-close {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.text-only #text .table-row .img-alt {
+  display: inline;
+}
+
+/* The table itself, opened from that line, over the text. */
+#table-window {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0 16px 24px;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: calc(19px * var(--font-scale)) / 1.5 system-ui, sans-serif;
+  overflow: auto;
+}
+
+.table-top {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  background: var(--bg);
+}
+
+.table-top h1 {
+  margin: 0;
+  font-size: 1.2em;
+}
+
+#table-body {
+  width: max-content;
+  min-width: 100%;
+}
+
+#table-body table {
+  border-collapse: collapse;
+}
+
+#table-body td,
+#table-body th {
+  max-width: 70vw;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  text-align: start;
+  vertical-align: top;
+}
+
+#table-body p {
+  margin: 0;
+}

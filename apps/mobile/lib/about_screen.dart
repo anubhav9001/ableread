@@ -46,11 +46,16 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    Widget heading(String text) => Padding(
-          padding: const EdgeInsets.only(top: 24, bottom: 4),
-          child: Semantics(header: true, child: Text(text, style: theme.textTheme.titleLarge)),
-        );
-    Widget para(String text) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(text));
+    // Each part on a card, as in Settings.
+    Widget part(String title, List<Widget> children) => SettingsGroup(title: title, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+        ]);
+    // Each paragraph is a stop of its own for TalkBack; a card would read as one.
+    Widget para(String text) =>
+        Semantics(container: true, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(text)));
     Widget link(IconData icon, String label, String url) => Padding(
           padding: const EdgeInsets.only(top: 8),
           child: OutlinedButton.icon(
@@ -63,73 +68,81 @@ class AboutScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(t('About AbleRead'))),
       body: ScrollingPage(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
-          Row(
-            children: [
-              Image.asset(
-                _logo,
-                width: 96,
-                height: 96,
-                semanticLabel: t('AbleRead logo: an open book shaped as the letter A, with braille, print and sound waves'),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(header: true, child: Text('AbleRead', style: theme.textTheme.headlineMedium)),
-                    FutureBuilder<String>(
-                      future: appVersion,
-                      builder: (context, snapshot) => Text(snapshot.data ?? '', style: theme.textTheme.titleMedium),
-                    ),
-                  ],
+          ColoredBox(
+            color: theme.appBarTheme.backgroundColor!,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(children: [
+                Image.asset(
+                  _logo,
+                  width: 96,
+                  height: 96,
+                  semanticLabel: t('AbleRead logo: an open book shaped as the letter A, with braille, print and sound waves'),
                 ),
-              ),
-            ],
-          ),
-          para(t('An accessible reader for DAISY and EPUB books, made for screen reader users.')),
-          heading(t('Made by Saksham')),
-          para(t('AbleRead is made by Saksham Trust, New Delhi, India.')),
-          link(Icons.public, t('Saksham website: saksham.org'), sakshamUrl),
-          heading(t('Copyright and licence')),
-          para(t('Copyright © 2026 Saksham Trust, New Delhi, India.')),
-          para(t('AbleRead is free and open-source software under the Apache License, Version 2.0. You may use, copy, change and share it under the terms of that licence. It comes without any warranty.')),
-          para(t('"AbleRead" and "Saksham" are names of Saksham Trust. The licence does not give permission to use them, except to say where the software comes from.')),
-          link(Icons.gavel_outlined, t('Read the Apache License 2.0'), licenceUrl),
-          link(Icons.code, t('Source code on GitHub'), sourceUrl),
-          link(Icons.privacy_tip_outlined, t('Privacy policy'), privacyPolicyUrl),
-          heading(t('Third-party software')),
-          para(t('AbleRead includes these open-source components, each under its own licence.')),
-          for (final (name, use, licence) in _thirdParty)
-            // Read as one item: the component, what it does, its licence.
-            MergeSemantics(
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(name),
-                subtitle: Text('$use. $licence'),
-              ),
+                const SizedBox(height: 8),
+                // The product's name: the same in every language.
+                Semantics(
+                  header: true,
+                  child: Text('AbleRead by Saksham', textAlign: TextAlign.center, style: theme.textTheme.titleLarge!.copyWith(color: Colors.white)),
+                ),
+                FutureBuilder<String>(
+                  future: appVersion,
+                  builder: (context, snapshot) =>
+                      Text(snapshot.data ?? '', textAlign: TextAlign.center, style: theme.textTheme.titleMedium!.copyWith(color: Colors.white)),
+                ),
+              ]),
             ),
+          ),
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.description_outlined),
-              label: Text(t('All open-source licences')),
-              onPressed: () {
-                _registerWebLicences();
-                showLicensePage(
-                context: context,
-                applicationName: 'AbleRead',
-                applicationIcon: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Image.asset(_logo, width: 64, height: 64, excludeFromSemantics: true),
-                ),
-                applicationLegalese: t('Copyright © 2026 Saksham Trust, New Delhi, India.'),
-                );
-              },
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(t('An accessible reader for DAISY and EPUB books, made for screen reader users.')),
           ),
-          para(t("Books from Sugamya Pustakalaya are provided by DAISY Forum of India. Each book's copyright stays with its owners.")),
+          part(t('Made by Saksham'), [
+            para(t('AbleRead is made by Saksham Trust, New Delhi, India.')),
+            link(Icons.public, t('Saksham website: saksham.org'), sakshamUrl),
+          ]),
+          part(t('Copyright and licence'), [
+            para(t('Copyright © 2026 Saksham Trust, New Delhi, India.')),
+            para(t('AbleRead is free and open-source software under the Apache License, Version 2.0. You may use, copy, change and share it under the terms of that licence. It comes without any warranty.')),
+            para(t('"AbleRead" and "Saksham" are names of Saksham Trust. The licence does not give permission to use them, except to say where the software comes from.')),
+            link(Icons.gavel_outlined, t('Read the Apache License 2.0'), licenceUrl),
+            link(Icons.code, t('Source code on GitHub'), sourceUrl),
+            link(Icons.privacy_tip_outlined, t('Privacy policy'), privacyPolicyUrl),
+          ]),
+          part(t('Third-party software'), [
+            para(t('AbleRead includes these open-source components, each under its own licence.')),
+            for (final (name, use, licence) in _thirdParty)
+              // Read as one item: the component, what it does, its licence.
+              MergeSemantics(
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(name),
+                  subtitle: Text('$use. $licence'),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.description_outlined),
+                label: Text(t('All open-source licences')),
+                onPressed: () {
+                  _registerWebLicences();
+                  showLicensePage(
+                  context: context,
+                  applicationName: 'AbleRead',
+                  applicationIcon: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.asset(_logo, width: 64, height: 64, excludeFromSemantics: true),
+                  ),
+                  applicationLegalese: t('Copyright © 2026 Saksham Trust, New Delhi, India.'),
+                  );
+                },
+              ),
+            ),
+            para(t("Books from Sugamya Pustakalaya are provided by DAISY Forum of India. Each book's copyright stays with its owners.")),
+          ]),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
-import { cp, mkdir, readFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { buildLocales } from '../../scripts/locales.mjs';
+import { userGuide } from '../../scripts/user-guide.mjs';
 
 // The Sugamya Pustakalaya API key comes from config.local.json at the repository root, which
 // git ignores, and is built into the main process only (never the reader window).
@@ -47,6 +48,8 @@ await Promise.all([
   }),
   cp('src/renderer/index.html', 'dist/renderer/index.html'),
   cp('src/renderer/styles.css', 'dist/renderer/styles.css'),
+  // Help, User guide: a text-only EPUB made from docs/help/windows.md.
+  userGuide('windows').then((bytes) => writeFile('dist/user-guide.epub', bytes)),
   // The logo, for About AbleRead.
   cp('../../docs/brand/logo.svg', 'dist/renderer/logo.svg'),
   // Maths in words (packages/web-view/src/math.ts): Speech Rule Engine and its rule files.

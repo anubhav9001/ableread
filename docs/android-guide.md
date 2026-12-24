@@ -19,6 +19,7 @@ If you have Samsung's **Dual App** turned on for AbleRead, use the normal AbleRe
 - **Online libraries** offers two libraries:
   - **Sugamya Pustakalaya:** search by title or author, or browse categories, school books by grade, popular books and the latest books, and read each book's details. To download, choose **Sign in** and use your Sugamya Pustakalaya user ID or email and password. On a book in a DAISY or EPUB format, choose **Ask for this book**. The library prepares it, which can take a few hours, and lets you know by email or SMS. Then open **My download requests**, choose the book, and AbleRead downloads it into My books and opens it. Download links last 7 days. AbleRead keeps your password in the phone's secure storage.
   - **Project Gutenberg:** search or browse free classics. Choose a book, then **Download and open**.
+  - **Cancel download**, under the progress bar, stops a download from either library.
 - To remove a book, use its **More options** menu and choose **Remove from phone**.
 
 
@@ -65,7 +66,7 @@ At the top of the reader are **Contents**, which lists chapters and sections, **
 - **Go to:** the page, section, time and step-out commands below, and Go back and Go forward after a jump
 - **Reading aloud:** Skip back and Skip forward, Read selected text, Sleep timer
 - **This book:** Where am I?, Book information, Close book
-- **App:** Settings, Help: reading commands
+- **App:** Settings, User guide, Help: reading commands
 
 The commands:
 
@@ -79,6 +80,7 @@ The commands:
 - **Sleep timer**: stops reading after 5 minutes to 2 hours; Where am I? shows the time left
 - **Close book**: back to My books, keeping your place
 - **Settings** (see below)
+- **User guide**, the help document for the app, opened as a book
 - **Help: reading commands**, a list of every command
 
 ### Listening with the screen off

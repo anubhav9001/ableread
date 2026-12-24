@@ -1,4 +1,5 @@
 export * from './model.js';
+export { BOOK_LIMITS, BookLimitError, type BookLimits } from './limits.js';
 export { BaseContainer, HttpContainer, MemoryContainer, ZipContainer, decodeText, type Container } from './container.js';
 export type { XmlPlatform } from './xml.js';
 export { detectFormat, openPublication, wrappedBookPath } from './open.js';

@@ -28,6 +28,7 @@ import 'sugamya_account.dart';
 import 'sugamya_account_screen.dart';
 import 'sugamya_screen.dart';
 import 'text_direction.dart';
+import 'user_guide.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,7 @@ Future<void> main() async {
     loadAsset: (asset) async => (await rootBundle.load(asset)).buffer.asUint8List(),
   );
   await server.start();
+  setUpUserGuide(store, server);
   // The language first, so the notification channel is named in it.
   await initLanguage();
   await initTheme();
@@ -112,6 +114,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// Search, sort, filters and view (null until loaded).
   Shelf? _shelf;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  /// Before another screen or menu opens: otherwise coming back puts the keyboard up again over the books.
+  void _leaveSearch() => _searchFocus.unfocus();
+
   Timer? _searchTimer;
 
   /// How many books are shown, for TalkBack: changed after a search pauses or a filter changes, not each letter.
@@ -147,6 +154,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void dispose() {
     _searchTimer?.cancel();
     _search.dispose();
+    _searchFocus.dispose();
     _catalogClient.close();
     super.dispose();
   }
@@ -159,6 +167,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   SugamyaAccountInfo? _account;
 
   Future<void> _showTab(int tab) async {
+    _leaveSearch();
     // Loaded again each time: the reader and its Settings may have changed them.
     if (tab == 2) _settings = await AppSettings.load();
     if (!mounted) return;
@@ -348,10 +357,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (file?.path == null) return;
     setState(() => _importing = true);
     try {
-      final book = await widget.store.import(file!.path!, file.name);
+      final book = await widget.store.import(file!.path!, file.name, onCopy: (mine) => askAboutCopy(context, mine));
       if (!mounted) return;
       setState(() {});
       await _open(book);
+    } on AddCancelled {
+      return;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('Could not add the book: {error}', {'error': e}))));
@@ -361,6 +372,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _open(StoredBook book) async {
+    _leaveSearch();
     AppLog.info('book', 'Opening "${book.title}"');
     (await AppSettings.load()).lastBookId = book.id;
     if (!mounted) return;
@@ -404,6 +416,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _sortAndFilter() async {
+    _leaveSearch();
     await showSortAndFilter(context, _shelf!, widget.store.books, _shelfChanged);
     if (mounted) setState(() {});
   }
@@ -430,8 +443,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// A book's options: details, tags, finished, remove.
   Widget _bookMenu(StoredBook book) => PopupMenuButton<String>(
         tooltip: t('More options for {title}', {'title': book.title}),
+        onOpened: _leaveSearch,
         onSelected: (choice) => switch (choice) {
-          'details' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => bookDetailsScreen(context, book))),
+          'details' => Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => bookDetailsScreen(context, widget.store, book))),
           'tags' => _tags(book),
           'finished' => _toggleFinished(book),
           _ => _remove(book),
@@ -453,6 +467,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             // No hintText: TalkBack would read it as well as the name.
             TextField(
               controller: _search,
+              focusNode: _searchFocus,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 label: FieldLabel(t('Search My books'), controller: _search),
@@ -517,7 +532,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (shown.isEmpty) {
       return SliverPadding(
         padding: const EdgeInsets.all(24),
-        sliver: SliverToBoxAdapter(child: Text(t('No books match. Change the search or the filters to see more.'), textAlign: TextAlign.center)),
+        sliver: SliverToBoxAdapter(
+          child: NoBooksMatch(onClear: () {
+            _searchTimer?.cancel();
+            _search.clear();
+            setState(shelf.clear);
+            _shelfChanged();
+          }),
+        ),
       );
     }
     if (shelf.grid) {
@@ -601,10 +623,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
       appBar: AppBar(
         title: Text(t('My books')),
         actions: [
-          IconButton(
-            tooltip: t('Help: reading commands'),
+          PopupMenuButton<String>(
+            tooltip: t('Help'),
             icon: const Icon(Icons.help_outline),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+            onOpened: _leaveSearch,
+            onSelected: (choice) => choice == 'guide'
+                ? openUserGuide(context)
+                : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'guide', child: Text(t('User guide'))),
+              PopupMenuItem(value: 'commands', child: Text(t('Reading commands'))),
+            ],
           ),
         ],
       ),
@@ -630,8 +659,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ],
                   _books(shelf, reading),
                 ]),
-      // With no books, the screen's own buttons do this (and more).
-      floatingActionButton: books.isEmpty
+      // With no books, the screen's own buttons do this (and more). With none found, it would cover
+      // the message and its button when the keyboard is up.
+      floatingActionButton: books.isEmpty || (shelf != null && shelf.apply(books).isEmpty)
           ? null
           : FloatingActionButton.extended(
               onPressed: _importing ? null : _addBook,

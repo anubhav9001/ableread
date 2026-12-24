@@ -361,12 +361,30 @@ export class LibraryView {
       // The only book is above.
       this.el.list.replaceChildren();
     } else {
-      const p = document.createElement('p');
-      p.textContent = t('No books match. Change the search or the filters to see more.');
-      this.el.list.replaceChildren(p);
+      this.el.list.replaceChildren(this.noMatch());
     }
     this.updateTabStop();
     if (announce) sayStatus(this.el.status, matching.length ? count : t('No books match.'), true);
+  }
+
+  /** Nothing found: says so, with a button that brings every book back. */
+  private noMatch(): HTMLElement {
+    const box = document.createElement('div');
+    box.className = 'library-none';
+    const p = document.createElement('p');
+    p.textContent = t('No books match. Change the search or the filters to see more.');
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'primary';
+    clear.textContent = t('Clear search and filters');
+    clear.addEventListener('click', () => {
+      clearTimeout(this.searchTimer);
+      this.search.value = this.format.value = this.source.value = this.tag.value = '';
+      this.change({ search: '', format: '', source: '', status: '', tag: '' });
+      this.search.focus();
+    });
+    box.append(p, clear);
+    return box;
   }
 
   /** The last book read, unless it is finished, its file is gone, or the reader is looking for something. */
@@ -688,7 +706,10 @@ export class LibraryView {
     const close = document.createElement('button');
     close.type = 'button';
     close.textContent = t('Close');
-    const dialog = this.subDialog(t('Book details: {title}', { title: entry.title }), [list], [close]);
+    const top = document.createElement('div');
+    top.className = 'library-details-top';
+    top.append(this.cover(entry, true), list);
+    const dialog = this.subDialog(t('Book details: {title}', { title: entry.title }), [top], [close]);
     close.addEventListener('click', () => dialog.close());
   }
 

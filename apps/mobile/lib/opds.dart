@@ -5,6 +5,61 @@ import 'dart:io';
 import 'package:xml/xml.dart';
 
 import 'i18n.dart';
+import 'unpack_book.dart';
+
+/// The reader stopped a download.
+class DownloadCancelled implements Exception {
+  const DownloadCancelled();
+}
+
+/// Stops a book download (either library), also while the library is not sending anything.
+class DownloadCancel {
+  final _asked = Completer<void>();
+
+  bool get asked => _asked.isCompleted;
+
+  void cancel() {
+    if (!asked) _asked.complete();
+  }
+
+  void check() {
+    if (asked) throw const DownloadCancelled();
+  }
+
+  /// The library's answer, or [DownloadCancelled] without waiting for it (it is closed if it still comes).
+  Future<HttpClientResponse> answer(Future<HttpClientResponse> response) async {
+    await Future.any<void>([response, _asked.future]);
+    if (asked) {
+      response.then((r) => r.listen((_) {}).cancel()).ignore();
+      throw const DownloadCancelled();
+    }
+    return response;
+  }
+
+  /// Gives each part of [response] to [onPart]; closes the connection when cancelled or when [onPart] throws.
+  Future<void> read(Stream<List<int>> response, void Function(List<int>) onPart) {
+    final done = Completer<void>();
+    late final StreamSubscription<List<int>> parts;
+    void end([Object? error, StackTrace? stack]) {
+      if (done.isCompleted) return;
+      parts.cancel().ignore();
+      // Cancelled as the last part came: still cancelled.
+      if (error == null && asked) error = const DownloadCancelled();
+      error == null ? done.complete() : done.completeError(error, stack);
+    }
+
+    parts = response.listen((part) {
+      if (done.isCompleted) return;
+      try {
+        onPart(part);
+      } catch (e, stack) {
+        end(e, stack);
+      }
+    }, onError: end, onDone: end);
+    _asked.future.then((_) => end(const DownloadCancelled()));
+    return done.future;
+  }
+}
 
 // OPDS 1.x catalogue feeds. Mirrors packages/engine/src/opds.ts, which the desktop app
 // uses; the mobile library screen has no WebView to run the shared engine in.
@@ -218,17 +273,23 @@ class CatalogClient {
   }
 
   /// Downloads a book to [file], reporting progress (bytes so far, and the total or 0 when unknown).
-  Future<void> download(String url, File file, [void Function(int received, int total)? progress]) async {
-    final response = await _get(url, 'application/epub+zip, application/zip;q=0.9, */*;q=0.5');
+  /// Throws [DownloadCancelled] when [cancel] is used.
+  Future<void> download(String url, File file, [void Function(int received, int total)? progress, DownloadCancel? cancel]) async {
+    cancel ??= DownloadCancel();
+    final response = await cancel.answer(_get(url, 'application/epub+zip, application/zip;q=0.9, */*;q=0.5'));
     final total = response.contentLength > 0 ? response.contentLength : 0;
+    const most = BookLimits();
     var received = 0;
     final sink = file.openWrite();
     try {
-      await for (final chunk in response) {
+      await cancel.read(response, (chunk) {
         received += chunk.length;
+        if (total > most.archiveBytes || received > most.archiveBytes) {
+          throw CatalogException(t('This book is too large for AbleRead to open safely.'));
+        }
         sink.add(chunk);
         progress?.call(received, total);
-      }
+      });
     } finally {
       await sink.close();
     }

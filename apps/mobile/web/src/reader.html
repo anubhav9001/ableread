@@ -11,7 +11,15 @@
     <link rel="stylesheet" href="reader.css" />
   </head>
   <body>
-    <main id="text" tabindex="-1" aria-label="Book text"></main>
+    <!-- No name, focus or tap listener of its own (reader.ts, onTextClick): TalkBack must not take the whole book as one item. -->
+    <main id="text"></main>
+    <dialog id="table-window" aria-labelledby="table-title">
+      <div class="table-top">
+        <h1 id="table-title">Table</h1>
+        <button type="button" id="table-close">Close</button>
+      </div>
+      <div id="table-body"></div>
+    </dialog>
     <script src="reader.js"></script>
   </body>
 </html>

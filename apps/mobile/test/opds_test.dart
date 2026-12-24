@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:ableread/opds.dart';
@@ -45,6 +46,37 @@ void main() {
     await expectLater(client.feed('http://example.org/feed'), throwsA(isA<CatalogException>()));
     client.close();
   });
+
+  test('a download can be cancelled, before the library answers and while it sends nothing more', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      if (request.uri.path == '/silent') return;
+      request.response
+        ..bufferOutput = false
+        ..contentLength = 1000
+        ..add([1, 2, 3]);
+      await request.response.flush();
+    });
+    final temp = await Directory.systemTemp.createTemp('cancel-test');
+    addTearDown(() => temp.delete(recursive: true));
+    final file = File('${temp.path}/book.epub');
+    final client = CatalogClient(retryDelay: Duration.zero, httpsOnly: false);
+
+    final waiting = DownloadCancel();
+    Timer(const Duration(milliseconds: 100), waiting.cancel);
+    await expectLater(client.download('http://127.0.0.1:${server.port}/silent', file, null, waiting), throwsA(isA<DownloadCancelled>()));
+
+    final part = DownloadCancel();
+    final got = <(int, int)>[];
+    await expectLater(
+        client.download('http://127.0.0.1:${server.port}/slow', file, (received, total) {
+          got.add((received, total));
+          Timer(const Duration(milliseconds: 100), part.cancel);
+        }, part),
+        throwsA(isA<DownloadCancelled>()));
+    expect(got, [(3, 1000)]);
+  }, timeout: const Timeout(Duration(seconds: 10)));
 
   group('when the library is busy', () {
     late HttpServer server;
