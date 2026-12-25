@@ -1786,7 +1786,26 @@ dialog input {
   border-bottom: 0;
 }
 
-/* My books: search, sort and filters above the books; the chosen book's buttons below. */
+/* My books: one button for search, sort and filters above the books; the chosen book's buttons below. */
+#library-toggle {
+  margin: 12px 0;
+}
+
+#library-toggle::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-start: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+#library-toggle[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
 .library-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1829,7 +1848,7 @@ dialog input {
   min-width: 0;
 }
 
-.library-item.current .library-open {
+.library-item .library-open.current {
   border-color: var(--selected-edge);
   border-inline-start-width: 4px;
   padding-inline-start: 13px;
@@ -2019,6 +2038,10 @@ dialog input {
 
 .library-resume-card {
   display: flex;
+  width: 100%;
+  align-items: flex-start;
+  text-align: start;
+  font-weight: inherit;
   flex-wrap: wrap;
   gap: 18px;
   padding: 18px;
@@ -2032,21 +2055,26 @@ dialog input {
   flex: 1 1 200px;
 }
 
-.library-resume-card p {
-  margin: 0;
+.library-resume-card.current {
+  border-color: var(--selected-edge);
+  background: var(--selected-bg);
 }
 
 .library-resume-title {
+  display: block;
   font-size: 1.25rem;
   font-weight: 600;
 }
 
-.library-resume-card .primary {
+.library-resume-go {
+  display: inline-block;
   margin: 14px 0 0;
-}
-
-.library-resume-card .library-actions {
-  margin: 10px 0 0;
+  padding: 8px 18px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
 }
 
 /* How far the book has been read. The words always say it too. */

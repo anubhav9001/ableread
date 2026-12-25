@@ -174,6 +174,23 @@ async function check(name) {
 
 const size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 const close = () => run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
+/** Moves the cursor of the Windows text box from this program, as a screen reader does. */
+function moveCursorFromOutside(offset) {
+  const koffi = createRequire(import.meta.url)('koffi');
+  const user32 = koffi.load('user32.dll');
+  const find = user32.func('intptr __stdcall FindWindowExW(intptr parent, intptr after, str16 cls, str16 name)');
+  const owner = user32.func('uint32 __stdcall GetWindowThreadProcessId(intptr hwnd, _Out_ uint32* pid)');
+  const send = user32.func('intptr __stdcall SendMessageW(intptr hwnd, uint32 msg, uintptr w, intptr l)');
+  for (let top = find(0, 0, 'Chrome_WidgetWin_1', null); top; top = find(0, top, 'Chrome_WidgetWin_1', null)) {
+    const pid = [0];
+    owner(top, pid);
+    const box = pid[0] === app.pid && find(top, 0, 'RICHEDIT50W', null);
+    if (!box) continue;
+    send(box, 0x00b1 /* EM_SETSEL */, offset, offset);
+    return true;
+  }
+  return false;
+}
 const command = (c) => run(`readerDebug.command('${c}')`);
 const click = (id) => run(`document.getElementById('${id}').click()`);
 
@@ -181,11 +198,27 @@ await cdp('Runtime.enable');
 await cdp('Page.enable');
 await cdp('Accessibility.enable');
 await size(1200, 800);
+/** A key, as from the keyboard. */
+const press = async (key, windowsVirtualKeyCode, modifiers = 0) => {
+  const text = key === 'Enter' ? '\r' : undefined;
+  for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode, modifiers, ...(type === 'keyDown' && text ? { text } : {}) });
+  await sleep(120);
+};
 for (const theme of ['light', 'dark']) {
   await run(`reader.setTheme('${theme}')`);
   await close();
   if (theme === 'light') {
     await check('start-light');
+    // The start screen: on the first of three choices; the arrow keys stay on them.
+    const choice = () => run(`document.activeElement.id.replace('ui-start-', '')`);
+    const choices = [await choice()];
+    for (const [key, code] of [['ArrowUp', 38], ['ArrowDown', 40], ['ArrowRight', 39], ['ArrowDown', 40], ['ArrowLeft', 37], ['Home', 36]]) {
+      await press(key, code);
+      choices.push(await choice());
+    }
+    await press('Tab', 9, 8);
+    choices.push(await run(`document.activeElement.closest('.ui-controls') ? 'toolbar' : document.activeElement.id`));
+    if (choices.join(' ') !== 'open open catalogs sample sample catalogs open toolbar') problems.push(`start-light: the arrow keys do not stay on the choices (${choices.join(' ')})`);
     await click('ui-start-sample');
     await sleep(2000);
     await command('next-heading');
@@ -201,22 +234,34 @@ for (const theme of ['light', 'dark']) {
   await command('mode-textAudio');
   await command('library');
   await sleep(500);
-  const home = await run(`document.activeElement.id + ' ' + document.title + ' ' + document.getElementById('ui-text').checkVisibility()`);
-  if (home !== 'ui-library-heading My books (1) – AbleRead false') problems.push(`my-books-${theme}: not shown as the home screen (${home})`);
+  const home = await run(`document.activeElement.className.split(' ').pop() + ' ' + document.title + ' ' + document.getElementById('ui-text').checkVisibility()`);
+  // Straight on the first book, with the search box, sort and filters closed behind one button.
+  if (home !== 'current My books (1) – AbleRead false') problems.push(`my-books-${theme}: not shown as the home screen (${home})`);
   await check(`my-books-${theme}`);
+  const open = `document.getElementById('library-toggle').getAttribute('aria-expanded') + ' ' + document.getElementById('library-controls').checkVisibility() + ' ' + document.activeElement.id`;
+  const closed = await run(open);
+  await press('Tab', 9, 8);
+  const toggle = await run(`document.activeElement.id`);
+  await press('Enter', 13);
+  const opened = await run(open);
+  // The buttons fade into their colours (150 ms).
+  await sleep(300);
+  await check(`my-books-filters-${theme}`);
+  await press('Escape', 27);
+  const shut = await run(open);
+  if (`${closed}, ${toggle}, ${opened}, ${shut}` !== 'false false , library-toggle, true true library-search, false false library-toggle') problems.push(`my-books-${theme}: the Search, sort and filter button does not open and close (${closed}, ${toggle}, ${opened}, ${shut})`);
   await run(`(() => { const s = document.getElementById('library-view'); s.value = 'grid'; s.dispatchEvent(new Event('change')); })()`);
   await check(`my-books-covers-${theme}`);
   await run(`(() => { const s = document.getElementById('library-view'); s.value = 'list'; s.dispatchEvent(new Event('change')); })()`);
-  const resume = await run(`document.querySelector('.library-resume button')?.getAttribute('aria-label')`);
-  if (!resume?.startsWith('Continue reading ')) problems.push(`my-books-${theme}: no Continue reading button`);
+  const resume = await run(`document.querySelector('.library-resume [role="option"]') && document.querySelector('.library-resume').textContent`);
+  if (!resume?.startsWith('Continue reading')) problems.push(`my-books-${theme}: no book to continue`);
   // The book being read is shown once: above the list, not in it too. Marked as finished it goes into the list, and back.
   const where = `document.querySelectorAll('.library-resume-card').length + ' ' + document.querySelectorAll('.library-item').length + ' ' + (document.activeElement.closest('.library-resume, .library-item')?.className.split(' ')[0] ?? 'lost')`;
-  const finish = (from) => run(`(() => { const b = [...document.querySelectorAll('${from} .library-actions button')].find((b) => /^Mark as/.test(b.textContent)); b.focus(); b.click(); })()`);
-  await finish('.library-resume');
+  const finish = () => run(`(() => { const b = [...document.querySelectorAll('.library-actions button')].find((b) => /^Mark as/.test(b.textContent)); b.focus(); b.click(); })()`);
+  await finish();
   await sleep(300);
   const moved = await run(where);
-  await run(`document.querySelector('.library-open')?.focus()`);
-  await finish('#ui-library-list');
+  await finish();
   await sleep(300);
   const back = await run(where);
   if (moved !== '0 1 library-item' || back !== '1 0 library-resume') problems.push(`my-books-${theme}: the book being read is not shown once, with the keyboard on it (${moved}; ${back})`);
@@ -224,16 +269,15 @@ for (const theme of ['light', 'dark']) {
   const pressed = await run(`[...document.querySelectorAll('.chip')].map((c) => c.getAttribute('aria-pressed')).join()`);
   if (pressed !== 'false,false,true') problems.push(`my-books-${theme}: the Finished filter does not say it is on (${pressed})`);
   await run(`document.querySelector('.chip[data-status=""]').click()`);
-  // Nothing found: a button brings every book back, and the keyboard goes to the search box.
+  // Nothing found: a button brings every book back, and the keyboard goes to the books.
   await run(`(() => { const i = document.getElementById('library-search'); i.value = 'zzz'; i.dispatchEvent(new Event('input')); })()`);
   await sleep(500);
   await check(`my-books-none-${theme}`);
   await run(`document.querySelector('.library-none button').click()`);
-  const cleared = await run(`document.activeElement.id + ' ' + document.getElementById('library-search').value + document.querySelectorAll('.library-resume-card').length`);
-  if (cleared !== 'library-search 1') problems.push(`my-books-${theme}: Clear search and filters did not bring the books back (${cleared})`);
+  const cleared = await run(`document.activeElement.className.split(' ').pop() + ' ' + document.getElementById('library-search').value + document.querySelectorAll('.library-resume-card').length`);
+  if (cleared !== 'current 1') problems.push(`my-books-${theme}: Clear search and filters did not bring the books back (${cleared})`);
   // Escape goes back to the book, with the keyboard in it.
-  await run(`document.getElementById('ui-library-heading').focus()`);
-  for (const type of ['keyDown', 'keyUp']) await cdp('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await press('Escape', 27);
   await sleep(300);
   if (!(await run(`!!document.activeElement.closest('#ui-text') && document.getElementById('ui-player').checkVisibility()`))) problems.push(`my-books-${theme}: Escape did not go back to the book`);
   // The windows about the book and the app.
@@ -364,9 +408,15 @@ const box = `document.activeElement.closest('#ui-plain, #ui-plain-native')`;
 await command('focus-text');
 await sleep(300);
 await expect('Screen reader mode: the keyboard is not in the text box', `!!${box}`);
+// A braille display's panning keys and the screen reader's say all move the cursor with no key
+// press: AbleRead has to follow, or the saved place stays behind.
+if (moveCursorFromOutside(40)) {
+  await sleep(900);
+  await expect('Screen reader mode: a cursor moved without a key is not followed', `readerDebug.state().caret === 40`);
+} else problems.push('Screen reader mode: the Windows text box was not found');
 await command('library');
 await sleep(500);
-await expect('Screen reader mode: the text box shows over My books', `![...document.querySelectorAll('.ui-plain')].some((p) => p.checkVisibility()) && document.activeElement.id === 'ui-library-heading'`);
+await expect('Screen reader mode: the text box shows over My books', `![...document.querySelectorAll('.ui-plain')].some((p) => p.checkVisibility()) && document.activeElement.matches('.library-open')`);
 await click('ui-home-back');
 await sleep(400);
 await expect('Screen reader mode: Back to the book did not go to the text box', `!!${box}`);
@@ -375,8 +425,8 @@ await sleep(300);
 // Close book goes to My books, with nothing of the reader left; the book opens again from there.
 await command('close-book');
 await sleep(600);
-await expect('Close book: not at My books', `document.activeElement.id === 'ui-library-heading' && !document.getElementById('ui-player').checkVisibility() && !document.getElementById('ui-toc').checkVisibility() && !document.getElementById('ui-home-back').checkVisibility()`);
-await run(`document.querySelector('.library-resume button').click()`);
+await expect('Close book: not at My books', `document.activeElement.matches('.library-open') && !document.getElementById('ui-player').checkVisibility() && !document.getElementById('ui-toc').checkVisibility() && !document.getElementById('ui-home-back').checkVisibility()`);
+await run(`document.querySelector('.library-resume .library-open').click()`);
 await sleep(1500);
 await expect('Opening from My books: the keyboard is not in the book', `!!document.activeElement.closest('#ui-text') && !document.getElementById('ui-home').checkVisibility()`);
 await run(`reader.setTheme('light')`);
@@ -400,10 +450,6 @@ await sleep(300);
 await run(`(() => { const s = document.getElementById('ui-catalog-library'); s.value = 'sugamya'; s.dispatchEvent(new Event('change')); })()`);
 await sleep(500);
 // Search: its button is off until something is typed, then Tab goes from the box to it.
-const press = async (key, code) => {
-  await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: code, ...(key === 'Enter' ? { text: '\r' } : {}) });
-  await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code });
-};
 const searches = async (where, box, button) => {
   await run(`(() => { const i = document.querySelector('${box}'); i.value = '  '; i.dispatchEvent(new Event('input')); i.focus(); })()`);
   await expect(`${where}: Search is on with nothing to search for`, `document.querySelector('${button}').disabled`);
@@ -450,6 +496,33 @@ await expect('Same book, Cancel: it opened', `${again}.then((b) => b === null)`)
 await expect('Same book: listed twice though not wanted', `${copies}.then((n) => n === 1)`);
 if (files()) problems.push('Same book: the copy not wanted was left on the disk');
 await expect('Same book, Add another copy: not added', `${again}.then(async (b) => b.libraryId !== '${mineId}' && (await ${copies}) === 2)`);
+// Two books: the arrow keys go from book to book and stop at the ends; they never leave the list.
+await close();
+await command('library');
+await sleep(500);
+const books = `[...document.querySelectorAll('.library-open')]`;
+const at = async () => run(`${books}.indexOf(document.activeElement) + '/' + ${books}.length`);
+const walk = [await at()];
+for (const [key, code] of [['ArrowUp', 38], ['ArrowDown', 40], ['ArrowDown', 40], ['ArrowDown', 40], ['ArrowRight', 39], ['Home', 36], ['End', 35], ['ArrowUp', 38]]) {
+  await press(key, code);
+  walk.push(await at());
+}
+if (walk.join(' ') !== '0/2 0/2 1/2 1/2 1/2 1/2 0/2 1/2 0/2') problems.push(`My books: the arrow keys do not stay in the list (${walk.join(' ')})`);
+// From the other parts of My books they go to the books; Tab goes on to the book's buttons, one stop.
+await press('Tab', 9);
+const onActions = await run(`document.activeElement.textContent`);
+await press('ArrowRight', 39);
+const nextAction = await run(`document.activeElement.textContent`);
+await press('ArrowDown', 40);
+const fromActions = await at();
+await run(`document.getElementById('library-toggle').focus()`);
+await press('ArrowDown', 40);
+const fromToggle = await at();
+// Back past the filter button and Back to the book is the toolbar; F10 is the menu bar.
+for (let i = 0; i < 3; i++) await press('Tab', 9, 8);
+const toolbar = await run(`!!document.activeElement.closest('.ui-controls')`);
+if (`${onActions}, ${nextAction}, ${fromActions}, ${fromToggle}, ${toolbar}` !== 'Book details, Tags…, 0/2, 0/2, true') problems.push(`My books: Tab or the arrow keys go to the wrong place (${onActions}, ${nextAction}, ${fromActions}, ${fromToggle}, ${toolbar})`);
+await click('ui-home-back');
 await expect('Downloading it again, Cancel: not asked first', `${ask('k1')}.then((a) => a === 'cancel')`);
 await expect('Downloading it again, Open my copy: not opened', `${ask('k1')}.then((a) => a.libraryId && a.libraryId !== '${mineId}')`);
 await expect('A library book not in My books: asked about', `${ask('k2')}.then((a) => a === 'download')`);

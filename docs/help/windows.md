@@ -28,7 +28,7 @@ The app works on 64-bit Windows 10 and 11, with NVDA, JAWS, Narrator or no scree
 
 ### Your first book in five steps
 
-1. Start AbleRead. With no books yet, the window shows **Start reading**.
+1. Start AbleRead. With no books yet, the window shows **Start reading**, with three choices. The arrow keys move between them.
 2. Choose **Try a sample book**. It is short and has text, recorded audio, equations and a table.
 3. Press Ctrl+Space to start listening, and again to pause.
 4. Press Alt+Right to go to the next phrase, and Alt+Shift+Down to go to the next heading.
@@ -177,7 +177,15 @@ An audio copy and a text copy of the same book count as different books.
 
 **When to use it:** Every time you want to read on.
 
-**How to use it:** Move to the book with Up and Down (in the grid, Left and Right too), then press Enter.
+**How to use it:** My books opens with the keyboard on the first book, the one you read last. Move with Up and Down (in the grid, Left and Right too), then press Enter. Home and End go to the first and last book, Page Up and Page Down move by 10, and typing the first letters of a title goes to that book.
+
+The arrow keys stay in the list of books. To go elsewhere:
+
+- **Alt** or **F10** goes to the menu bar.
+- **Shift+Tab** goes back to **Search, sort and filter**, and then to the toolbar.
+- **Tab** goes on to the buttons for the book you are on. Left and Right move between them.
+
+Down or Up arrow brings you back to the books from any button in My books.
 
 ### Search My books
 
@@ -185,7 +193,7 @@ An audio copy and a text copy of the same book count as different books.
 
 **When to use it:** Your list has grown long and you know part of the name.
 
-**How to use it:** Type in **Search My books** at the top. Down arrow goes from the search box to the books. Escape clears the search.
+**How to use it:** Press the **Search, sort and filter** button, above the books, and type in **Search My books**. Down arrow goes from the search box to the books. Escape clears the search, and pressed again closes this part.
 
 ### Sort and filter
 
@@ -193,7 +201,7 @@ An audio copy and a text copy of the same book count as different books.
 
 **When to use it:** You want, for example, only the books from Sugamya Pustakalaya, or only those you have not finished.
 
-**How to use it:** Use the boxes above the list. The app remembers your choices. If no book matches, **Clear search and filters** brings them all back.
+**How to use it:** Press the **Search, sort and filter** button, above the books. The boxes for sorting and filtering open below it. Press the button again, or Escape, to close them. The app remembers your choices, and the button says how many books are shown when some are left out. **Clear search and filters** brings them all back.
 
 ### List or grid
 
@@ -201,7 +209,7 @@ An audio copy and a text copy of the same book count as different books.
 
 **When to use it:** A list is quicker with a screen reader. A grid helps if you know books by their covers.
 
-**How to use it:** **Show as**, above the list.
+**How to use it:** Press **Search, sort and filter**, then choose from **Show as**.
 
 ### Book details
 

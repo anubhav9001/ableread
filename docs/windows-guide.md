@@ -12,7 +12,7 @@ To uninstall, use **Settings → Apps → Installed apps → AbleRead**.
 
 ## Add books
 
-With no book open, the window shows **Start reading** with four buttons: **Open a book on this computer**, **Find a book in an online library**, **My books**, and **Try a sample book** (a short book with text and recorded audio, to try AbleRead out).
+With no books yet, the window shows **Start reading** with three choices, and the keyboard on the first: **Open a book on this computer**, **Find a book in an online library**, and **Try a sample book** (a short book with text and recorded audio, to try AbleRead out). The arrow keys move between them and do not leave them; Shift+Tab goes to the toolbar, and Alt or F10 to the menu bar.
 
 - **My books** (Ctrl+B) lists every book you have opened or downloaded, most recently read first. It opens by itself when you start AbleRead, once you have books. Choose a book to carry on reading. See [Find and organise your books](#find-and-organise-your-books).
 - **Open book** (Ctrl+O) opens an EPUB, a zipped DAISY book, or the `ncc.html` or `.opf` file of an unzipped DAISY folder.
@@ -30,7 +30,7 @@ Removing a book you downloaded deletes its file. Removing a book you opened from
 
 ## Find and organise your books
 
-In **My books**, above the books:
+**My books** opens with the keyboard on the first book. The **Search, sort and filter** button, above the books (Shift+Tab from the list), opens these; pressing it again, or Escape, closes them:
 
 - **Search My books:** type part of a title or an author's name. When you stop typing, AbleRead says how many books match, for example "3 of 40 books shown". Down arrow goes from the search box to the books.
 - **Sort by:** last read, title, author or date added.
@@ -38,9 +38,9 @@ In **My books**, above the books:
 - **Tag:** show only the books with one of your tags.
 - **Show as:** a list, or a grid with covers.
 
-The book you read last is under **Continue reading**, above the others, until you finish it, with its own buttons. It is shown only there: the rest are under **Other books**. When you search or filter, every match is in one list.
+The book you read last is under **Continue reading**, above the others, until you finish it. It is shown only there: the rest are under **Other books**. When you search or filter, every match is in one list.
 
-The books in the list are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, and Enter opens a book. After the books come buttons for the book you are on:
+The books in the list are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, typing the first letters of a title goes to it, and Enter opens a book. The arrow keys stay in the list: Alt or F10 goes to the menu bar, and Shift+Tab to the filter button and the toolbar. After the books come buttons for the book you are on:
 
 - **Book details** (Alt+Enter): title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility.
 - **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.

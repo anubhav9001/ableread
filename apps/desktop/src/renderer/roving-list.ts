@@ -3,11 +3,10 @@
  * it, and Up and Down Arrow, Home, End, Page Up and Page Down move between the choices, as in
  * the reading controls toolbar. A page of 20 books was 20 Tab stops before the next control.
  * Entries added later (More results) join the list; focus put on an entry by the app (after
- * More results) makes it the list's Tab stop. A list drawn as `tiles` has Left and Right Arrow too.
+ * More results) makes it the list's Tab stop. A list drawn as `tiles` (side by side) has Left and Right Arrow too.
  */
-export function makeRovingList(list: HTMLElement, selector = 'button.catalog-entry'): void {
+export function makeRovingList(list: HTMLElement, selector = 'button.catalog-entry', tiles = list.classList.contains('tiles')): void {
   const items = () => [...list.querySelectorAll<HTMLButtonElement>(selector)].filter((b) => !b.disabled);
-  const tiles = list.classList.contains('tiles');
   const rtl = () => getComputedStyle(list).direction === 'rtl';
   let current: HTMLButtonElement | undefined;
   const choose = (button: HTMLButtonElement | undefined) => {

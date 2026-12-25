@@ -75,6 +75,7 @@ import { LibraryView } from './library-view';
 import { MenuBar } from './menu-bar';
 import { NativeHost } from './native-host';
 import { openDialog } from './open-dialog';
+import { makeRovingList } from './roving-list';
 import { makeTabs } from './tabs';
 import { log } from './log';
 import { PlainReader } from './plain-reader';
@@ -282,7 +283,9 @@ async function goHome(): Promise<void> {
   ui.homeBack.hidden = !book;
   await library.open();
   updateTitle();
-  $(libraryEmpty ? 'ui-start-heading' : 'ui-library-heading').focus();
+  // Straight to the first book, not to what is above the list.
+  if (libraryEmpty) $('ui-start-open').focus();
+  else library.focusBooks();
 }
 
 /** Back to the open book, at its place. */
@@ -297,6 +300,13 @@ function leaveHome(): void {
 }
 
 ui.homeBack.addEventListener('click', leaveHome);
+// In My books, Up and Down Arrow always go to the books, from anything that doesn't use them itself.
+ui.home.addEventListener('keydown', (e) => {
+  if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  if ((e.target as Element).closest('select, input')) return;
+  e.preventDefault();
+  library.focusBooks();
+});
 ui.home.addEventListener('keydown', (e) => {
   // Escape in the search box clears it first, as search boxes do.
   if (e.key !== 'Escape' || !book || (e.target instanceof HTMLInputElement && e.target.value)) return;
@@ -3214,6 +3224,8 @@ $('ui-set-sr').addEventListener('change', (e) => {
 ui.library.addEventListener('click', () => handle('library'));
 ui.open.addEventListener('click', () => handle('open'));
 ui.catalogs.addEventListener('click', () => handle('catalogs'));
+// The start screen's three choices are a list for the arrow keys, as My books is.
+makeRovingList(document.querySelector<HTMLElement>('.ui-start-actions')!, 'button', true);
 $('ui-start-open').addEventListener('click', () => handle('open'));
 $('ui-start-catalogs').addEventListener('click', () => handle('catalogs'));
 for (const id of ['ui-start-sample', 'ui-home-sample']) $(id).addEventListener('click', () => void openSample());

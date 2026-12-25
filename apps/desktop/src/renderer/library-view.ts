@@ -87,6 +87,9 @@ export class LibraryView {
   /** The book the keyboard is on (its id), kept when the list is drawn again. */
   private current: string | undefined;
   private built = false;
+  /** The one button for the search box, sort, filters and view, which stay closed until it is pressed. */
+  private readonly toggle = document.createElement('button');
+  private readonly clear = document.createElement('button');
   private readonly controls = document.createElement('div');
   private readonly search = document.createElement('input');
   private readonly sort = document.createElement('select');
@@ -95,17 +98,23 @@ export class LibraryView {
   private readonly tag = document.createElement('select');
   private readonly view = document.createElement('select');
   private readonly chips = document.createElement('div');
-  /** "Continue reading": the last book read, above the others. The list leaves it out. */
-  private readonly resume = document.createElement('section');
+  /** Every book, as one list for the arrow keys: the one to continue, then the others. */
+  private readonly box = document.createElement('div');
+  /** "Continue reading": the last book read, above the others. */
+  private readonly resume = document.createElement('div');
   private resuming: LibraryEntry | undefined;
   /** "Other books": the list's heading while there is a book to continue. */
   private readonly others = document.createElement('h2');
+  private readonly otherBooks = document.createElement('div');
   private readonly books = document.createElement('ul');
   private readonly actions = document.createElement('div');
   private readonly details = document.createElement('button');
   private readonly tags = document.createElement('button');
   private readonly finish = document.createElement('button');
   private readonly remove = document.createElement('button');
+  /** Letters typed to go to a title, and when the last one was. */
+  private typed = '';
+  private typedAt = 0;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -132,10 +141,12 @@ export class LibraryView {
     return ids(await this.api.listLibrary()) !== ids(this.entries);
   }
 
-  /** Shows the books, as they are now. */
+  /** Shows the books, as they are now, from the first one. */
   async open(): Promise<void> {
     this.entries = await this.api.listLibrary();
+    this.current = undefined;
     this.build();
+    this.expand(false);
     this.render();
   }
 
@@ -226,7 +237,27 @@ export class LibraryView {
       field(t('Tag'), this.tag, 'library-tag'),
       field(t('Show as'), this.view, 'library-view'),
       this.chips,
+      this.clear,
     );
+    this.clear.type = 'button';
+    this.clear.textContent = t('Clear search and filters');
+    this.clear.addEventListener('click', () => this.clearFilters());
+    this.controls.id = 'library-controls';
+    this.controls.addEventListener('keydown', (e) => {
+      // Escape in the search box clears it first, as search boxes do.
+      if (e.key !== 'Escape' || (e.target === this.search && this.search.value)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.expand(false);
+      this.toggle.focus();
+    });
+    this.toggle.type = 'button';
+    this.toggle.id = 'library-toggle';
+    this.toggle.setAttribute('aria-controls', this.controls.id);
+    this.toggle.addEventListener('click', () => {
+      this.expand(!!this.controls.hidden);
+      if (!this.controls.hidden) this.search.focus();
+    });
 
     // One of these is always on; each says "pressed" or "not pressed".
     this.chips.className = 'chips';
@@ -245,27 +276,43 @@ export class LibraryView {
       chip.addEventListener('click', () => this.change({ status }));
       this.chips.append(chip);
     }
+    // A list box, so that screen readers leave the arrow keys to it. (As a page of buttons, the arrow
+    // keys went on from the books to the toolbar and the menu bar.)
+    this.box.className = 'library-box';
+    this.box.setAttribute('role', 'listbox');
     this.resume.className = 'library-resume';
-    // The same keys as on a book in the list.
-    this.resume.addEventListener('keydown', (e) => {
-      if (!this.resuming || !(e.key === 'Delete' || (e.key === 'Enter' && e.altKey))) return;
-      e.preventDefault();
-      if (e.key === 'Delete') void this.removeBook(this.resuming);
-      else this.showDetails(this.resuming);
-    });
+    this.resume.setAttribute('role', 'group');
+    this.resume.setAttribute('aria-labelledby', 'library-resume-heading');
+    this.others.id = 'library-others-heading';
+    this.others.setAttribute('role', 'presentation');
     this.others.className = 'library-others';
     this.others.textContent = t('Other books');
 
     this.books.className = 'library-books';
-    this.books.addEventListener('keydown', (e) => this.onListKey(e));
-    this.books.addEventListener('focusin', (e) => {
-      const li = (e.target as HTMLElement).closest<HTMLElement>('.library-item');
-      if (li?.dataset.id) this.choose(li.dataset.id);
+    this.books.setAttribute('role', 'presentation');
+    this.otherBooks.append(this.others, this.books);
+    this.box.append(this.resume, this.otherBooks);
+    this.box.addEventListener('keydown', (e) => this.onListKey(e));
+    this.box.addEventListener('focusin', (e) => {
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.library-open')?.dataset.id;
+      if (id) this.choose(id);
     });
 
-    // Buttons for the book the keyboard is on: one Tab stop for the list, then these.
+    // Buttons for the book the keyboard is on: one Tab stop for the list, and one for these.
     this.actions.className = 'library-actions';
-    this.actions.setAttribute('role', 'group');
+    this.actions.setAttribute('role', 'toolbar');
+    this.actions.addEventListener('keydown', (e) => {
+      const buttons = [...this.actions.querySelectorAll<HTMLButtonElement>('button')];
+      const at = buttons.indexOf(e.target as HTMLButtonElement);
+      const step = getComputedStyle(this.actions).direction === 'rtl' ? -1 : 1;
+      const to = e.key === 'ArrowRight' ? at + step : e.key === 'ArrowLeft' ? at - step : e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : undefined;
+      if (at < 0 || to === undefined || e.altKey || e.ctrlKey) return;
+      e.preventDefault();
+      buttons[(to + buttons.length) % buttons.length]!.focus();
+    });
+    this.actions.addEventListener('focusin', (e) => {
+      for (const b of this.actions.querySelectorAll('button')) b.tabIndex = b === e.target ? 0 : -1;
+    });
     for (const [button, label, shortcut, act] of [
       [this.details, t('Book details'), 'Alt+Enter', () => this.showDetails()],
       [this.tags, t('Tags…'), '', () => this.editTags()],
@@ -274,13 +321,38 @@ export class LibraryView {
     ] as const) {
       button.type = 'button';
       button.textContent = label;
+      button.tabIndex = button === this.details ? 0 : -1;
       button.classList.toggle('danger', button === this.remove);
       if (shortcut) button.setAttribute('aria-keyshortcuts', shortcut);
       button.addEventListener('click', act);
       this.actions.append(button);
     }
 
-    this.el.list.before(this.controls, this.resume, this.others);
+    this.el.list.before(this.toggle, this.controls);
+  }
+
+  /** Opens or closes the search box, sort, filters and view. */
+  private expand(open: boolean): void {
+    this.controls.hidden = !open;
+    this.toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  private filtered(): boolean {
+    const { search, format, source, status, tag } = this.shelf;
+    return !!(search.trim() || format || source || status || tag);
+  }
+
+  private clearFilters(): void {
+    clearTimeout(this.searchTimer);
+    this.search.value = this.format.value = this.source.value = this.tag.value = '';
+    this.change({ search: '', format: '', source: '', status: '', tag: '' });
+    this.focusBooks();
+  }
+
+  /** The keyboard goes to the books (the first, on coming here), or to the way out when none matches. */
+  focusBooks(): void {
+    if (this.focusCurrent()) return;
+    (this.el.list.querySelector<HTMLElement>('.library-none button') ?? this.el.heading).focus();
   }
 
   /** The Tag filter's choices: every tag in use. */
@@ -335,8 +407,8 @@ export class LibraryView {
       this.el.status.textContent = '';
       this.el.status.classList.remove('error');
     }
-    this.controls.hidden = total === 0;
-    this.others.hidden = true;
+    this.toggle.hidden = total === 0;
+    if (!total) this.expand(false);
     for (const chip of this.chips.querySelectorAll<HTMLElement>('.chip')) chip.setAttribute('aria-pressed', String(chip.dataset.status === this.shelf.status));
     this.renderResume();
     this.el.show(!total);
@@ -344,22 +416,27 @@ export class LibraryView {
 
     const matching = this.shown();
     const shown = matching.filter((e) => e !== this.resuming);
-    this.others.hidden = !this.resuming || !shown.length;
+    this.others.hidden = !this.resuming;
+    this.otherBooks.hidden = !shown.length;
+    this.otherBooks.setAttribute('role', this.resuming ? 'group' : 'presentation');
+    if (this.resuming) this.otherBooks.setAttribute('aria-labelledby', this.others.id);
+    else this.otherBooks.removeAttribute('aria-labelledby');
     this.books.classList.toggle('library-grid', this.shelf.view === 'grid');
-    this.books.setAttribute('aria-label', t('Books'));
     this.books.replaceChildren(...shown.map((e) => this.renderEntry(e)));
-    if (!shown.some((e) => e.id === this.current)) this.current = shown[0]?.id;
-    const filtered = matching.length < total;
+    if (!matching.some((e) => e.id === this.current)) this.current = (this.resuming ?? shown[0])?.id;
+    const filtered = this.filtered();
     const count = filtered
       ? t('{shown} of {total} books shown.', { shown: matching.length, total })
       : tp('{count} book.', '{count} books.', total);
 
-    if (shown.length) {
+    // The filters are out of sight, so what they leave out is said here.
+    this.toggle.textContent = filtered ? t('Search, sort and filter: {shown} of {total} books shown', { shown: matching.length, total }) : t('Search, sort and filter');
+    this.clear.hidden = !filtered || !matching.length;
+    this.box.setAttribute('aria-label', filtered ? count : t('Books'));
+
+    if (matching.length) {
       // Not again if they are already there: moving the buttons would lose the keyboard on them.
-      if (this.el.list.firstChild !== this.books || this.books.nextSibling !== this.actions) this.el.list.replaceChildren(this.books, this.actions);
-    } else if (this.resuming) {
-      // The only book is above.
-      this.el.list.replaceChildren();
+      if (this.el.list.firstChild !== this.box || this.box.nextSibling !== this.actions) this.el.list.replaceChildren(this.box, this.actions);
     } else {
       this.el.list.replaceChildren(this.noMatch());
     }
@@ -377,67 +454,40 @@ export class LibraryView {
     clear.type = 'button';
     clear.className = 'primary';
     clear.textContent = t('Clear search and filters');
-    clear.addEventListener('click', () => {
-      clearTimeout(this.searchTimer);
-      this.search.value = this.format.value = this.source.value = this.tag.value = '';
-      this.change({ search: '', format: '', source: '', status: '', tag: '' });
-      this.search.focus();
-    });
+    clear.addEventListener('click', () => this.clearFilters());
     box.append(p, clear);
     return box;
   }
 
   /** The last book read, unless it is finished, its file is gone, or the reader is looking for something. */
   private renderResume(): void {
-    const { search, format, source, status, tag } = this.shelf;
     const last = this.entries.reduce<LibraryEntry | undefined>((a, b) => (a && a.lastOpened >= b.lastOpened ? a : b), undefined);
-    this.resume.hidden = !last || last.finished || !!last.missing || !!(search.trim() || format || source || status || tag);
+    this.resume.hidden = !last || last.finished || !!last.missing || this.filtered();
     this.resuming = this.resume.hidden ? undefined : last;
     if (!this.resuming || !last) return this.resume.replaceChildren();
     const heading = document.createElement('h2');
     heading.id = 'library-resume-heading';
+    heading.setAttribute('role', 'presentation');
     heading.textContent = t('Continue reading');
-    this.resume.setAttribute('aria-labelledby', heading.id);
-    const title = document.createElement('p');
+    const title = document.createElement('span');
     title.className = 'library-resume-title';
     title.textContent = last.title;
     title.dir = 'auto';
-    const text = document.createElement('div');
-    text.className = 'library-text';
-    text.append(title);
-    const detail = document.createElement('p');
+    const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
     detail.textContent = this.detailText(last);
-    text.append(detail);
+    const text = document.createElement('span');
+    text.className = 'library-text';
+    text.append(title, detail);
     const state = this.renderState(last);
     if (state) text.append(state);
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'primary';
-    button.textContent = t('Continue reading');
-    button.setAttribute('aria-label', t('Continue reading {title}', { title: last.title }));
-    button.addEventListener('click', () => void this.openEntry(last));
-    const actions = document.createElement('div');
-    actions.className = 'library-actions';
-    actions.setAttribute('role', 'group');
-    actions.setAttribute('aria-label', t('For {title}', { title: last.title }));
-    for (const [label, shortcut, act] of [
-      [t('Book details'), 'Alt+Enter', () => this.showDetails(last)],
-      [t('Tags…'), '', () => this.editTags(last)],
-      [t('Mark as finished'), '', () => this.toggleFinished(last)],
-      [t('Remove'), 'Delete', () => this.removeBook(last)],
-    ] as const) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      b.classList.toggle('danger', shortcut === 'Delete');
-      if (shortcut) b.setAttribute('aria-keyshortcuts', shortcut);
-      b.addEventListener('click', () => void act());
-      actions.append(b);
-    }
-    text.append(button, actions);
-    const card = document.createElement('div');
-    card.className = 'library-resume-card';
+    // For the eye only: the whole card opens the book, and the group is called Continue reading.
+    const go = document.createElement('span');
+    go.className = 'library-resume-go';
+    go.setAttribute('aria-hidden', 'true');
+    go.textContent = t('Continue reading');
+    text.append(go);
+    const card = this.option(last, 'library-resume-card');
     card.append(this.cover(last, true), text);
     this.resume.replaceChildren(heading, card);
   }
@@ -462,13 +512,8 @@ export class LibraryView {
   private renderEntry(entry: LibraryEntry): HTMLLIElement {
     const li = document.createElement('li');
     li.className = 'library-item';
-    li.dataset.id = entry.id;
-
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'catalog-entry library-open';
-    open.tabIndex = -1;
-
+    li.setAttribute('role', 'presentation');
+    const open = this.option(entry, 'catalog-entry');
     const cover = this.cover(entry, this.shelf.view === 'grid');
 
     const text = document.createElement('span');
@@ -484,9 +529,20 @@ export class LibraryView {
     const state = this.renderState(entry);
     if (state) text.append(state);
     open.append(cover, text);
-    open.addEventListener('click', () => void this.openEntry(entry));
     li.append(open);
     return li;
+  }
+
+  /** A book in the list: Enter or a click opens it. */
+  private option(entry: LibraryEntry, className: string): HTMLButtonElement {
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = `${className} library-open`;
+    open.setAttribute('role', 'option');
+    open.dataset.id = entry.id;
+    open.tabIndex = -1;
+    open.addEventListener('click', () => void this.openEntry(entry));
+    return open;
   }
 
   /** How far the book has been read: words, and a bar that only repeats them (hidden from screen readers). */
@@ -511,8 +567,9 @@ export class LibraryView {
     return state;
   }
 
-  private items(): HTMLElement[] {
-    return [...this.books.querySelectorAll<HTMLElement>('.library-item')];
+  /** The books on screen, in the order of the arrow keys. */
+  private items(): HTMLButtonElement[] {
+    return [...this.box.querySelectorAll<HTMLButtonElement>('.library-open')];
   }
 
   private currentEntry(): LibraryEntry | undefined {
@@ -521,10 +578,17 @@ export class LibraryView {
 
   /** Makes the book the keyboard is on the list's one Tab stop, and labels its buttons. */
   private updateTabStop(): void {
-    for (const li of this.items()) {
-      li.querySelector<HTMLButtonElement>('.library-open')!.tabIndex = li.dataset.id === this.current ? 0 : -1;
-      li.classList.toggle('current', li.dataset.id === this.current);
-    }
+    const items = this.items();
+    items.forEach((open, i) => {
+      const on = open.dataset.id === this.current;
+      open.tabIndex = on ? 0 : -1;
+      open.classList.toggle('current', on);
+      open.setAttribute('aria-selected', String(on));
+      open.setAttribute('aria-posinset', String(i + 1));
+      open.setAttribute('aria-setsize', String(items.length));
+    });
+    // Tab from another book starts at the first of its buttons.
+    if (!this.actions.contains(document.activeElement)) for (const b of this.actions.querySelectorAll('button')) b.tabIndex = b === this.details ? 0 : -1;
     const entry = this.currentEntry();
     if (!entry) return;
     this.actions.setAttribute('aria-label', t('For {title}', { title: entry.title }));
@@ -538,63 +602,88 @@ export class LibraryView {
   }
 
   private focusCurrent(): boolean {
-    const button = this.books.querySelector<HTMLButtonElement>(`.library-item[data-id="${CSS.escape(this.current ?? '')}"] .library-open`);
-    // With no other books, the one to continue.
-    const to = button ?? (this.items().length ? null : this.resumeButton());
+    const to = this.items().find((b) => b.dataset.id === this.current);
     to?.focus();
     return !!to;
   }
 
-  private resumeButton(): HTMLButtonElement | null {
-    return this.resume.querySelector<HTMLButtonElement>('button.primary');
-  }
-
-  /** Arrow keys move between books (in the grid, up and down move a row); Home and End; Delete and Alt+Enter. */
+  /**
+   * Arrow keys move between books (in the grid, up and down move a row) and stop at the first and the
+   * last; Home, End, Page Up and Page Down; letters go to a title; Delete and Alt+Enter.
+   */
   private onListKey(e: KeyboardEvent): void {
     const items = this.items();
-    const at = items.findIndex((li) => li.dataset.id === this.current);
-    if (at < 0) return;
+    const at = items.findIndex((b) => b.dataset.id === this.current);
+    // (No Control shortcuts here: the menu's Control+T and Control+F would take them.)
+    if (at < 0 || e.ctrlKey || e.metaKey) return;
+    if (e.altKey) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      return this.showDetails();
+    }
+    const last = items.length - 1;
     const grid = this.shelf.view === 'grid';
+    // The book to continue has a row of its own, above the grid.
+    const first = this.resuming ? 1 : 0;
     // Books in a row of the grid: those as high on the page as the first.
-    const columns = grid ? Math.max(1, items.filter((li) => li.offsetTop === items[0]!.offsetTop).length) : 1;
-    const rtl = getComputedStyle(this.books).direction === 'rtl';
-    let to: number | undefined;
+    const top = (b: HTMLElement | undefined) => b?.getBoundingClientRect().top;
+    const columns = grid ? Math.max(1, items.slice(first).filter((b) => top(b) === top(items[first])).length) : 1;
+    const sideways = grid ? (getComputedStyle(this.books).direction === 'rtl' ? -1 : 1) : 0;
+    let to: number;
     switch (e.key) {
       case 'ArrowDown':
-        to = at + columns;
+        // From above a short last row, its last book.
+        to = at < first ? first : at + columns <= last ? at + columns : Math.floor((at - first) / columns) < Math.floor((last - first) / columns) ? last : at;
         break;
       case 'ArrowUp':
-        to = at - columns;
+        to = at < first ? at : at - columns >= first ? at - columns : first ? 0 : at;
         break;
       case 'ArrowRight':
-        if (grid) to = at + (rtl ? -1 : 1);
+        to = at + sideways;
         break;
       case 'ArrowLeft':
-        if (grid) to = at + (rtl ? 1 : -1);
+        to = at - sideways;
+        break;
+      case 'PageDown':
+        to = Math.min(at + 10, last);
+        break;
+      case 'PageUp':
+        to = Math.max(at - 10, 0);
         break;
       case 'Home':
         to = 0;
         break;
       case 'End':
-        to = items.length - 1;
+        to = last;
         break;
       case 'Delete':
         e.preventDefault();
         return void this.removeBook();
-      case 'Enter':
-        if (e.altKey) {
-          e.preventDefault();
-          return this.showDetails();
-        }
-        return;
-      default:
-        // (No Control shortcuts here: the menu's Control+T and Control+F would take them.)
-        return;
+      default: {
+        const found = this.byLetters(e, items, at);
+        if (found === undefined) return;
+        to = found;
+      }
     }
     e.preventDefault();
-    if (to === undefined || to < 0 || to >= items.length) return;
+    if (to === at || to < 0 || to > last) return;
     this.choose(items[to]!.dataset.id!);
     this.focusCurrent();
+  }
+
+  /** Typing goes to the next book whose title starts so; the same letter again goes on to the one after. */
+  private byLetters(e: KeyboardEvent, items: HTMLElement[], at: number): number | undefined {
+    const more = e.timeStamp - this.typedAt < 1000 && this.typed !== '';
+    if ([...e.key].length !== 1 || (e.key === ' ' && !more)) return undefined;
+    const lower = (text: string) => text.toLocaleLowerCase(language());
+    this.typed = (more ? this.typed : '') + lower(e.key);
+    this.typedAt = e.timeStamp;
+    const same = [...this.typed].every((c) => c === this.typed[0]);
+    const wanted = same ? this.typed[0]! : this.typed;
+    const titles = items.map((b) => lower(this.entries.find((x) => x.id === b.dataset.id)?.title ?? ''));
+    const from = same ? at + 1 : at;
+    const order = titles.map((_, i) => (from + i) % titles.length);
+    return order.find((i) => titles[i]!.startsWith(wanted)) ?? at;
   }
 
   // ---- what can be done with a book -------------------------------------------------------
@@ -613,7 +702,7 @@ export class LibraryView {
   /** Reads the list again, keeping the keyboard on the same book, `on` (or the one now in its place). */
   private async reload(focus: boolean, on = this.current): Promise<void> {
     this.current = on;
-    const before = this.items().map((li) => li.dataset.id!);
+    const before = this.items().map((b) => b.dataset.id!);
     const at = before.indexOf(this.current ?? '');
     this.entries = await this.api.listLibrary();
     this.fillTags();
@@ -621,18 +710,16 @@ export class LibraryView {
       const ids = new Set(this.entries.map((e) => e.id));
       this.current = before.slice(at + 1).find((id) => ids.has(id)) ?? before.slice(0, Math.max(0, at)).reverse().find((id) => ids.has(id));
     }
-    const now = this.current;
     this.render();
     if (!focus) return;
-    if (now && now === this.resuming?.id) this.resumeButton()?.focus();
-    else if (!this.focusCurrent()) this.el.heading.focus();
+    this.focusBooks();
   }
 
   private async toggleFinished(entry = this.currentEntry()): Promise<void> {
     if (!entry) return;
     await this.api.updateLibrary(entry.id, { finished: !entry.finished });
     // The list and the book to continue are drawn again, which would lose the keyboard.
-    const redrawn = [this.books, this.resume, this.actions].some((el) => el.contains(document.activeElement));
+    const redrawn = [this.box, this.actions].some((el) => el.contains(document.activeElement));
     await this.reload(redrawn, entry.id);
     sayStatus(
       this.el.status,

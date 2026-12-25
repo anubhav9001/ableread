@@ -98,6 +98,10 @@ export class NativeBox {
   private sidewaysAt = 0;
   private quietUntil = 0;
   private subclass: unknown;
+  private winEvent: unknown;
+  private winEventHook: unknown;
+  /** Where the cursor was when AbleRead last moved it or reported it (see onSelection). */
+  private known = 0;
   private text = '';
   private lastStyle: [string, string, string, number] | undefined;
   focused = false;
@@ -148,6 +152,7 @@ export class NativeBox {
     const GUID = k.struct('READER_GUID', { a: 'uint32', b: 'uint16', c: 'uint16', d: k.array('uint8', 8) });
     const SetHwndPropStr = k.proto('int32 __stdcall READER_SetHwndPropStr(void* self, void* hwnd, uint32 idObject, uint32 idChild, READER_GUID prop, str16 value)');
     const SUBCLASSPROC = k.proto('intptr __stdcall READER_SUBCLASSPROC(void* hwnd, uint32 msg, uintptr wParam, intptr lParam, uintptr id, uintptr ref)');
+    const WINEVENTPROC = k.proto('void __stdcall READER_WINEVENTPROC(void* hook, uint32 event, void* hwnd, int32 idObject, int32 idChild, uint32 thread, uint32 time)');
     kernel32.func('void* __stdcall LoadLibraryW(str16 name)')('Msftedit.dll');
     const ole32 = k.load('ole32.dll');
     const uxtheme = k.load('uxtheme.dll');
@@ -158,6 +163,9 @@ export class NativeBox {
       CoCreateInstance: ole32.func('int32 __stdcall CoCreateInstance(READER_GUID* clsid, void* outer, uint32 ctx, READER_GUID* iid, _Out_ void** out)'),
       CHARFORMATW,
       SUBCLASSPROC,
+      WINEVENTPROC,
+      SetWinEventHook: user32.func('void* __stdcall SetWinEventHook(uint32 min, uint32 max, void* module, READER_WINEVENTPROC* proc, uint32 pid, uint32 thread, uint32 flags)'),
+      UnhookWinEvent: user32.func('int __stdcall UnhookWinEvent(void* hook)'),
       CreateWindowExW: user32.func('void* __stdcall CreateWindowExW(uint32 ex, str16 cls, str16 name, uint32 style, int x, int y, int w, int h, void* parent, void* menu, void* inst, void* param)'),
       DestroyWindow: user32.func('int __stdcall DestroyWindow(void* hwnd)'),
       SendMessageW: user32.func('intptr __stdcall SendMessageW(void* hwnd, uint32 msg, uintptr w, intptr l)'),
@@ -199,6 +207,10 @@ export class NativeBox {
     api.SendMessageW(this.hwnd, EM_EXLIMITTEXT, 0, 0x7fffffff);
     this.subclass = k.register((hwnd: unknown, msg: number, w: number | bigint, l: number | bigint) => this.onMessage(hwnd, msg, Number(w), l), k.pointer(api.SUBCLASSPROC));
     api.SetWindowSubclass(this.hwnd, this.subclass, 1, 0);
+    // EVENT_OBJECT_TEXTSELECTIONCHANGED, from this process, handed over by the message loop.
+    this.winEvent = k.register((_hook: unknown, _event: number, from: unknown) => this.onSelection(from), k.pointer(api.WINEVENTPROC));
+    this.winEventHook = api.SetWinEventHook(0x8014, 0x8014, null, this.winEvent, process.pid, 0, 0);
+    if (!this.winEventHook) this.log.error('native', 'Cursor moves without a key will not be followed.');
     this.nameBox(t('Book text'));
     this.log.info('native', 'Native text box ready.');
   }
@@ -232,6 +244,7 @@ export class NativeBox {
   /** Puts the book's text in (line breaks as paragraph breaks, one character each). */
   setText(text: string, rtl?: [number, number][]): void {
     this.text = text;
+    this.known = 0;
     this.api.SendText(this.hwnd, WM_SETTEXT, 0, text);
     if (this.lastStyle) this.style(...this.lastStyle);
     this.setDirections(text, rtl);
@@ -286,6 +299,7 @@ export class NativeBox {
   setCaret(offset: number): void {
     const at = Math.max(0, Math.min(offset, this.text.length));
     if (this.narrator && this.hasKeyboard && this.arriveByKey(at)) return;
+    this.known = at;
     this.api.SendRange(this.hwnd, EM_EXSETSEL, 0, { cpMin: at, cpMax: at });
     this.api.SendMessageW(this.hwnd, EM_SCROLLCARET, 0, 0);
   }
@@ -306,6 +320,7 @@ export class NativeBox {
     if (line < 1 || Number(api.SendMessageW(this.hwnd, EM_LINEINDEX, line, 0)) !== at) return false;
     if (this.caret === at) return false;
     const above = Number(api.SendMessageW(this.hwnd, EM_LINEINDEX, line - 1, 0));
+    this.known = above;
     api.SendRange(this.hwnd, EM_EXSETSEL, 0, { cpMin: above, cpMax: above });
     api.SendMessageW(this.hwnd, EM_SCROLLCARET, 0, 0);
     // A Shift held for Shift+H would make it Shift+Down, selecting a line: let go of it for the
@@ -380,9 +395,30 @@ export class NativeBox {
 
   destroy(): void {
     if (!this.hwnd) return;
+    if (this.winEventHook) this.api.UnhookWinEvent(this.winEventHook);
+    this.winEventHook = undefined;
     this.api.RemoveWindowSubclass(this.hwnd, this.subclass, 1);
     this.api.DestroyWindow(this.hwnd);
     this.hwnd = undefined;
+  }
+
+  private report(): void {
+    this.known = this.caret;
+    this.events.caret(this.known);
+  }
+
+  /**
+   * The cursor moved with no key or click: a braille display's panning keys and the screen
+   * reader's say all move it directly. Without this the app didn't know, so the saved place
+   * stayed where the last key had left it. Moves AbleRead made itself are not reported back.
+   */
+  private onSelection(from: unknown): void {
+    try {
+      if (!this.hwnd || !from || this.k.address(from) !== this.k.address(this.hwnd)) return;
+      if (this.taken.size === 0 && this.caret !== this.known) this.report();
+    } catch (err) {
+      this.log.error('native', `Following the cursor: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private down(vk: number): boolean {
@@ -497,7 +533,7 @@ export class NativeBox {
       }
       const result = pass();
       if (msg === WM_KEYUP && this.taken.delete(w)) return result;
-      if (msg === WM_KEYUP || msg === WM_LBUTTONUP) this.events.caret(this.caret);
+      if (msg === WM_KEYUP || msg === WM_LBUTTONUP) this.report();
       return result;
     } catch (err) {
       this.log.error('native', `Message ${msg}: ${err instanceof Error ? err.message : String(err)}`);

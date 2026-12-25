@@ -42,10 +42,11 @@
         <div id="ui-toc-tree" role="application" aria-roledescription="contents"></div>
       </nav>
       <main>
-        <section id="ui-start" class="ui-start" aria-labelledby="ui-start-heading" hidden>
+        <!-- An application, like My books below: the arrow keys stay on the three choices. -->
+        <section id="ui-start" class="ui-start" role="application" aria-roledescription="choices" aria-labelledby="ui-start-heading" aria-describedby="ui-start-how" hidden>
           <div class="ui-start-brand" aria-hidden="true"><img src="logo.svg" alt="" width="88" height="88" /><p translate="no">AbleRead <span>by Saksham</span></p></div>
           <h1 id="ui-start-heading" tabindex="-1">Start reading</h1>
-          <p>Choose where your book comes from.</p>
+          <p id="ui-start-how">Choose where your book comes from. The arrow keys move between the choices, and Enter opens one.</p>
           <div class="ui-start-actions">
             <button id="ui-start-open" type="button" aria-keyshortcuts="Control+O"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 9h18"/></svg>Open a book on this computer<span>EPUB, DAISY or eBraille (Control O)</span></button>
             <button id="ui-start-catalogs" type="button" class="primary" aria-keyshortcuts="Control+L"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3.5 3 3.5 15 0 18M12 3c-3.5 3-3.5 15 0 18"/></svg>Find a book in an online library<span>Sugamya Pustakalaya or Project Gutenberg (Control L)</span></button>
@@ -53,7 +54,8 @@
           </div>
         </section>
         <!-- My books: the window's home screen. The reader takes its place when a book opens. -->
-        <section id="ui-home" class="ui-home" aria-labelledby="ui-library-heading" hidden>
+        <!-- An application: in a page, screen readers' own arrow keys went from the books on to the toolbar and the menu bar. -->
+        <section id="ui-home" class="ui-home" role="application" aria-roledescription="book list" aria-labelledby="ui-library-heading" hidden>
           <div class="ui-home-bar">
             <h1 id="ui-library-heading" tabindex="-1">My books</h1>
             <button id="ui-home-back" type="button" hidden>Back to the book</button>
@@ -158,7 +160,7 @@
       <table aria-labelledby="ui-help-books">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">My books</th><td><kbd>Ctrl+B</kbd></td><td>Lists every book you have opened or downloaded. Search, sort and filter them (by format, source, finished and your tags), as a list or a grid with covers. Up and Down move between books, Enter opens one; then come Book details (Alt+Enter), Tags, Mark as finished and Remove (Delete).</td></tr>
+          <tr><th scope="row">My books</th><td><kbd>Ctrl+B</kbd></td><td>Lists every book you have opened or downloaded. The keyboard starts on the first book, and the arrow keys stay in the list: Shift+Tab goes back to the Search, sort and filter button and the toolbar, and Alt or F10 to the menu bar. Search, sort and filter opens the search box, the filters (by format, source, finished and your tags), and the choice of a list or a grid with covers. Up and Down move between books, Enter opens one; then come Book details (Alt+Enter), Tags, Mark as finished and Remove (Delete).</td></tr>
           <tr><th scope="row">Open book</th><td><kbd>Ctrl+O</kbd></td><td>Opens an EPUB, a zipped DAISY book, or a DAISY folder's ncc.html or .opf file.</td></tr>
           <tr><th scope="row">Close book</th><td><kbd>Ctrl+W</kbd></td><td>Closes the book, keeping your place, and goes back to My books.</td></tr>
           <tr><th scope="row">Online libraries</th><td><kbd>Ctrl+L</kbd></td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step. Each list is one Tab stop: Up and Down Arrow move through it, and Enter chooses.</td></tr>
