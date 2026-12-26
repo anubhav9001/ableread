@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { bookKind, type BookKind } from '@ableread/engine';
 import type { AskedBook, BookInfo, BookSource, LibraryEntry, LibraryPatch } from '../shared/api';
 
 interface StoredEntry {
@@ -21,6 +22,8 @@ interface StoredEntry {
   identifier?: string;
   /** Has recorded narration, so an audio copy is told from a text copy. */
   narrated?: boolean;
+  /** Its text and audio; missing for books not opened since AbleRead kept this (see findKinds). */
+  kind?: BookKind;
   tags?: string[];
   finished?: boolean;
   /** How far through the book the reader is, 0 to 100; missing until the book is next read. */
@@ -136,6 +139,7 @@ export class Library {
     entry.format = info.format;
     entry.identifier = info.metadata.identifier;
     entry.narrated = info.narration.length > 0;
+    entry.kind = bookKind(info);
     entry.asked = asked ?? entry.asked;
     entry.lastOpened = now;
     // Books listed before sources were kept: one the app didn't download came from this computer.
@@ -206,6 +210,30 @@ export class Library {
     return mine && { title: mine.title, file: mine.file };
   }
 
+  /**
+   * Looks into the books listed before AbleRead kept what they have, the last read first and one at a
+   * time. A book that can't be opened is left as it is, and tried again when AbleRead next starts.
+   */
+  async findKinds(read: (file: string) => Promise<BookInfo>, found: (id: string, format: BookInfo['format'], kind: BookKind) => void): Promise<void> {
+    await this.load();
+    for (const entry of [...this.entries].sort((a, b) => b.lastOpened - a.lastOpened)) {
+      if (entry.kind || !existsSync(entry.file)) continue;
+      try {
+        const info = await read(entry.file);
+        // Opened or removed meanwhile.
+        if (entry.kind || !this.entries.includes(entry)) continue;
+        entry.format = info.format;
+        entry.kind = bookKind(info);
+        await this.save();
+        found(entry.id, entry.format, entry.kind);
+        // A pause between books: the reader may be reading meanwhile.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      } catch {
+        // Said when the reader opens it.
+      }
+    }
+  }
+
   /** Most recently read first. */
   async list(): Promise<LibraryEntry[]> {
     await this.load();
@@ -216,6 +244,7 @@ export class Library {
         title: e.title,
         authors: e.authors,
         format: e.format,
+        kind: e.kind,
         downloaded: e.downloaded,
         addedAt: e.addedAt,
         lastOpened: e.lastOpened,

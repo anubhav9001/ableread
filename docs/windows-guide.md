@@ -42,7 +42,7 @@ The book you read last is under **Continue reading**, above the others, until yo
 
 The books in the list are one Tab stop. Up and Down arrow move between them (in the grid, Left and Right too), Home and End go to the first and last, typing the first letters of a title goes to it, and Enter opens a book. The arrow keys stay in the list: Alt or F10 goes to the menu bar, and Shift+Tab to the filter button and the toolbar. After the books come buttons for the book you are on:
 
-- **Book details** (Alt+Enter): title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility.
+- **Book details** (Alt+Enter): title, author, narrator, language, format, whether it has text, audio or both, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility.
 - **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.
 - **Mark as finished** or **Mark as not finished**.
 - **Remove** (Delete): takes the book off My books. A book AbleRead downloaded is deleted too; a book you opened from your computer stays where it is.
@@ -62,7 +62,7 @@ In a book:
    - **Place in the book**, a slider. The arrow keys move by page in a book with recorded pages, and by 1 percent in other books. It says, for example, "38 percent, page 38 of 101".
    - The reading controls: Previous heading, Previous phrase, Play, Next phrase, Next heading and Go to page. One Tab stop, starting on Play.
    - **Speed.**
-   - The reading mode, with the Screen reader mode checkbox in the same group.
+   - Two checkboxes: **Windows voice instead of narration** and **Screen reader mode**.
 
 Every command is also in the menu bar. Press Alt or F10 to reach it, or Alt with a menu's underlined letter (Alt+F for File) to open that menu. Use the arrow keys to move; Tab stays in the menu. Escape goes back one step: from a submenu to its menu, from a menu to the menu bar, then back to where you were. Press F1 for the full list, or see [keyboard shortcuts](keyboard-shortcuts.md).
 
@@ -71,16 +71,16 @@ Every command is also in the menu bar. Press Alt or F10 to reach it, or Alt with
 Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. Settings has five tabs: **General**, **Reading aloud**, **Display**, **Navigation** and **Screen reader**. The tabs are one Tab stop: use the arrow keys to move between them, and the tab's settings show straight away. In Display, sample text at the top shows your choices. Ctrl+Tab and Ctrl+Shift+Tab go to the next or previous tab from anywhere in Settings. Changes take effect straight away, and AbleRead remembers them:
 
 - **Reading speed:** half speed to three times normal. Ctrl+] and Ctrl+[ change it too.
-- **Voice:** the Windows voice used to read aloud books without narration, or Automatic to match the book's language.
+- **Voice:** the Windows voice used to read aloud books without narration (and others, with **Windows voice instead of narration**), or Automatic to match the book's language.
 
   With Automatic, each passage is read in its own language: a Hindi paragraph in an English book by a Hindi voice, if Windows has one. AbleRead tells you when a passage's language has no Windows voice. To add one, go to Windows Settings, Time and language, Language and region, Add a language, with Speech ticked. Where am I? (Ctrl+I) shows the language being read.
 
-  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, add the language with Speech in Windows Settings, Time and language.
+  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph. To hear them read aloud, add the language with Speech in Windows Settings, Time and language.
 - **Skip back and Skip forward move recorded audio by:** 5, 10, 15, 30 or 60 seconds.
 - **What is read aloud:** page numbers; footnotes and note references; sidebars and producer's notes; picture descriptions. Turn any of them off to leave them out, in the Windows voice and, where the book marks them, in its recorded narration.
 - **Heading depth:** which headings next and previous heading stop at: all levels, level 1 only, or levels 1 to 2 up to 1 to 6. Also in the **Navigate** menu.
 - **Table of contents:** how many levels of the contents are shown open. You can still open any part with the Right arrow.
-- **Open the last book read when AbleRead starts:** instead of My books, AbleRead opens the book you read last, at your place.
+- **Open the last book read when AbleRead starts:** instead of My books, AbleRead opens the book you read last, at your place. If you closed AbleRead while in My books, it starts there.
 - **Use the Windows text box (screen reader mode):** on by default. The book text is a native Windows text box, which screen readers read fastest. Turn it off only if it causes a problem.
 - **Swipe gestures on the book text:** on by default. See [Touch screen and touchpad](#touch-screen-and-touchpad). **Swipe left or right moves by** chooses phrase, page or heading.
 - **App language** (General): the language of AbleRead's menus and window. Same as Windows, or a language chosen from the list.
@@ -91,11 +91,15 @@ Press Ctrl+Comma, choose **Settings** in the toolbar, or **File → Settings**. 
 
 ## Read and listen
 
-| Mode | Shortcut | What it does |
-|---|---|---|
-| Text only | Ctrl+1 | Shows the text. Play reads it aloud with the Windows voice. |
-| Audio only | Ctrl+2 | Plays the recorded narration, or the Windows voice, with the text hidden. |
-| Text and audio | Ctrl+3 | Plays the narration and highlights each phrase as it is read. |
+What the book has decides how it is read:
+
+| The book has | What happens |
+|---|---|
+| Text only | Shows the text. Play reads it aloud with the Windows voice. |
+| Audio only | Plays the recorded narration. |
+| Text and audio | Plays the narration and highlights each phrase as it is read. |
+
+In a book with text and audio, the **Windows voice instead of narration** checkbox in the player (also in the **Reading** menu, Ctrl+Shift+V) has the Windows voice read the text instead. Turn it off to go back to the narration. AbleRead remembers it for each book. It is not available in other books.
 
 Ctrl+Space plays or pauses. Alt with the arrow keys moves by phrase (Left and Right) or by heading (Up and Down). Ctrl+Page Down and Ctrl+Page Up move to the next or previous section of the table of contents at the same level, skipping its sub-sections (chapter to chapter, say), while Alt+Down and Alt+Up stop at every heading.
 
@@ -127,7 +131,7 @@ AbleRead follows your screen reader and remembers the paragraph you reached. Whe
 
 - Opening the book puts focus straight on that paragraph, and tabbing into the text, or pressing Ctrl+E, lands there too.
 - Ctrl+Space starts reading aloud from there.
-- Ctrl+I (Where am I?) announces the heading, page, time, mode and speed.
+- Ctrl+I (Where am I?) shows the heading, page, time, how the book is read and the speed.
 
 Stepping by phrase or heading with the keyboard moves your screen reader into the text to read the new phrase. Shift+Tab or the menu bar gets you back to the toolbar, and Tab goes on to the player.
 
@@ -137,7 +141,7 @@ In screen reader mode the book is shown as plain text in a text box you can read
 
 Reading line by line with the arrow keys goes straight on through the whole book. Say all may stop after a few pages; press it again to carry on.
 
-Turn it on or off with Ctrl+Shift+R, the **Screen reader mode** checkbox beside the reading modes, or **View → Screen reader mode**. AbleRead remembers the choice. NVDA switches to focus mode by itself when you reach the text box, so the arrow keys and say all read straight away.
+Turn it on or off with Ctrl+Shift+R, the **Screen reader mode** checkbox in the player, or **View → Screen reader mode**. AbleRead remembers the choice. NVDA switches to focus mode by itself when you reach the text box, so the arrow keys and say all read straight away.
 
 In the text box, single keys move the cursor through the book's structure. Shift with the key goes backwards.
 
@@ -147,7 +151,7 @@ In the text box, single keys move the cursor through the book's structure. Shift
 | 1 to 6 | Next heading at that level |
 | P | Next printed page |
 | K | Next link (Enter or Space follows a link inside the book) |
-| M | Next equation. Equations (maths) are read in words, in English or Hindi to match the book, for example "x equals the fraction with numerator negative b plus or minus …"; an equation on a line of its own starts with "Equation:". Enter on an equation opens it on its own, with its words and the equation as drawn. Escape comes back |
+| M | Next equation. Equations (maths) are read in words, in English or Hindi to match the book, for example "x equals the fraction with numerator negative b plus or minus …"; an equation on a line of its own starts with "Equation:". Enter on an equation opens it on its own, with its words, read with the arrow keys, and the equation as drawn, which Tab goes to and NVDA and JAWS can explore. Escape comes back |
 | T | Next table. A line gives its size, each row is a line with cells divided by a bar and each cell starting with its column heading ("Date: 260 B.C. \| Name: Battle of Mylae"), and End of table follows. Enter on a table opens it as a real table: move from cell to cell with the arrow keys (each cell is linked to its column and row headings, so your screen reader names the column as you move across; a first row of headings counts even when the book doesn't mark it as one), with no need to change your screen reader's mode; Home and End go to the ends of a row, Ctrl+Home and Ctrl+End to the first and last cells. Escape comes back |
 | L / I | Next list / list item |
 | G / F / S | Next image / figure / separator |

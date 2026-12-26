@@ -48,6 +48,7 @@ class StoredBook {
     this.finished = false,
     this.percent,
     this.format,
+    this.kind,
     this.language,
     this.publisher,
     this.narrators = const [],
@@ -70,6 +71,7 @@ class StoredBook {
       finished: json['finished'] == true,
       percent: (json['percent'] as num?)?.round(),
       format: json['format'] as String?,
+      kind: json['kind'] as String?,
       language: json['language'] as String?,
       publisher: json['publisher'] as String?,
       narrators: strings('narrators'),
@@ -105,6 +107,9 @@ class StoredBook {
 
   /// What the book is and says about itself, kept when it is opened (null until then).
   String? format;
+
+  /// Its text and audio, for kindLabel (null for books not opened since AbleRead kept this; see [BookStore.findKinds]).
+  String? kind;
   String? language;
   String? publisher;
   List<String> narrators;
@@ -131,6 +136,7 @@ class StoredBook {
         'finished': finished,
         'percent': ?percent,
         'format': ?format,
+        'kind': ?kind,
         'language': ?language,
         'publisher': ?publisher,
         'narrators': narrators,
@@ -263,6 +269,50 @@ class BookStore {
       if (same) return b;
     }
     return null;
+  }
+
+  /// Looks into the books opened before AbleRead kept what they have. A quick look at the book's own
+  /// description and file names: opening the book again replaces it with what the engine says.
+  Future<bool> findKinds() async {
+    var found = false;
+    for (final book in [...books]) {
+      if (book.kind != null || book.format == null) continue;
+      try {
+        final kind = await _kindOf(book);
+        if (kind == null || book.kind != null) continue;
+        book.kind = kind;
+        found = true;
+      } on IOException catch (e) {
+        AppLog.error('book', e);
+      }
+    }
+    if (found) await save();
+    return found;
+  }
+
+  Future<String?> _kindOf(StoredBook book) async {
+    final files = await listFiles(book.id);
+    Future<String> read(String f) async =>
+        utf8.decode(await File(p.joinAll([folder(book.id).path, ...f.split('/')])).readAsBytes(), allowMalformed: true);
+    bool ends(String f, String pattern) => RegExp('(?:$pattern)\$', caseSensitive: false).hasMatch(f);
+    final about = files.where((f) => book.format == 'daisy202' ? p.posix.basename(f.toLowerCase()) == 'ncc.html' : ends(f, r'\.opf')).firstOrNull;
+    if (about == null) return null;
+    final words = await read(about);
+    if (book.format == 'epub' || book.format == 'ebraille') {
+      // Narration is a media overlay; other sound in the book is not.
+      final documents = RegExp(r'<(?:\w+:)?itemref\b').allMatches(words).length;
+      final narrated = RegExp(r'\smedia-overlay\s*=').allMatches(words).length;
+      return narrated == 0 ? 'text' : narrated * 2 < documents ? 'partAudio' : 'textAudio';
+    }
+    final audio = files.any((f) => ends(f, r'\.(mp3|wav|m4a|mp4|aac|ogg|opus|wma)'));
+    final text = book.format == 'daisy202'
+        ? files.any((f) => ends(f, r'\.x?html?') && !ends(f, r'(^|/)(ncc|master)\.html?'))
+        : RegExp('application/x-dtbook\\+xml|text/xml', caseSensitive: false).hasMatch(words) && files.any((f) => ends(f, r'\.xml'));
+    final type = RegExp(r'<meta\b[^>]*multimediaType[^>]*>', caseSensitive: false).firstMatch(words)?[0];
+    final declared = RegExp('content\\s*=\\s*["\']([^"\']*)', caseSensitive: false).firstMatch(type ?? '')?[1]?.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
+    if (!audio) return text ? 'text' : null;
+    if (!text || const ['audioonly', 'audioncc', 'audioncx'].contains(declared)) return 'audio';
+    return switch (declared) { 'audioparttext' => 'partText', 'textpartaudio' => 'partAudio', _ => 'textAudio' };
   }
 
   /// The book downloaded from this library before, if there is one.

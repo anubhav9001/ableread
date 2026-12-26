@@ -85,6 +85,13 @@ class AppSettings {
   String? get lastBookId => _prefs.getString('lastBookId');
   set lastBookId(String? value) => value == null ? _prefs.remove('lastBookId') : _prefs.setString('lastBookId', value);
 
+  /// Whether a book was on screen, not My books, when the app was last used.
+  bool get inBook => _prefs.getBool('inBook') ?? true;
+  set inBook(bool value) => _prefs.setBool('inBook', value);
+
+  /// The book to open at start: the last one, if Settings asks for it and the app was closed in it.
+  String? get bookAtStart => openLastBook && inBook ? lastBookId : null;
+
   /// eBraille books show as print text (translated back from braille); false shows the braille.
   bool get brailleAsPrint => _prefs.getBool('brailleAsPrint') ?? true;
   set brailleAsPrint(bool value) => _prefs.setBool('brailleAsPrint', value);

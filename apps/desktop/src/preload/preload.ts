@@ -26,6 +26,7 @@ const api: ReaderApi = {
   downloadBook: (url, asked) => ipcRenderer.invoke('catalog-download', url, asked),
   askAboutCopy: (source, asked) => ipcRenderer.invoke('ask-about-copy', source, asked),
   cancelDownload: () => ipcRenderer.send('cancel-download'),
+  onBookKind: (listener) => void ipcRenderer.on('book-kind', (_e, id, format, kind) => listener(id, format, kind)),
   onDownloadProgress: (listener) => void ipcRenderer.on('download-progress', (_e, received: number, total: number) => listener(received, total)),
   listLibrary: () => ipcRenderer.invoke('library-list'),
   openFromLibrary: (id) => ipcRenderer.invoke('library-open', id),
@@ -38,7 +39,7 @@ const api: ReaderApi = {
   onCommand: (listener) => {
     ipcRenderer.on('command', (_event, command: Command) => listener(command));
   },
-  modeChanged: (state) => ipcRenderer.send('mode-changed', state),
+  voiceChoiceChanged: (state) => ipcRenderer.send('voice-choice-changed', state),
   screenReaderModeChanged: (on) => ipcRenderer.send('sr-mode-changed', on),
   highlightsShownChanged: (on) => ipcRenderer.send('highlights-shown-changed', on),
   saveExport: (name, html, text) => ipcRenderer.invoke('save-export', name, html, text),

@@ -35,7 +35,7 @@ The book you read last is under **Continue reading**, above the others, until yo
 
 Each book's **More options** menu has:
 
-- **Book details:** title, author, narrator, language, format, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility. (Books added before this version show their details after you open them once.)
+- **Book details:** title, author, narrator, language, format, whether it has text, audio or both, publisher, where it came from, when you added it and last read it, your tags, and what the book says about its accessibility. (Books added before this version show their details after you open them once.)
 - **Tags:** your own shelves, for example "Class 12" or "Hindi". Tick the tags the book has, or type new ones separated by commas, then **Save**.
 - **Mark as finished** or **Mark as not finished**.
 - **Remove from phone**.
@@ -45,18 +45,17 @@ AbleRead remembers your search, sort, filters and view for next time.
 
 Three tabs at the bottom of the app go between **My books**, **Libraries** and **Settings**. Back returns to My books.
 
-In a book, the button under Play says the reading mode in use. Tap it to choose another:
+What the book has decides how it is read:
 
-| Mode | What it does |
+| The book has | What happens |
 |---|---|
-| Text only | Shows the book text. **Play** reads it aloud with the phone's voice. |
-| Audio only | Plays the book's recorded narration, or the phone's voice if it has none. The text is hidden. |
+| Text only | Shows the text. **Play** reads it aloud with the phone's voice. |
+| Audio only | Plays the recorded narration. |
 | Text and audio | Plays the narration and highlights each phrase in the text as it is read. |
-| Screen reader mode | Shows the whole book as one page of plain text for reading with TalkBack. See [Screen reader mode](#screen-reader-mode). |
 
-A mode the book can't support is dimmed, for example Text only for a book with audio only.
+In a book with text and audio, the **Phone's voice** checkbox under Play (**Phone's voice instead of narration** in More reading options) has the phone's voice read the text instead. Turn it off to go back to the narration. AbleRead remembers it for each book. It is dimmed in other books.
 
-Above the buttons, **Place in the book** is a slider for the whole book. Drag it, or with TalkBack swipe up or down on it: by page in a book with recorded pages, by 5 percent in other books. The reading speed is beside the reading mode.
+Above the buttons, **Place in the book** is a slider for the whole book. Drag it, or with TalkBack swipe up or down on it: by page in a book with recorded pages, by 5 percent in other books. The reading speed is the last button under Play.
 
 The buttons at the bottom are **Previous heading**, **Previous phrase**, **Play or Pause**, **Next phrase** and **Next heading**. When you step by phrase or heading, TalkBack stays on the button and reads the new text, so you can press it again.
 
@@ -96,7 +95,7 @@ Open **Settings** from the **More reading options** menu, or with the Settings t
 - **Reading speed:** from half speed to three times normal.
 - **Voice for reading aloud:** any voice on the phone, or Automatic to match the book's language. Used for books without recorded narration. Each passage is read in its own language: a Hindi paragraph in an English book by the Hindi voice, and an English sentence in a Hindi book by the English one. A chosen voice reads everything in its own language. Install voices for other languages under Settings, Accessibility, Text-to-speech output.
 
-  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph, in every mode. To hear them read aloud, install the language's voice data in the phone's Text-to-speech settings.
+  Books in Urdu, Arabic, Persian, Hebrew and other right-to-left languages are shown right to left, paragraph by paragraph. To hear them read aloud, install the language's voice data in the phone's Text-to-speech settings.
 - **Skip back and forward by:** 5, 10, 15, 30 or 60 seconds of recorded audio.
 - **What is read aloud:** page numbers; footnotes and note references; sidebars and producer's notes; picture descriptions. Turn any of them off to leave them out, in the phone's voice and, where the book marks them, in its recorded narration.
 - **Heading depth:** which headings Next and Previous heading stop at: all levels, level 1 only (chapters), or levels 1 to 2 up to 1 to 6.
@@ -127,7 +126,7 @@ TalkBack uses swipes itself, so the touch gestures are off while it runs. Instea
 
 ## Screen reader mode
 
-Screen reader mode shows the whole book as one continuous page of plain text: no pictures (their descriptions are shown instead) and no book styling, but with the book's headings, lists, tables and links kept. Choose **Screen reader mode** with the reading mode button under Play; choose another mode there to go back. The app remembers the choice for all books.
+Screen reader mode shows the whole book as one continuous page of plain text: no pictures (their descriptions are shown instead) and no book styling, but with the book's headings, lists, tables and links kept. Choose **Screen reader mode** in More reading options; choose it again to go back. The app remembers the choice for all books.
 
 - **Read straight through:** swipe or use TalkBack's "Read from next item". You move from chapter to chapter without pressing any buttons.
 - **Move by structure:** use TalkBack's reading controls (Headings, Links, Lines, Paragraphs and more) as on any web page.

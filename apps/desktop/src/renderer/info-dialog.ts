@@ -1,6 +1,8 @@
+import { bookKind } from '@ableread/engine';
 import type { BookInfo } from '../shared/api';
 import { t, tp } from '../shared/i18n';
 import { bookCover, type CoverBook } from './book-cover';
+import { FORMAT_LABELS, kindLabel } from './book-kind';
 import { openDialog } from './open-dialog';
 
 /** The book shown at the top of the window, for the eye: the tables say the same. */
@@ -79,49 +81,9 @@ function infoTop(book: InfoBook, percent: number | undefined): HTMLElement[] {
   return [bookCover(book), text];
 }
 
-/** A book format's name (a function: the words are in the app's language, set after this module loads). */
-function formatName(format: BookInfo['format']): string {
-  switch (format) {
-    case 'epub':
-      return 'EPUB';
-    case 'daisy202':
-      return 'DAISY 2.02';
-    case 'daisy3':
-      return 'DAISY 3';
-    case 'ebraille':
-      return t('eBraille (braille, already formatted)');
-  }
-}
-
-/** What a DAISY multimedia type means, in words. */
-function multimediaName(type: string): string | undefined {
-  switch (type) {
-    case 'audiofulltext':
-      return t('audio and full text');
-    case 'audioparttext':
-      return t('audio and part of the text');
-    case 'audioonly':
-      return t('audio only');
-    case 'audioncc':
-      return t('audio, with headings only');
-    case 'audionctext':
-      return t('audio with headings, and text');
-    case 'textpartaudio':
-      return t('text, with audio for part of it');
-    case 'textncc':
-      return t('text, with headings only');
-    case 'textonly':
-    case 'textnctext':
-      return t('text only');
-    default:
-      return undefined;
-  }
-}
-
 /** Book information: what the book says about itself, what it holds, then every metadata entry. */
 export function bookInfoSections(book: BookInfo, spokenDuration: (seconds: number) => string): InfoSection[] {
   const m = book.metadata;
-  const type = m.multimediaType ? multimediaName(m.multimediaType.toLowerCase()) ?? m.multimediaType : undefined;
   const contents = countToc(book.toc);
   const pages = book.pageList;
   const many = (name: string) => (m.entries ?? []).filter((e) => e.name.toLowerCase() === name).map((e) => e.value);
@@ -144,7 +106,8 @@ export function bookInfoSections(book: BookInfo, spokenDuration: (seconds: numbe
     {
       heading: t('What the book holds'),
       rows: [
-        [t('Format'), [formatName(book.format), type].filter(Boolean).join(', ')],
+        [t('Format'), book.format === 'ebraille' ? t('eBraille (braille, already formatted)') : FORMAT_LABELS[book.format]],
+        [t('Text and audio'), kindLabel(bookKind(book))],
         [
           t('Recorded narration'),
           book.narration.length ? (m.duration ? t('Yes, {duration}', { duration: spokenDuration(m.duration) }) : t('Yes')) : t('No'),

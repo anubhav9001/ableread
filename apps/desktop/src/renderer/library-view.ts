@@ -1,6 +1,7 @@
 import type { BookInfo, BookSource, LibraryEntry, ReaderApi } from '../shared/api';
 import { language, t, tp } from '../shared/i18n';
 import { bookCover } from './book-cover';
+import { FORMAT_LABELS, formatAndKind, kindLabel } from './book-kind';
 import { openDialog } from './open-dialog';
 import { sayError, sayStatus } from './status-speech';
 
@@ -14,7 +15,6 @@ interface Elements {
   list: HTMLElement;
 }
 
-const FORMAT_LABELS: Record<LibraryEntry['format'], string> = { epub: 'EPUB', daisy3: 'DAISY 3', daisy202: 'DAISY 2.02', ebraille: 'eBraille' };
 /** Dates in the app's language (made when needed: the language is set after this module loads). */
 const dateFormat = () => new Intl.DateTimeFormat(language(), { dateStyle: 'medium' });
 
@@ -293,6 +293,7 @@ export class LibraryView {
     this.otherBooks.append(this.others, this.books);
     this.box.append(this.resume, this.otherBooks);
     this.box.addEventListener('keydown', (e) => this.onListKey(e));
+    this.api.onBookKind((id, format, kind) => this.kindFound(id, format, kind));
     this.box.addEventListener('focusin', (e) => {
       const id = (e.target as HTMLElement).closest<HTMLElement>('.library-open')?.dataset.id;
       if (id) this.choose(id);
@@ -475,7 +476,7 @@ export class LibraryView {
     title.dir = 'auto';
     const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
-    detail.textContent = this.detailText(last);
+    detail.append(...this.bookLine(last));
     const text = document.createElement('span');
     text.className = 'library-text';
     text.append(title, detail);
@@ -493,16 +494,36 @@ export class LibraryView {
   }
 
   /** What is said of a book under its title. */
-  private detailText(entry: LibraryEntry): string {
-    return [
-      entry.authors.length ? t('By {authors}', { authors: entry.authors.join(', ') }) : '',
-      FORMAT_LABELS[entry.format],
+  private bookLine(entry: LibraryEntry): HTMLElement[] {
+    const part = (className: string, text: string) => {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = text;
+      return span;
+    };
+    const rest = [
       entry.tags.length ? t('tags: {tags}', { tags: entry.tags.join(', ') }) : '',
       t('last read {date}', { date: dateFormat().format(entry.lastOpened) }),
       entry.missing ? t('file not found') : '',
     ]
       .filter(Boolean)
       .join('. ');
+    // Its format and what it has are shown in the grid too, where the rest is only for screen readers.
+    return [
+      ...(entry.authors.length ? [part('library-more', `${t('By {authors}', { authors: entry.authors.join(', ') })}. `)] : []),
+      part('library-format', formatAndKind(entry)),
+      part('library-more', `. ${rest}`),
+    ];
+  }
+
+  /** What a book has is known now: its line changes where it stands, and the keyboard stays where it is. */
+  private kindFound(id: string, format: LibraryEntry['format'], kind: LibraryEntry['kind']): void {
+    const entry = this.entries.find((e) => e.id === id);
+    if (!entry) return;
+    entry.format = format;
+    entry.kind = kind;
+    const line = this.box.querySelector(`[data-id="${CSS.escape(id)}"] .library-format`);
+    if (line) line.textContent = formatAndKind(entry);
   }
 
   private cover(entry: LibraryEntry, large: boolean): HTMLElement {
@@ -524,7 +545,7 @@ export class LibraryView {
     title.dir = 'auto';
     const detail = document.createElement('span');
     detail.className = 'catalog-entry-detail';
-    detail.textContent = this.detailText(entry);
+    detail.append(...this.bookLine(entry));
     text.append(title, detail);
     const state = this.renderState(entry);
     if (state) text.append(state);
@@ -766,6 +787,7 @@ export class LibraryView {
       [t('Narrator'), entry.narrators.join(', ')],
       [t('Language'), languageName(entry.language)],
       [t('Format'), FORMAT_LABELS[entry.format]],
+      [t('Text and audio'), entry.kind ? kindLabel(entry.kind) : ''],
       [t('Publisher'), entry.publisher ?? ''],
       [t('Source'), sourceLabel(entry.source)],
       [t('Added'), dateFormat().format(entry.addedAt)],

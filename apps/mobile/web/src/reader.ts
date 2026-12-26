@@ -9,6 +9,7 @@ import {
   flattenToc,
   nextHeading,
   nextPage,
+  bookKind,
   openPublication,
   previousHeading,
   previousPage,
@@ -464,8 +465,9 @@ const methods = {
     return {
       publication: asPrint ? { ...book, toc: translateNavLabels(book.toc) } : book,
       brailleAsPrint: asPrint,
+      kind: bookKind(book),
       modes: readingModes(book, { brailleAsPrint: asPrint }),
-      defaultMode: defaultReadingMode(book, { brailleAsPrint: asPrint }),
+      defaultMode: defaultReadingMode(book),
       clipStarts: book.narration.map((c) => timeline.startOf(c.index)),
       duration: timeline.duration,
       sectionStarts: sectionStarts(book.readingOrder),
@@ -595,15 +597,9 @@ const methods = {
     return { index: blockIndexFor(marker), label: marker.getAttribute('aria-label') ?? `Page ${marker.textContent?.trim()}` };
   },
 
-  /** The narration clip for a text block, used to carry the position into a recorded-audio mode. */
+  /** The narration clip for a text block (or the nearest one that has a clip), to carry the place from the phone's voice to the narration. */
   clipForBlock(blockIndex: number) {
-    const { book, view } = requireBook();
-    const el = blocks[blockIndex];
-    const inside = el?.querySelector<HTMLElement>('[id], [data-id]');
-    const id = (view instanceof BookPageView ? el?.dataset.id : undefined) || el?.id || el?.dataset.id || inside?.id || inside?.dataset.id;
-    if (!id || !view.currentPath) return null;
-    const path = view.currentPath.toLowerCase();
-    return book.narration.find((c) => c.text?.fragment === id && c.text.path.toLowerCase() === path)?.index ?? null;
+    return clipNear(blockIndex) ?? clipsByBlock?.find((c) => c !== null) ?? null;
   },
 
   /**

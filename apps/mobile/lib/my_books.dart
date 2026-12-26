@@ -12,6 +12,7 @@ import 'book_cover.dart';
 import 'book_store.dart';
 import 'i18n.dart';
 import 'info_screen.dart';
+import 'models.dart' show kindLabel;
 import 'result_card.dart';
 import 'text_direction.dart';
 
@@ -383,6 +384,7 @@ Widget bookDetailsScreen(BuildContext context, BookStore store, StoredBook book)
       (book.narrators.length > 1 ? t('Narrators') : t('Narrator'), book.narrators.join(', ')),
       (t('Language'), book.language),
       (t('Format'), formatLabels[book.format]),
+      (t('Text and audio'), kindLabel(book.kind)),
       (t('Publisher'), book.publisher),
     ]),
     InfoSection(t('In My books'), [
@@ -488,10 +490,13 @@ Future<CopyChoice> askAboutCopy(BuildContext context, StoredBook mine, {bool dow
   return choice ?? CopyChoice.cancel;
 }
 
-/// One line about a book under its title: author, format, tags. How far it is read is beside it (BookProgress).
+/// "DAISY 2.02, Full text and full audio"; empty for a book not opened yet.
+String formatAndKind(StoredBook book) => [?formatLabels[book.format], ?kindLabel(book.kind)].join(', ');
+
+/// One line about a book under its title: author, format and what it has, tags. How far it is read is beside it (BookProgress).
 String bookDetailLine(StoredBook book) => [
       if (book.authors.isNotEmpty) t('By {authors}', {'authors': book.authors.join(', ')}),
-      ?formatLabels[book.format],
+      if (book.format != null) formatAndKind(book),
       if (book.tags.isNotEmpty) t('tags: {tags}', {'tags': book.tags.join(', ')}),
     ].join('. ');
 
@@ -530,6 +535,8 @@ class BookCard extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(end: 36),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         BookText(book.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                        if (book.format != null)
+                          Text(formatAndKind(book), maxLines: 3, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
                         if (state.isNotEmpty) ...[const SizedBox(height: 4), BookProgress(book: book)],
                       ]),
                     ),

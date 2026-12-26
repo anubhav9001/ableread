@@ -1343,7 +1343,18 @@ dialog input {
 }
 
 .ui-math-words {
+  display: block;
+  width: 100%;
   margin: 0 0 16px;
+  padding: 8px 10px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  /* As tall as its words. */
+  field-sizing: content;
+  resize: none;
 }
 
 .ui-math-view {
@@ -2151,7 +2162,7 @@ dialog input {
 }
 
 /* Not shown under the covers, but still read by screen readers. */
-.library-grid .catalog-entry-detail {
+.library-grid .library-more {
   position: absolute;
   width: 1px;
   height: 1px;

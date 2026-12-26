@@ -13,13 +13,11 @@ Every command is also in the menu bar (press Alt), and F1 shows this list inside
 | Online libraries | Ctrl+L |
 | Close book (keeps your place) | Ctrl+W |
 
-## Reading modes and speed
+## Voice and speed
 
 | Command | Shortcut |
 |---|---|
-| Text only | Ctrl+1 |
-| Audio only | Ctrl+2 |
-| Text and audio | Ctrl+3 |
+| Windows voice instead of narration (books with text and audio) | Ctrl+Shift+V |
 | Faster | Ctrl+] |
 | Slower | Ctrl+[ |
 

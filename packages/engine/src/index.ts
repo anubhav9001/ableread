@@ -97,8 +97,8 @@ export {
   type SugamyaUser,
 } from './sugamya.js';
 export { resolveHref, resolvePath } from './paths.js';
-export { BRAILLE_NOT_SPOKEN, bookContent, defaultReadingMode, readingModes } from './modes.js';
-export type { AudioSource, BookContent, ModeContext, ModeOption, ReadingMode } from './modes.js';
+export { BRAILLE_NOT_SPOKEN, bookContent, bookKind, defaultReadingMode, readingModes, voiceChoice } from './modes.js';
+export type { AudioSource, BookContent, BookKind, ModeContext, ModeOption, ReadingMode } from './modes.js';
 export { NarrationTimeline } from './timeline.js';
 export {
   currentHeading,

@@ -230,6 +230,27 @@ void main() {
     expect(asked.length, 3);
   });
 
+  test('finds out what books opened before have', () async {
+    final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
+    Future<StoredBook> add(String format, Map<String, String> files) async =>
+        (await store.import(_writeZip(temp, files), 'b.zip'))..format = format;
+    String ncc(String type) => '<html><head><meta name="ncc:multimediaType" content="$type"/></head></html>';
+    final full = await add('daisy202', {'ncc.html': ncc('audioFullText'), 'content.html': 'x', 'a.mp3': 'x'});
+    final audio = await add('daisy202', {'ncc.html': ncc('audioNcc'), 'a.mp3': 'x'});
+    final part = await add('daisy202', {'ncc.html': ncc('audioPartText'), 'content.html': 'x', 'a.mp3': 'x'});
+    final daisy3 = await add('daisy3', {'b.opf': '<item media-type="application/x-dtbook+xml" href="b.xml"/>', 'b.xml': 'x'});
+    final daisy3Audio = await add('daisy3', {'b.opf': '<item media-type="application/x-dtbncx+xml" href="b.ncx"/>', 'b.ncx': 'x', 'a.mp3': 'x'});
+    // Sound in an EPUB is only narration as a media overlay.
+    final epub = await add('epub', {'META-INF/container.xml': 'x', 'b.opf': '<itemref idref="a"/>', 'a.xhtml': 'x', 'song.mp3': 'x'});
+    final narrated = await add('epub', {'META-INF/container.xml': 'x', 'b.opf': '<item media-overlay="s"/><itemref idref="a"/>', 'a.xhtml': 'x'});
+    final unopened = await store.import(_writeZip(temp, {'ncc.html': 'x'}), 'b.zip');
+    expect(await store.findKinds(), isTrue);
+    expect([for (final b in [full, audio, part, daisy3, daisy3Audio, epub, narrated, unopened]) b.kind],
+        ['textAudio', 'audio', 'partText', 'text', 'audio', 'text', 'textAudio', null]);
+    expect((await BookStore.open(store.root)).books.last.kind, 'textAudio');
+    expect(await store.findKinds(), isFalse);
+  });
+
   test('knows a library book downloaded before, by what was asked for', () async {
     final store = await BookStore.open(Directory(p.join(temp.path, 'books')));
     const audio = (title: 'Gitanjali', key: 'DAISY Audio Only');

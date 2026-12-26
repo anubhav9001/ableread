@@ -72,7 +72,7 @@ EPUB 2 and 3, DAISY 2.02, DAISY 3 and eBraille. A DAISY book must be a zip file.
 3. **The book's text.**
 4. **Place in the book**, a slider.
 5. **The reading buttons:** Previous heading, Previous phrase, Play, Next phrase, Next heading.
-6. **The reading mode and the speed**, as two buttons.
+6. **Phone's voice**, a checkbox, and **the speed**, a button.
 
 ### More reading options
 
@@ -172,9 +172,15 @@ An audio copy and a text copy of the same book count as different books.
 
 **How to use it:** **Show as grid with covers** or **Show as list**, at the top.
 
+### Format, text and audio
+
+**What it does:** Every book in My books says its format (EPUB, DAISY 2.02, DAISY 3 or eBraille) and what it has: **Text only**, **Audio only**, or **Full text and full audio**. A book with only part of its text or audio says so.
+
+**When to use it:** You want to know before opening a book if it has recorded narration, or if there is text to read.
+
 ### Book details
 
-**What it does:** Shows the title, author, narrator, language, format, publisher, dates, your tags, and what the book says about its accessibility.
+**What it does:** Shows the title, author, narrator, language, format, whether it has text, audio or both, publisher, dates, your tags, and what the book says about its accessibility.
 
 **When to use it:** You have two copies of a book, or want to know if it has narration before you open it.
 
@@ -204,27 +210,35 @@ An audio copy and a text copy of the same book count as different books.
 
 **How to use it:** **More options** beside the book, then **Remove from phone**.
 
-## Chapter 5. Reading modes
+## Chapter 5. How a book is read
 
-A reading mode decides what you see and hear. Choose it with the button under Play, which always says the mode in use. The app remembers it. A mode the book can't support is dimmed.
+What the book has decides how it is read. There is nothing to choose, except in a book with both text and narration.
 
-### Text only
+### A book with text only
 
 **What it does:** Shows the text. Play reads it with the phone's voice.
 
-**When to use it:** The book has no recording, you want to read with TalkBack, or you prefer a computer voice.
+**When to use it:** You want to read with TalkBack, or listen to a book that has no recording.
 
-### Audio only
+### A book with audio only
 
-**What it does:** Plays the recorded narration with the text hidden. If there is no recording, the phone's voice reads.
+**What it does:** Plays the recorded narration. There is no text to show, so you see the book's cover and title.
 
-**When to use it:** You only want to listen.
+**When to use it:** You listen, and move by heading, page or phrase.
 
-### Text and audio
+### A book with text and audio
 
 **What it does:** Plays the narration and highlights each phrase as it is read.
 
 **When to use it:** You follow the words while you listen, for example with low vision or dyslexia, or to learn spellings.
+
+### Phone's voice instead of narration
+
+**What it does:** In a book with text and audio, the phone's voice reads the text and the narration is not played. Your place stays the same. The app remembers it for each book. In other books the checkbox is dimmed.
+
+**When to use it:** The recording is unclear, or you prefer a voice you know.
+
+**How to use it:** The **Phone's voice** checkbox under Play, or **Phone's voice instead of narration** in More reading options. Turn it off to go back to the narration.
 
 ### Screen reader mode
 
@@ -256,7 +270,7 @@ A reading mode decides what you see and hear. Choose it with the button under Pl
 
 **When to use it:** Slow down for difficult text, speed up for light reading or revision.
 
-**How to use it:** The speed button beside the reading mode. It is also in Settings.
+**How to use it:** The speed button, the last one under Play. It is also in Settings.
 
 ### Skip back and Skip forward
 
@@ -292,7 +306,7 @@ A reading mode decides what you see and hear. Choose it with the button under Pl
 
 ### Choose the voice
 
-**What it does:** Sets the voice for books without narration. **Automatic** reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if the phone has one.
+**What it does:** Sets the voice, for books without narration and for **Phone's voice instead of narration**. **Automatic** reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if the phone has one.
 
 **When to use it:** You don't like the current voice, or a book is in more than one language.
 
@@ -382,7 +396,7 @@ A reading mode decides what you see and hear. Choose it with the button under Pl
 
 ### Where am I?
 
-**What it does:** Opens a screen with your heading, section and page, how far through the book you are, the time left, the reading mode and speed, your bookmarks, and how long you have read this book.
+**What it does:** Opens a screen with your heading, section and page, how far through the book you are, the time left, how the book is read, the speed, your bookmarks, and how long you have read this book.
 
 **When to use it:** You have lost track, or want to note your place.
 
@@ -404,7 +418,7 @@ A reading mode decides what you see and hear. Choose it with the button under Pl
 
 **When to use it:** You read for a long time with TalkBack, or want to use "Read from next item".
 
-**How to use it:** The reading mode button under Play, then **Screen reader mode**. A long book takes a moment to open. To move by heading or link, use TalkBack's reading controls. To leave this mode, choose another one with the same button.
+**How to use it:** **More reading options**, then **Screen reader mode**. It is also in Settings. A long book takes a moment to open. To move by heading or link, use TalkBack's reading controls. To leave this mode, choose it again.
 
 ### Commands on the Play button
 
@@ -442,7 +456,7 @@ TalkBack uses swipes itself, so the app's own touch gestures (Chapter 12) are of
 
 **When to use it:** You have low vision and want to see a diagram or map in detail.
 
-**How to use it:** In Text only, or Text and audio, tap the picture. Pinch to zoom, or use **Larger** and **Smaller** at the top.
+**How to use it:** Tap the picture. Pinch to zoom, or use **Larger** and **Smaller** at the top.
 
 ### Answer boxes
 
@@ -575,7 +589,7 @@ Text size and colours are at the top of Settings. The rest is under **More displ
 
 ### Open the last book when the app starts
 
-**What it does:** Goes straight to the book you read last, at your place.
+**What it does:** Goes straight to the book you read last, at your place. If you were in My books when you closed the app, it starts in My books.
 
 **When to use it:** You usually read one book at a time.
 
@@ -599,7 +613,7 @@ Swiping up and down scrolls as usual. In a right-to-left book, such as Urdu or A
 
 ### Book information
 
-**What it does:** Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility.
+**What it does:** Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility. It also gives the format, and whether the book has text, audio or both.
 
 **When to use it:** You need details for a reference, or want to know what the book offers.
 
@@ -627,8 +641,8 @@ Swiping up and down scrolls as usual. In a right-to-left book, such as Urdu or A
 | Play or Pause | Middle of the reading buttons |
 | Previous phrase, Next phrase | Beside Play |
 | Previous heading, Next heading | Ends of the row with Play |
-| Reading mode | Under Play |
-| Reading speed | Beside the reading mode |
+| Phone's voice (instead of narration) | Under Play |
+| Reading speed | Last, under Play |
 
 ### In More reading options
 
@@ -636,8 +650,8 @@ Swiping up and down scrolls as usual. In a right-to-left book, such as Urdu or A
 |---|---|
 | Bookmarks and notes | Add bookmark, Bookmarks, Add highlight or note, Highlights and notes |
 | Go to | Go to page, Next page, Previous page, Next section, Previous section, Go to time or percentage, Step out of table, list or note, Go back, Go forward |
-| Reading aloud | Skip back, Skip forward, Read selected text, Sleep timer |
-| This book | Where am I?, Book information, Show braille or Show print text, Close book |
+| Reading aloud | Skip back, Skip forward, Phone's voice instead of narration, Read selected text, Sleep timer |
+| This book | Screen reader mode, Where am I?, Book information, Show braille or Show print text, Close book |
 | App | Settings, User guide, Help: reading commands |
 
 Some commands appear only when they can be used, for example Skip back in a book with recorded narration.

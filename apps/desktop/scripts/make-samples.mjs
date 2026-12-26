@@ -33,12 +33,12 @@ const chapters = [
     ],
   },
   {
-    heading: 'Chapter 2. Reading Modes',
+    heading: 'Chapter 2. How Books Are Read',
     level: 1,
     page: '2',
     phrases: [
-      'You can read with text only, audio only, or text and audio together.',
-      'In text and audio mode, the sentence being read is highlighted.',
+      'What a book has decides how it is read.',
+      'In a book with text and audio, each sentence is highlighted as it is read.',
     ],
   },
   {

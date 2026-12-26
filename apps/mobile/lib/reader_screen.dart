@@ -160,6 +160,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ..authors = book.authors
         ..lastOpened = DateTime.now()
         ..format = book.format
+        ..kind = book.kind
         ..language = book.language
         ..publisher = book.publisher
         ..narrators = book.narrators
@@ -183,7 +184,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         // Like a printed book left open: the screen reader goes on reading where it stopped.
         await _moveScreenReaderToPlace();
       } else {
-        _announce(t('{title}. {mode} mode.', {'title': book.title, 'mode': _mode.label}));
+        _announce(t('{title}. {kind}.', {'title': book.title, 'kind': _kind}));
       }
     } catch (e, stack) {
       AppLog.error('book', 'Could not open this book: $e', stack);
@@ -395,11 +396,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     AppLog.info('reader', 'Mode: ${next.name}${restore ? ' (restored)' : ''}');
     final book = _book;
     if (book == null) return;
-    final option = book.option(next);
-    if (!option.available) {
-      _announce(option.reason ?? t('{mode} is not available for this book.', {'mode': next.label}));
-      return;
-    }
+    if (!book.option(next).available) return;
     final wasPlaying = _isPlaying;
     final wasByBlock = !_usesClips;
     await _pauseAll();
@@ -421,7 +418,6 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
       await _bridge.call('showClip', [_clipIndex, restore]);
     }
     await _updateLocation();
-    if (!restore) _announce(t('{mode} mode', {'mode': _mode.label}));
     if (wasPlaying) await _play();
   }
 
@@ -1215,7 +1211,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ),
       ]),
       InfoSection(t('Reading'), [
-        (t('Mode'), _textOnly && _mode != ReadingMode.audio ? t('{mode}, screen reader mode', {'mode': _mode.label}) : _mode.label),
+        (t('Mode'), _textOnly && _mode != ReadingMode.audio ? t('{mode}, screen reader mode', {'mode': _kind}) : _kind),
         (t('Speed'), speed),
         (t('Now'), _isPlaying ? t('Playing') : t('Paused')),
         (t('Sleep timer'), _sleepTimerLeft),
@@ -1353,10 +1349,12 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
           ('skip-back', t('Skip back {seconds} seconds', {'seconds': _skipSeconds})),
           ('skip-forward', t('Skip forward {seconds} seconds', {'seconds': _skipSeconds})),
         ],
+        ('phone-voice', t("Phone's voice instead of narration")),
         if (_mode != ReadingMode.audio) ('read-selection', t('Read selected text')),
         ('sleep', _sleepTimer == null ? t('Sleep timer') : t('Sleep timer: {left}', {'left': _sleepTimerLeft})),
       ]),
       (t('This book'), [
+        ('screen-reader', t('Screen reader mode')),
         ('where', t('Where am I?')),
         ('info', t('Book information')),
         if (book.format == 'ebraille') ('braille', book.brailleAsPrint ? t('Show braille') : t('Show print text')),
@@ -1368,6 +1366,11 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ('help', t('Help: reading commands')),
       ]),
     ];
+    // Checkboxes: on or off, and whether this book has the choice.
+    final checks = {
+      'phone-voice': (on: book.narratedMode != null && _mode == ReadingMode.text, enabled: book.narratedMode != null),
+      'screen-reader': (on: _inScreenReaderMode, enabled: book.hasText),
+    };
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -1384,7 +1387,12 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
               ),
-              for (final (value, label) in items) ListTile(title: Text(label), onTap: () => Navigator.pop(context, value)),
+              for (final (value, label) in items)
+                if (checks[value] case final check?)
+                  CheckboxListTile(
+                      title: Text(label), value: check.on, enabled: check.enabled, onChanged: (_) => Navigator.pop(context, value))
+                else
+                  ListTile(title: Text(label), onTap: () => Navigator.pop(context, value)),
             ],
           ],
         ),
@@ -1428,6 +1436,10 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         _goToTimePrompt();
       case 'step-out':
         _stepOut();
+      case 'phone-voice':
+        _setPhoneVoice(_mode != ReadingMode.text);
+      case 'screen-reader':
+        _toggleScreenReaderMode();
       case 'read-selection':
         _readSelection();
       case 'sleep':
@@ -1451,6 +1463,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     return PopScope(
       canPop: !_tableOpen,
       onPopInvokedWithResult: (popped, _) {
+        // Back in My books: the app starts there next time. (The user guide opens over other screens.)
+        if (popped && widget.book.id != userGuideId) unawaited(AppSettings.load().then((s) => s.inBook = false));
         if (!popped && _tableOpen) unawaited(_bridge.call('closeTable'));
       },
       child: _buildScreen(context),
@@ -1498,7 +1512,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
                 Expanded(
                   child: Stack(
                     children: [
-                      // Kept alive in audio-only mode, but hidden from the screen and the screen reader.
+                      // Kept alive for a book with audio only, but hidden from the screen and the screen reader.
                       Visibility(
                         visible: _mode != ReadingMode.audio,
                         maintainState: true,
@@ -1516,49 +1530,26 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     );
   }
 
-  /// Text, Audio and Both pick how the book is read; Screen reader shows it as one page of
-  /// plain text for reading with TalkBack or VoiceOver (with the voice of Text, or Both).
-  static const _screenReaderChoice = 'screen-reader';
-
-  Future<void> _choose(String choice) async {
-    if (choice == _screenReaderChoice) {
-      // The text is hidden in audio only mode, so read it as text.
-      if (_mode == ReadingMode.audio) await _setMode(ReadingMode.text);
-      await _setTextOnly(true);
-      return;
-    }
-    await _setTextOnly(false);
-    await _setMode(ReadingMode.values.byName(choice));
+  /// A book with text and narration: read by the phone's voice instead, or by its narration again.
+  Future<void> _setPhoneVoice(bool on) async {
+    final narrated = _book?.narratedMode;
+    if (narrated == null) return;
+    await _setMode(on ? ReadingMode.text : narrated);
+    if (mounted) _announce(on ? t("Reading with the phone's voice.") : t("Reading with the book's narration."));
   }
 
-  /// The ways to read this book, each with a line on what it does.
-  List<ModeChoice> _modeChoices(OpenedBook book) => [
-        for (final m in ReadingMode.values)
-          ModeChoice(
-            value: m.name,
-            name: m.label,
-            about: switch (m) {
-              ReadingMode.text => t('Shows the text. Play reads it aloud with the phone voice.'),
-              ReadingMode.audio => t('Plays the book aloud. The text is hidden.'),
-              ReadingMode.textAudio => t('Plays the book and highlights the text as it is read.'),
-            },
-            enabled: book.option(m).available,
-          ),
-        ModeChoice(
-          value: _screenReaderChoice,
-          name: t('Screen reader mode'),
-          about: t('The whole book as one page of plain text, for TalkBack.'),
-          enabled: book.hasText,
-        ),
-      ];
+  /// Screen reader mode, from the More reading options menu.
+  Future<void> _toggleScreenReaderMode() async {
+    final on = !_inScreenReaderMode;
+    // The text is hidden while narration that isn't linked to it plays, so read the text.
+    if (on && _mode == ReadingMode.audio) await _setMode(ReadingMode.text);
+    await _setTextOnly(on);
+  }
 
   bool get _inScreenReaderMode => _textOnly && _mode != ReadingMode.audio;
 
-  Future<void> _pickMode(OpenedBook book) async {
-    final now = _inScreenReaderMode ? _screenReaderChoice : _mode.name;
-    final choice = await chooseMode(context, _modeChoices(book), now);
-    if (choice != null && choice != now) await _choose(choice);
-  }
+  /// What the book has, and whose voice reads it.
+  String get _kind => _mode == ReadingMode.text && _book?.narratedMode != null ? t("Text and audio, read by the phone's voice") : _mode.label;
 
   Future<void> _pickSpeed() async {
     final rate = await chooseSpeed(context, _rate);
@@ -1570,7 +1561,6 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
     _showPlayback();
   }
 
-  /// Audio only mode: the book, large, as on a player.
   /// While the book opens: its cover, so it is plain that the right one was chosen. TalkBack has the
   /// title at the top, and "Opening book".
   Widget _opening() => Center(
@@ -1586,6 +1576,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
         ),
       );
 
+  /// A book with audio only: its cover and title, large, as on a player.
   Widget _nowPlaying(OpenedBook book) => Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -1598,7 +1589,7 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
               BookText(book.authors.join(', ')),
             ],
             const SizedBox(height: 12),
-            Text(t('Audio only mode. The text is hidden.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+            Text(t('The narration plays without text.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
           ]),
         ),
       );
@@ -1647,8 +1638,8 @@ class _ReaderScreenState extends State<ReaderScreen> implements PlaybackControls
             end: _recordedWithTime ? _formatTime(book.duration) : '',
             onSeek: _seekFraction,
             onStep: _stepPlace,
-            mode: _inScreenReaderMode ? t('Screen reader mode') : _mode.label,
-            onMode: () => _pickMode(book),
+            phoneVoice: book.narratedMode != null && _mode == ReadingMode.text,
+            onPhoneVoice: book.narratedMode == null ? null : _setPhoneVoice,
             speed: _rate,
             onSpeed: _pickSpeed,
             buttons: [

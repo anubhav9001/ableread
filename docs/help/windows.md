@@ -78,7 +78,7 @@ Every command can be reached in more than one way:
 2. **Contents:** the book's chapters and sections.
 3. **Where you are:** the current heading and page.
 4. **The book's text.**
-5. **The player:** the Place in the book slider, the reading buttons, the speed and the reading mode.
+5. **The player:** the Place in the book slider, the reading buttons, the speed, and two checkboxes: Windows voice instead of narration, and Screen reader mode.
 
 Tab moves from one part to the next. The toolbar, the contents and the reading buttons are each one Tab stop: use the arrow keys inside them, and Home and End for the first and last.
 
@@ -211,9 +211,15 @@ Down or Up arrow brings you back to the books from any button in My books.
 
 **How to use it:** Press **Search, sort and filter**, then choose from **Show as**.
 
+### Format, text and audio
+
+**What it does:** Every book in My books says its format (EPUB, DAISY 2.02, DAISY 3 or eBraille) and what it has: **Text only**, **Audio only**, or **Full text and full audio**. A book with only part of its text or audio says so.
+
+**When to use it:** You want to know before opening a book if it has recorded narration, or if there is text to read.
+
 ### Book details
 
-**What it does:** Shows the title, author, narrator, language, format, publisher, dates, your tags, and what the book says about its accessibility.
+**What it does:** Shows the title, author, narrator, language, format, whether it has text, audio or both, publisher, dates, your tags, and what the book says about its accessibility.
 
 **When to use it:** You have two copies of a book, or want to know if it has narration before you open it.
 
@@ -251,33 +257,37 @@ Down or Up arrow brings you back to the books from any button in My books.
 
 **Shortcut:** Ctrl+W
 
-## Chapter 5. Reading modes
+## Chapter 5. How a book is read
 
-A reading mode decides what you see and hear. The app remembers it. A mode the book can't support is not available.
+What the book has decides how it is read. There is nothing to choose, except in a book with both text and narration.
 
-### Text only
+### A book with text only
 
 **What it does:** Shows the text. Play reads it with a Windows voice.
 
-**When to use it:** The book has no recording, you want to read with your own screen reader, or you prefer a computer voice.
+**When to use it:** You want to read with your own screen reader, or listen to a book that has no recording.
 
-**Shortcut:** Ctrl+1
+### A book with audio only
 
-### Audio only
+**What it does:** Plays the recorded narration. There is no text to show, so you see the book's cover and title.
 
-**What it does:** Plays the recorded narration with the text hidden. If there is no recording, a Windows voice reads.
+**When to use it:** You listen, and move by heading, page or phrase.
 
-**When to use it:** You only want to listen.
-
-**Shortcut:** Ctrl+2
-
-### Text and audio
+### A book with text and audio
 
 **What it does:** Plays the narration and highlights each phrase as it is read.
 
 **When to use it:** You follow the words while you listen, for example with low vision or dyslexia, or to learn spellings.
 
-**Shortcut:** Ctrl+3
+### Windows voice instead of narration
+
+**What it does:** In a book with text and audio, a Windows voice reads the text and the narration is not played. Your place stays the same. The app remembers it for each book. In other books the checkbox is not available.
+
+**When to use it:** The recording is unclear, or you prefer a voice you know.
+
+**How to use it:** The **Windows voice instead of narration** checkbox in the player, or the **Reading** menu. Turn it off to go back to the narration.
+
+**Shortcut:** Ctrl+Shift+V
 
 ### Screen reader mode
 
@@ -341,7 +351,7 @@ A reading mode decides what you see and hear. The app remembers it. A mode the b
 
 ### Choose the voice
 
-**What it does:** Sets the Windows voice for books without narration. **Automatic** reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if Windows has one.
+**What it does:** Sets the Windows voice, for books without narration and for **Windows voice instead of narration**. **Automatic** reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if Windows has one.
 
 **When to use it:** You don't like the current voice, or a book is in more than one language.
 
@@ -431,7 +441,7 @@ A reading mode decides what you see and hear. The app remembers it. A mode the b
 
 ### Where am I?
 
-**What it does:** Opens a window with your heading, section and page, how far through the book you are, the time left, the reading mode and speed, and how long you have read this book.
+**What it does:** Opens a window with your heading, section and page, how far through the book you are, the time left, how the book is read, the speed, and how long you have read this book.
 
 **When to use it:** You have lost track, or want to note your place.
 
@@ -504,6 +514,8 @@ Three more keys: ] goes to the next section and [ to the previous one, and = say
 **What it does:** Maths is read in words, in English or Hindi to match the book. Opening an equation shows it on its own, in words and as drawn.
 
 **When to use it:** You read maths or science books, and want to go through an equation slowly.
+
+**How to use it:** In the equation window, the arrow keys read the words. Tab goes to the equation as drawn: NVDA and JAWS read it with their own maths support, and Enter in NVDA starts moving through its parts.
 
 **Shortcut:** In screen reader mode, M goes to the next equation, and Enter opens it. Escape closes it.
 
@@ -649,7 +661,7 @@ All of these are in Settings, **Display**. The **Display** button on the toolbar
 
 ### Open the last book when the app starts
 
-**What it does:** Goes straight to the book you read last, at your place.
+**What it does:** Goes straight to the book you read last, at your place. If you were in My books when you closed AbleRead, it starts in My books.
 
 **When to use it:** You usually read one book at a time.
 
@@ -673,7 +685,7 @@ In a right-to-left book, such as Urdu or Arabic, swipe right to go on.
 
 ### Book information
 
-**What it does:** Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility.
+**What it does:** Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility. It also gives the format, and whether the book has text, audio or both.
 
 **When to use it:** You need details for a reference, or want to know what the book offers.
 
@@ -706,9 +718,7 @@ In a right-to-left book, such as Urdu or Arabic, swipe right to go on.
 | Command | Shortcut |
 |---|---|
 | Play or pause | Ctrl+Space |
-| Text only | Ctrl+1 |
-| Audio only | Ctrl+2 |
-| Text and audio | Ctrl+3 |
+| Windows voice instead of narration | Ctrl+Shift+V |
 | Screen reader mode on or off | Ctrl+Shift+R |
 | Faster | Ctrl+] |
 | Slower | Ctrl+[ |

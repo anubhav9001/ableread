@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, writeFileSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AppTheme, AskedBook, BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, ModeState } from '../shared/api';
+import type { AppTheme, AskedBook, BookInfo, BookSource, Command, LanguageInfo, LibraryPatch, MenuEntry, VoiceChoice } from '../shared/api';
 import { availableLanguages, language, resolveLanguage, setLanguage, t } from '../shared/i18n';
 import { FileCache, mimeType, openContainer } from './book-files';
 import { Library } from './library';
@@ -434,9 +434,8 @@ function buildMenu(): void {
     {
       label: t('&Reading'),
       submenu: [
-        radio('mode-text', t('&Text only'), 'mode-text', 'CmdOrCtrl+1'),
-        radio('mode-audio', t('&Audio only'), 'mode-audio', 'CmdOrCtrl+2'),
-        radio('mode-textAudio', t('Text &and audio'), 'mode-textAudio', 'CmdOrCtrl+3'),
+        // Off until a book with both text and narration is open.
+        { id: 'windows-voice', type: 'checkbox', label: t('&Windows voice instead of narration'), accelerator: 'CmdOrCtrl+Shift+V', enabled: false, click: send('windows-voice') },
         { type: 'separator' },
         item(t('&Faster'), 'faster', 'CmdOrCtrl+]'),
         item(t('&Slower'), 'slower', 'CmdOrCtrl+['),
@@ -832,14 +831,11 @@ ipcMain.handle('theme-set', (_event, choice: unknown) => setTheme(asTheme(choice
 
 ipcMain.handle('initial-book', () => (initialPath ? loadOrTell(path.resolve(initialPath)) : null));
 
-ipcMain.on('mode-changed', (_event, state: ModeState) => {
-  const menu = Menu.getApplicationMenu();
-  for (const mode of ['text', 'audio', 'textAudio'] as const) {
-    const entry = menu?.getMenuItemById(`mode-${mode}`);
-    if (!entry) continue;
-    entry.enabled = state.available[mode];
-    entry.checked = state.mode === mode;
-  }
+ipcMain.on('voice-choice-changed', (_event, state: VoiceChoice) => {
+  const entry = Menu.getApplicationMenu()?.getMenuItemById('windows-voice');
+  if (!entry) return;
+  entry.enabled = state.available;
+  entry.checked = state.on;
 });
 
 ipcMain.on('heading-depth-changed', (_event, level: number) => {
@@ -932,6 +928,15 @@ app.whenReady().then(() => {
   loadTheme();
   buildMenu();
   createWindow();
+  // Once AbleRead has started, so that it opens as quickly as before.
+  if (!smoke) {
+    setTimeout(() => {
+      void library?.findKinds(
+        async (file) => openPublication(await openContainer(file), xmldomPlatform),
+        (id, format, kind) => window?.webContents.send('book-kind', id, format, kind),
+      );
+    }, 3000);
+  }
 });
 
 app.on('window-all-closed', () => {

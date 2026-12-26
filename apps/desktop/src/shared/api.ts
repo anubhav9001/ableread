@@ -1,4 +1,4 @@
-import type { PublicationData, SugamyaBook, SugamyaPage, SugamyaRequest } from '@ableread/engine';
+import type { BookKind, PublicationData, SugamyaBook, SugamyaPage, SugamyaRequest } from '@ableread/engine';
 
 /** A publication as sent to the reader window. Its files are served at reader://book/<path>. */
 export type BookInfo = PublicationData & {
@@ -42,9 +42,7 @@ export const COMMANDS = [
   'show-highlights',
   'faster',
   'slower',
-  'mode-text',
-  'mode-audio',
-  'mode-textAudio',
+  'windows-voice',
   'level-0',
   'level-1',
   'level-2',
@@ -65,9 +63,10 @@ export const COMMANDS = [
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
-export interface ModeState {
-  mode: 'text' | 'audio' | 'textAudio';
-  available: { text: boolean; audio: boolean; textAudio: boolean };
+/** Reading a book that has narration with the Windows voice instead: whether this book has the choice, and it is on. */
+export interface VoiceChoice {
+  available: boolean;
+  on: boolean;
 }
 
 /** A book as an online library lists it, to know it again in My books. */
@@ -84,6 +83,8 @@ export interface LibraryEntry {
   title: string;
   authors: string[];
   format: BookInfo['format'];
+  /** Its text and audio; undefined until AbleRead has looked into the book. */
+  kind?: BookKind;
   /** Downloaded by the app into its own folder (removing it deletes the file). */
   downloaded: boolean;
   /** Milliseconds since 1970. */
@@ -135,6 +136,8 @@ export interface MenuEntry {
 /** The API the preload script exposes to the reader window as `window.reader`. */
 export interface ReaderApi {
   openBookDialog(): Promise<BookInfo | null>;
+  /** AbleRead has found out what a book in My books has. */
+  onBookKind(listener: (id: string, format: BookInfo['format'], kind: BookKind) => void): void;
   /** Opens the sample book that comes with AbleRead (text and recorded audio). */
   openSampleBook(): Promise<BookInfo | null>;
   /** Opens the user guide that comes with AbleRead; it is not listed in My books. */
@@ -194,7 +197,7 @@ export interface ReaderApi {
   /** Opens one of the About dialog's links (Saksham, the licence, the source) in the browser. */
   openAboutLink(url: string): void;
   onCommand(listener: (command: Command) => void): void;
-  modeChanged(state: ModeState): void;
+  voiceChoiceChanged(state: VoiceChoice): void;
   /** Keeps the View menu's Screen reader mode tick in step. */
   screenReaderModeChanged(on: boolean): void;
   /** Keeps the View menu's Show highlights tick in step. */

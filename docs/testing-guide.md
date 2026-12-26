@@ -12,7 +12,7 @@ Thank you for testing AbleRead. Use it the way you would normally read, and tell
 
 ### Reading
 
-- Try each reading mode: Text, Audio, and Text and audio (Both on the phone).
+- Open a book with text only, one with audio only, and one with both. In the last one, try the checkbox for the Windows or phone voice instead of narration, and check that your place stays the same.
 - Press Play, pause, and change the speed.
 - Move by phrase, heading and page, use Go to page, and choose chapters from the contents.
 - Read for a while with your screen reader alone (TalkBack, NVDA or JAWS). Close the book, open it again, and check that you come back to the same paragraph.

@@ -18,21 +18,18 @@ class HelpScreen extends StatelessWidget {
   /// A getter, so it is built in the reader's language each time.
   static List<(String, List<(String, String)>)> get _sections => [
     (
-      t('Reading modes'),
+      t('How a book is read'),
       [
-        (t('Choosing a mode'), t('The button under Play says the mode in use. Tap it for the others, with what each one does.')),
-        (t('Text only'), t('Shows the book text. Play reads it aloud with the phone\'s voice.')),
-        (t('Audio only'), t('Plays the book\'s recorded narration, or the phone\'s voice if it has none. The text is hidden.')),
-        (t('Text and audio'), t('Plays the narration and highlights each phrase in the text as it is read.')),
-        (t('Screen reader mode'), t('Shows the whole book as one page of plain text, without pictures or styling, but with its headings, lists, tables and links. Read straight through with TalkBack or VoiceOver, or use their reading controls to move by heading, link or table. An outline marks where you are, and the app opens the book there next time. Play reads aloud from your place.')),
-        (t('Unavailable modes'), t('A mode the book cannot support is dimmed, for example Text only for a book with audio only.')),
+        (t('Play'), t("What the book has decides how it is read. A book with text and narration plays the narration and highlights each phrase. A book with text only is read by the phone's voice. A book with audio only plays its narration.")),
+        (t("Phone's voice instead of narration"), t("The checkbox Phone's voice under Play, and in the More reading options menu. In a book with both text and narration, the phone's voice reads the text instead. Turn it off to go back to the narration. It is dimmed in other books. Remembered for each book.")),
+        (t('Screen reader mode'), t('In the More reading options menu, and in Settings. Shows the whole book as one page of plain text, without pictures or styling, but with its headings, lists, tables and links. Read straight through with TalkBack or VoiceOver, or use their reading controls to move by heading, link or table. An outline marks where you are, and the app opens the book there next time. Play reads aloud from your place.')),
       ],
     ),
     (
       t('Buttons at the bottom of the reader'),
       [
         (t('Place in the book'), t('A slider for the whole book. Drag it, or with TalkBack swipe up or down on it: by page in a book with recorded pages, by 5 percent in other books.')),
-        (t('Reading speed'), t('The button beside the reading mode. The same as in Settings.')),
+        (t('Reading speed'), t('The last button under Play. The same as in Settings.')),
         (t('Play or Pause'), t('Starts or stops reading from the current phrase.')),
         (t('Previous phrase and Next phrase'), t('Move back or forward one phrase or paragraph.')),
         (t('With the screen off'), t("Reading goes on when the screen is off or you are in another app. Play, Pause, and Skip back and forward (or Previous and Next phrase with the phone's voice) are on the lock screen and in the notification, and on headphone and Bluetooth buttons. Reading pauses for phone calls and when headphones are unplugged.")),
@@ -49,7 +46,7 @@ class HelpScreen extends StatelessWidget {
         (t('Display'), t("In Settings: Text size and Text and background colours are at the top, and More display options has the rest. How the book's text looks: typeface, text size, bold, line, word and letter spacing, line length and margins, justified text, text and background colours (or your own), hiding printed page numbers, and what is highlighted while reading aloud (the phrase, sentence or word, or nothing) and in which colour.")),
         (t('eBraille books'), t("Open as print text, translated back from braille, so they can be read aloud like any book. More reading options, Show braille, shows the braille itself (for a braille display); Show print text goes back. Remembered for all eBraille books.")),
         (t('Enlarge a picture'), t('Tap a picture in the book. It opens on its own screen with its description; pinch to zoom, or use Larger and Smaller at the top.')),
-        (t('Where am I?'), t('In the More reading options menu. A screen with your place (heading, section, page, how far through the book, time left), the reading mode and speed, your bookmarks, and how long you have read this book.')),
+        (t('Where am I?'), t('In the More reading options menu. A screen with your place (heading, section, page, how far through the book, time left), how the book is read, the speed, your bookmarks, and how long you have read this book.')),
         (t('Book information'), t('In the More reading options menu. Everything the book says about itself: title, author, narrator, publisher, subject, description, format, accessibility, and every other metadata entry.')),
         (t('Bookmarks'), t('In the More reading options menu. Lists this book\'s bookmarks in book order. Tap one to go there; its options menu has Rename and Delete.')),
         (t('Add highlight or note'), t('In the More reading options menu. Highlights the text you selected on the page in a colour, with a note if you want one. With nothing selected, highlights the paragraph you are at (or the phrase being read).')),

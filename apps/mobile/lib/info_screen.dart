@@ -59,19 +59,6 @@ class InfoScreen extends StatelessWidget {
 Map<String, String> get _formats =>
     {'epub': 'EPUB', 'daisy202': 'DAISY 2.02', 'daisy3': 'DAISY 3', 'ebraille': t('eBraille (braille, already formatted)')};
 
-/// What a DAISY multimedia type means, in words.
-Map<String, String> get _multimedia => {
-      'audiofulltext': t('audio and full text'),
-      'audioparttext': t('audio and part of the text'),
-      'audioonly': t('audio only'),
-      'audioncc': t('audio, with headings only'),
-      'audionctext': t('audio with headings, and text'),
-      'textpartaudio': t('text, with audio for part of it'),
-      'textncc': t('text, with headings only'),
-      'textonly': t('text only'),
-      'textnctext': t('text only'),
-    };
-
 /// "1 hour 20 minutes", "less than a minute".
 String spokenDuration(num seconds) {
   if (seconds < 60) return t('less than a minute');
@@ -84,7 +71,6 @@ String spokenDuration(num seconds) {
 /// As on Windows (info-dialog.ts).
 List<InfoSection> bookInfoSections(OpenedBook book) {
   List<String> many(String name) => [for (final e in book.entries) if (e.name.toLowerCase() == name) e.value];
-  final type = book.multimediaType == null ? null : _multimedia[book.multimediaType!.toLowerCase()] ?? book.multimediaType;
   final contents = book.toc.expand((n) => n.flatten()).length;
   final pages = book.pageLabels;
   return [
@@ -101,7 +87,8 @@ List<InfoSection> bookInfoSections(OpenedBook book) {
       (t('Identifier'), book.identifier),
     ]),
     InfoSection(t('What the book holds'), [
-      (t('Format'), [_formats[book.format] ?? book.format, ?type].join(', ')),
+      (t('Format'), _formats[book.format] ?? book.format),
+      (t('Text and audio'), kindLabel(book.kind)),
       (
         t('Recorded narration'),
         book.narration.isEmpty

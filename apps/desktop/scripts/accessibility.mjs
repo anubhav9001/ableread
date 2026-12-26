@@ -30,6 +30,17 @@ const BOOKS = [
   ([id, title, author, language, format, size]) =>
     `<result><id>${id}</id><title>${title}</title><author>${author}</author><language>${language}</language><download-format>${format}</download-format><dtbook-size>${size}</dtbook-size></result>`,
 );
+/** The sample book without its text: a DAISY book with audio only. */
+function audioOnlyBook() {
+  const { strFromU8, strToU8, unzipSync, zipSync } = createRequire(path.join(desktop, '../../packages/engine/package.json'))('fflate');
+  const files = unzipSync(readFileSync(path.join(desktop, 'samples', 'sample-daisy202.zip')));
+  delete files['content.html'];
+  for (const name of Object.keys(files)) {
+    if (name.endsWith('.smil')) files[name] = strToU8(strFromU8(files[name]).replace(/content\.html#\w+/g, 'ncc.html#n0'));
+  }
+  files['ncc.html'] = strToU8(strFromU8(files['ncc.html']).replaceAll('sample book', 'audio only').replace('sample-daisy202-0002', 'audio-only').replace('audioFullText', 'audioNcc'));
+  return zipSync(files, { level: 0 });
+}
 // Its one download sends a little and then waits, until it is cancelled.
 let downloadsStopped = 0;
 const libraryServer = createServer((request, response) => {
@@ -37,6 +48,10 @@ const libraryServer = createServer((request, response) => {
   if (request.url.startsWith('/downloadFile/sample')) {
     response.writeHead(200, { 'content-type': 'application/zip' });
     return response.end(readFileSync(path.join(desktop, 'samples', 'sample-daisy202.zip')));
+  }
+  if (request.url.startsWith('/downloadFile/audio')) {
+    response.writeHead(200, { 'content-type': 'application/zip' });
+    return response.end(audioOnlyBook());
   }
   if (request.url.startsWith('/downloadFile/')) {
     response.writeHead(200, { 'content-type': 'application/epub+zip', 'content-length': '30000000' });
@@ -229,9 +244,6 @@ for (const theme of ['light', 'dark']) {
   // The player: the slider's words, and moving by the arrow keys.
   const words = await run(`document.getElementById('ui-place').getAttribute('aria-valuetext')`);
   if (!/^\d+ percent/.test(words ?? '')) problems.push(`reader-${theme}: the place slider does not say the place (${words})`);
-  await command('mode-audio');
-  await check(`audio-only-${theme}`);
-  await command('mode-textAudio');
   await command('library');
   await sleep(500);
   const home = await run(`document.activeElement.className.split(' ').pop() + ' ' + document.title + ' ' + document.getElementById('ui-text').checkVisibility()`);
@@ -374,7 +386,6 @@ const expect = async (what, expression) => {
   if (!(await run(expression))) problems.push(what);
 };
 // Paused, a heading or page moves the narration along with the text (it used to go back at once).
-await command('mode-textAudio');
 await run(`document.getElementById('ui-text').focus()`);
 const steps = [];
 for (const c of ['prev-heading', 'prev-heading', 'prev-heading', 'next-heading', 'next-page', 'prev-page']) {
@@ -383,14 +394,30 @@ for (const c of ['prev-heading', 'prev-heading', 'prev-heading', 'next-heading',
   steps.push(await run(`(() => { const s = readerDebug.state(); return s.clipIndex + ' ' + s.heading + ', ' + s.page + ', at ' + s.place; })()`));
 }
 const clips = steps.map((s) => parseInt(s, 10));
-if (!(clips[3] > clips[2] && clips[4] > clips[3] && clips[5] < clips[4]) || !steps[3].endsWith('at Chapter 2. Reading Modes')) problems.push(`Paused, the narration did not follow the headings and pages:\n  ${steps.join('\n  ')}`);
-// Text only mode has no times: the slider moves through the text, and the keyboard stays on it.
-await command('mode-text');
+if (!(clips[3] > clips[2] && clips[4] > clips[3] && clips[5] < clips[4]) || !steps[3].endsWith('at Chapter 2. How Books Are Read')) problems.push(`Paused, the narration did not follow the headings and pages:\n  ${steps.join('\n  ')}`);
+// A book with text and narration: the Windows voice can read it instead, from the same place and back.
+const voice = `(({ mode, source, voiceChoice: v, place }) => [mode, source, v.available, v.on, document.getElementById('ui-voice-choice').disabled, place].join(' '))(readerDebug.state())`;
+const narrated = await run(voice);
+await command('windows-voice');
+await sleep(400);
+const byVoice = await run(voice);
+await run(`document.getElementById('ui-voice-choice').click()`);
+await sleep(400);
+const backAgain = await run(voice);
+const herePlace = narrated.split(' ').slice(5).join(' ');
+if (!herePlace || narrated !== `textAudio recorded true false false ${herePlace}` || byVoice !== `text tts true true false ${herePlace}` || backAgain !== narrated) problems.push(`Windows voice instead of narration: wrong (${narrated} | ${byVoice} | ${backAgain})`);
+// The Windows voice has no times: the slider moves through the text, and the keyboard stays on it.
+await command('windows-voice');
 await sleep(400);
 await run(`(() => { const p = document.getElementById('ui-place'); p.focus(); p.value = 90; p.dispatchEvent(new Event('input')); })()`);
 await sleep(1200);
-await expect('Text only: the slider did not move the place', `document.activeElement.id === 'ui-place' && Number(document.getElementById('ui-place').value) > 60`);
-await command('mode-textAudio');
+await expect('Windows voice: the slider did not move the place', `document.activeElement.id === 'ui-place' && Number(document.getElementById('ui-place').value) > 60`);
+// From there, back to the narration: it goes on from the new place, not the old one.
+const movedTo = await run(`readerDebug.state().place`);
+const oldClip = await run(`readerDebug.state().clipIndex`);
+await command('windows-voice');
+await sleep(500);
+await expect('Back to the narration: not at the place the Windows voice had reached', `readerDebug.state().mode === 'textAudio' && readerDebug.state().clipIndex > ${oldClip} && readerDebug.state().place === ${JSON.stringify(movedTo)}`);
 // Reading aloud goes on in My books, with Pause in reach; Play there does not open the book.
 await command('toggle-play');
 await sleep(500);
@@ -414,6 +441,21 @@ if (moveCursorFromOutside(40)) {
   await sleep(900);
   await expect('Screen reader mode: a cursor moved without a key is not followed', `readerDebug.state().caret === 40`);
 } else problems.push('Screen reader mode: the Windows text box was not found');
+// An equation opens with its words in a text box, for the arrow keys, then as drawn, for NVDA and JAWS to explore.
+
+await run(`readerDebug.openEquation()`);
+await sleep(300);
+const inMath = `document.activeElement.className + ' ' + document.activeElement.localName`;
+const mathStops = [await run(`${inMath} + ' ' + document.activeElement.readOnly + ' ' + document.activeElement.selectionStart + ' ' + document.activeElement.value`)];
+for (let i = 0; i < 3; i++) {
+  await press('Tab', 9);
+  mathStops.push(await run(`document.activeElement.localName`));
+}
+if (!/^ui-math-words textarea true 0 .+/.test(mathStops[0]) || mathStops.slice(1).join(' ') !== 'math button textarea') problems.push(`Equation window: the words or the drawn equation cannot be reached (${mathStops.join(', ')})`);
+await expect('Equation window: an application, where NVDA has no browse mode', `!document.querySelector('.ui-math-words').closest('[role="application"]')`);
+await check('equation');
+await press('Escape', 27);
+await expect('Equation window: Escape did not go back to the text', `!document.getElementById('ui-table-dialog').open && !!${box}`);
 await command('library');
 await sleep(500);
 await expect('Screen reader mode: the text box shows over My books', `![...document.querySelectorAll('.ui-plain')].some((p) => p.checkVisibility()) && document.activeElement.matches('.library-open')`);
@@ -534,11 +576,48 @@ await close();
 await command('help');
 await click('ui-help-guide');
 await sleep(1500);
-await expect('User guide: did not open as a text book', `!document.querySelector('dialog[open]') && readerDebug.state().title === 'AbleRead by Saksham: User guide for Windows' && readerDebug.state().mode === 'text' && readerDebug.state().tocEntries > 80 && !!document.activeElement.closest('#ui-text')`);
+await expect('User guide: did not open as a text book', `!document.querySelector('dialog[open]') && readerDebug.state().title === 'AbleRead by Saksham: User guide for Windows' && readerDebug.state().mode === 'text' && document.getElementById('ui-voice-choice').disabled && !document.getElementById('ui-voice-choice').checked && readerDebug.state().tocEntries > 80 && !!document.activeElement.closest('#ui-text')`);
 await check('user-guide');
 await command('library');
 await sleep(600);
 await expect('User guide: listed in My books, or took the place of the book to continue', `(async () => (await reader.listLibrary()).length === 1 && !/User guide/.test(document.querySelector('.library-resume').textContent))()`);
+
+// "Open the last book read when AbleRead starts": only when AbleRead was closed in a book. Closed
+// in My books, it starts there (Dipendra's report).
+const restart = async () => {
+  await sleep(300);
+  await cdp('Page.reload');
+  await sleep(2500);
+};
+await run(`(() => { const box = document.getElementById('ui-set-open-last'); box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await restart();
+await expect('Closed in My books: did not start in My books, on the first book', `!!document.activeElement.closest('.library-open')`);
+await press('Enter', 13);
+await sleep(1500);
+await restart();
+await expect('Closed in a book: did not open it again', `!document.activeElement.closest('.library-open') && !!readerDebug.state().title`);
+
+// A book with audio only: its cover, the narration, and no choice of voice.
+const audioId = await run(`reader.downloadBook('http://127.0.0.1:${libraryServer.address().port}/downloadFile/audio.zip', { title: 'Audio only', key: 'k3' }).then((b) => b.libraryId)`);
+await command('library');
+await sleep(500);
+await expect('My books: a card does not say its format and what the book has', `(() => { const lines = [...document.querySelectorAll('.library-format')].map((l) => l.textContent); return lines.includes('DAISY 2.02, Full text and full audio') && lines.includes('DAISY 2.02, Audio only'); })()`);
+await run(`(() => { const s = document.getElementById('library-view'); s.value = 'grid'; s.dispatchEvent(new Event('change')); })()`);
+await expect('My books as a grid: the format is not shown under the cover', `(() => { const line = document.querySelector('.library-grid .library-format'); return !!line && line.getBoundingClientRect().height > 12 && document.querySelector('.library-grid .library-more').getBoundingClientRect().height <= 1; })()`);
+await check('my-books-kinds-grid');
+await run(`(() => { const s = document.getElementById('library-view'); s.value = 'list'; s.dispatchEvent(new Event('change')); })()`);
+await run(`[...document.querySelectorAll('.library-open')].find((b) => /audio only/.test(b.closest('[role="option"], li, .library-item, .library-resume')?.textContent ?? b.textContent)).click()`);
+await sleep(1500);
+await expect('A book with audio only: not opened with its narration alone', `(({ mode, source, voiceChoice: v }) => mode === 'audio' && source === 'recorded' && !v.available && !v.on)(readerDebug.state()) && document.getElementById('ui-audio-only').checkVisibility()`);
+for (const theme of ['light', 'dark']) {
+  await run(`reader.setTheme('${theme}')`);
+  await check(`audio-only-${theme}`);
+}
+await command('book-info');
+await sleep(300);
+await expect('Book information: does not say the format and what the book has', `/Format\\s*DAISY 2\\.02\\s*Text and audio\\s*Audio only/.test(document.getElementById('ui-info').textContent)`);
+await press('Escape', 27);
+if (!audioId) problems.push('A book with audio only: not added to My books');
 
 console.log(problems.length ? `\n${problems.length} problems:\n${problems.join('\n')}` : '\nACCESSIBILITY CHECKS PASSED');
 await finish(problems.length ? 1 : 0);

@@ -41,9 +41,9 @@ Play Console, **All apps, Create app**:
     Made by Saksham with blind and low-vision readers, AbleRead puts the screen reader experience first.
 
     READ YOUR WAY
-    • Text: read the book yourself with TalkBack, or press Play to hear it in the phone's voice.
-    • Audio: play the book's recorded human narration (DAISY talking books).
-    • Text and audio: hear the narration while each phrase is highlighted.
+    • Books with text: read the book yourself with TalkBack, or press Play to hear them in the phone's voice.
+    • Talking books: play the recorded human narration (DAISY audio).
+    • Books with text and audio: hear the narration while each phrase is highlighted, or choose the phone's voice instead.
     • Screen reader mode: the whole book as one continuous page of plain text, so TalkBack reads straight through from chapter to chapter, and its reading controls move by heading, link, line or paragraph.
 
     MOVE AROUND A BOOK QUICKLY

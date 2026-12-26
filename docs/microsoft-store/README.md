@@ -88,9 +88,9 @@ What to tell testers:
     It is made by Saksham with blind and low-vision readers.
 
     READ YOUR WAY
-    • Text only: read the book yourself, or press Play to hear it in a Windows voice.
-    • Audio only: play the book's recorded human narration (DAISY talking books).
-    • Text and audio: hear the narration while each phrase is highlighted.
+    • Books with text: read the book yourself, or press Play to hear them in a Windows voice.
+    • Talking books: play the recorded human narration (DAISY audio).
+    • Books with text and audio: hear the narration while each phrase is highlighted, or choose a Windows voice instead.
     • Screen reader mode: the whole book as one page of plain text, read with your screen reader's own keys.
 
     MOVE AROUND A BOOK QUICKLY
@@ -141,7 +141,7 @@ Microsoft asks for a working test account if any part needs a sign-in. **Someone
 
 ## Decisions
 
-**Status.** The tested 0.15.1 was sent for certification on 23 December 2026. It is published automatically once Microsoft approves it.
+**Status.** 0.15.1 was sent for certification on 23 December 2026 and was live by 25 December. The update to 0.16.0 (Store version 1.16.0.0, the new look) was sent on 25 December 2026. It is published automatically once Microsoft approves it.
 
 **Which version.** The first Store version is the **0.15.1 that testers have** (commit `4c4e334`, Store version 1.15.1.0), with one change: the Open log folder fix. It was built in a separate copy of that commit and compared with the testers' installers, file by file. The new look follows as 0.16.0, once testers have tried it. **Never send a package built from newer code under an old version number:** raise the version in `apps/desktop/package.json` first.
 

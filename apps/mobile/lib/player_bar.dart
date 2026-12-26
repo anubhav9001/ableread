@@ -3,50 +3,6 @@ import 'package:flutter/material.dart';
 import 'i18n.dart';
 import 'settings.dart';
 
-/// One way to read: its name, and a line on what it does.
-class ModeChoice {
-  const ModeChoice({required this.value, required this.name, required this.about, required this.enabled});
-
-  final String value;
-  final String name;
-  final String about;
-  final bool enabled;
-}
-
-/// Asks how to read: the ways, each with what it does. Null when closed without choosing.
-Future<String?> chooseMode(BuildContext context, List<ModeChoice> choices, String selected) => showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => SingleChildScrollView(
-        // Clear of the phone's own buttons.
-        padding: EdgeInsets.only(bottom: 16 + MediaQuery.viewPaddingOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Semantics(header: true, child: Text(t('Reading mode'), style: Theme.of(context).textTheme.titleLarge)),
-          ),
-          // Not a RadioGroup: there an arrow key chooses, which would close this at the first press.
-          for (final c in choices)
-            MergeSemantics(
-              child: Semantics(
-                inMutuallyExclusiveGroup: true,
-                checked: c.value == selected,
-                child: ListTile(
-                  enabled: c.enabled,
-                  leading: Icon(c.value == selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: c.value == selected ? Theme.of(context).colorScheme.primary : null),
-                  title: Text(c.name),
-                  subtitle: Text(c.about),
-                  onTap: () => Navigator.pop(context, c.value),
-                ),
-              ),
-            ),
-        ]),
-      ),
-    );
-
 /// Asks for the reading speed.
 Future<double?> chooseSpeed(BuildContext context, double rate) => showDialog<double>(
       context: context,
@@ -66,7 +22,7 @@ bool isShortScreen(BuildContext context) {
 }
 
 /// The reader's controls, at the bottom in reach of a thumb: the place in the book as a slider, the
-/// play buttons, then how the book is read and how fast.
+/// play buttons, then whose voice reads and how fast.
 class PlayerBar extends StatefulWidget {
   const PlayerBar({
     super.key,
@@ -77,8 +33,8 @@ class PlayerBar extends StatefulWidget {
     required this.onSeek,
     required this.onStep,
     required this.buttons,
-    required this.mode,
-    required this.onMode,
+    required this.phoneVoice,
+    required this.onPhoneVoice,
     required this.speed,
     required this.onSpeed,
   });
@@ -97,8 +53,12 @@ class PlayerBar extends StatefulWidget {
 
   /// Previous heading, Previous phrase, Play, Next phrase, Next heading.
   final List<Widget> buttons;
-  final String mode;
-  final VoidCallback onMode;
+
+  /// The phone's voice reads instead of the book's narration.
+  final bool phoneVoice;
+
+  /// Null when the book has no such choice: the checkbox is then off and dimmed.
+  final ValueChanged<bool>? onPhoneVoice;
   final double speed;
   final VoidCallback onSpeed;
 
@@ -168,14 +128,26 @@ class _PlayerBarState extends State<PlayerBar> {
       side(widget.end),
     ]));
     final speedText = '${widget.speed == widget.speed.roundToDouble() ? widget.speed.round() : widget.speed}×';
-    final mode = OutlinedButton(
-      style: chip,
-      onPressed: widget.onMode,
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: Text(widget.mode, semanticsLabel: t('Reading mode: {mode}', {'mode': widget.mode}))),
-        const SizedBox(width: 4),
-        const Icon(Icons.arrow_drop_down),
-      ]),
+    // Short, to leave the room to the book; TalkBack and the More reading options menu say it in full.
+    final voiceText = t("Phone's voice");
+    final onVoice = widget.onPhoneVoice;
+    // One checkbox to TalkBack and to a finger: its box and its words.
+    final voice = MergeSemantics(
+      child: InkWell(
+        onTap: onVoice == null ? null : () => onVoice(!widget.phoneVoice),
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Checkbox(value: widget.phoneVoice, onChanged: onVoice == null ? null : (on) => onVoice(on ?? false)),
+            Flexible(
+                child: Text(voiceText,
+                    semanticsLabel: t("Phone's voice instead of narration"),
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: onVoice == null ? Theme.of(context).disabledColor : scheme.onSurface))),
+            const SizedBox(width: 8),
+          ]),
+        ),
+      ),
     );
     final speed = OutlinedButton(
       style: chip,
@@ -183,14 +155,14 @@ class _PlayerBarState extends State<PlayerBar> {
       child: Text(speedText, semanticsLabel: t('Reading speed: {speed}', {'speed': AppSettings.speedLabel(widget.speed)})),
     );
 
-    // The slider, buttons, mode and speed are in this order for TalkBack however they are laid out.
+    // The slider, buttons, voice and speed are in this order for TalkBack however they are laid out.
     Widget layout(double width) {
       if (!isShortScreen(context)) {
         return Column(mainAxisSize: MainAxisSize.min, children: [
           slider,
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: widget.buttons),
           const SizedBox(height: 4),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [mode, speed]),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, children: [voice, speed]),
         ]);
       }
       // One row, where it leaves the slider enough length: not with very large text or long names.
@@ -205,14 +177,14 @@ class _PlayerBarState extends State<PlayerBar> {
         return w;
       }
 
-      const buttons = 4 * 48 + 56, padding = 2 * 28 + 28 + 3 * 8;
-      final words = [widget.mode, speedText, widget.start, widget.end].map(textWidth).reduce((a, b) => a + b);
+      const buttons = 4 * 48 + 56, padding = 28 + 48 + 8 + 28 + 3 * 8;
+      final words = [voiceText, speedText, widget.start, widget.end].map(textWidth).reduce((a, b) => a + b);
       final play = Row(mainAxisSize: MainAxisSize.min, children: widget.buttons);
       const gap = SizedBox(width: 8);
-      if (width - buttons - padding - words >= 120) return Row(children: [Expanded(child: slider), gap, play, gap, mode, gap, speed]);
+      if (width - buttons - padding - words >= 120) return Row(children: [Expanded(child: slider), gap, play, gap, voice, gap, speed]);
       return Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [Expanded(child: slider), gap, play]),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, children: [mode, speed]),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, children: [voice, speed]),
       ]);
     }
 

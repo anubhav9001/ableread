@@ -131,6 +131,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    widget.store.findKinds().then((found) {
+      if (found && mounted) setState(() {});
+    });
     Shelf.load().then((shelf) {
       if (!mounted) return;
       _search.text = shelf.search;
@@ -140,11 +143,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     rootBundle.load(_sampleAsset).then((_) {
       if (mounted) setState(() => _hasSample = true);
     }, onError: (_) {});
-    // Settings can ask to go straight back into the last book read.
+    // Settings can ask to go straight back into the last book read, if the app was closed in it.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final settings = await AppSettings.load();
-      final id = settings.lastBookId;
-      if (!mounted || !settings.openLastBook || id == null) return;
+      final id = (await AppSettings.load()).bookAtStart;
+      if (!mounted || id == null) return;
       final book = widget.store.books.where((b) => b.id == id).firstOrNull;
       if (book != null) await _open(book);
     });
@@ -374,7 +376,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _open(StoredBook book) async {
     _leaveSearch();
     AppLog.info('book', 'Opening "${book.title}"');
-    (await AppSettings.load()).lastBookId = book.id;
+    (await AppSettings.load())
+      ..lastBookId = book.id
+      ..inBook = true;
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ReaderScreen(store: widget.store, server: widget.server, book: book),
@@ -548,8 +552,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         sliver: SliverGrid.builder(
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(1) < 1.6 ? 180 : 420,
-          // The cover, and room for the title and progress at the reader's text size.
-          mainAxisExtent: 200 + MediaQuery.textScalerOf(context).scale(14) * 6,
+          // The cover, and room for the title, format and progress at the reader's text size.
+          mainAxisExtent: 200 + MediaQuery.textScalerOf(context).scale(14) * 10,
           mainAxisSpacing: 8,
           crossAxisSpacing: 8,
         ),

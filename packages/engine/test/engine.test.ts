@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
 import { parsePackage } from '../src/opf.js';
 import {
-  BRAILLE_NOT_SPOKEN,
   MemoryContainer,
   NarrationTimeline,
   ZipContainer,
@@ -14,6 +13,8 @@ import {
   parseClock,
   previousHeading,
   readingModes,
+  voiceChoice,
+  bookKind,
   type Publication,
   type ReadingMode,
   wrappedBookPath,
@@ -79,7 +80,7 @@ describe('EPUB 3 with media overlays', () => {
     expect(pub.toc[0]!.children[0]).toMatchObject({ label: 'Section 1.1', level: 2, clipIndex: 1 });
     expect(findPage(pub, ' 1 ')?.clipIndex).toBe(2);
 
-    expect(available(pub)).toEqual({ text: 'tts', audio: 'recorded', textAudio: 'recorded' });
+    expect(available(pub)).toEqual({ text: 'tts', audio: 'unavailable', textAudio: 'recorded' });
     expect(defaultReadingMode(pub)).toBe('textAudio');
 
     const timeline = new NarrationTimeline(pub.narration);
@@ -92,7 +93,7 @@ describe('EPUB 3 with media overlays', () => {
   it('falls back to device voice when there is no recorded narration', async () => {
     const pub = await open(epub3({ withOverlay: false }));
     expect(pub.narration).toHaveLength(0);
-    expect(available(pub)).toEqual({ text: 'tts', audio: 'tts', textAudio: 'tts' });
+    expect(available(pub)).toEqual({ text: 'tts', audio: 'unavailable', textAudio: 'unavailable' });
     expect(defaultReadingMode(pub)).toBe('text');
   });
 });
@@ -123,7 +124,7 @@ describe('DAISY 3', () => {
     expect(pub.toc[0]!.children[0]).toMatchObject({ label: 'Chapter A', clipIndex: 1 });
     expect(pub.pageList[0]).toMatchObject({ label: '1', kind: 'normal', clipIndex: 1 });
 
-    expect(available(pub)).toEqual({ text: 'tts', audio: 'recorded', textAudio: 'recorded' });
+    expect(available(pub)).toEqual({ text: 'tts', audio: 'unavailable', textAudio: 'recorded' });
     expect(defaultReadingMode(pub)).toBe('textAudio');
   });
 });
@@ -158,8 +159,59 @@ describe('DAISY 2.02', () => {
     const pub = await open(daisy202FullText());
     expect(pub.readingOrder.map((r) => r.path)).toEqual(['content.html']);
     expect(pub.toc[0]?.clipIndex).toBe(0);
-    expect(available(pub)).toEqual({ text: 'tts', audio: 'recorded', textAudio: 'recorded' });
+    expect(available(pub)).toEqual({ text: 'tts', audio: 'unavailable', textAudio: 'recorded' });
     expect(defaultReadingMode(pub)).toBe('textAudio');
+  });
+});
+
+describe('the device voice instead of the narration', () => {
+  const choice = async (files: Record<string, string | Uint8Array>) => voiceChoice(readingModes(await open(files)));
+
+  it('is a choice only in a book with text and narration', async () => {
+    expect(await choice(daisy202FullText())).toBe('textAudio');
+    expect(await choice(epub3())).toBe('textAudio');
+    expect(await choice(epub3({ withOverlay: false }))).toBeUndefined();
+    expect(await choice(daisy202AudioOnly())).toBeUndefined();
+    expect(await choice(ebraille())).toBeUndefined();
+  });
+
+  it('is a choice where the narration is not linked to the text, which the narration then hides', async () => {
+    const pub = await open(epub3());
+    pub.narration = pub.narration.map((c) => ({ ...c, text: undefined }));
+    expect(voiceChoice(readingModes(pub))).toBe('audio');
+    expect(defaultReadingMode(pub)).toBe('text');
+  });
+
+  it('is not one for braille cells: a narrated eBraille book keeps its narration', async () => {
+    const pub = await open(epub3());
+    pub.format = 'ebraille';
+    expect(voiceChoice(readingModes(pub))).toBeUndefined();
+    expect(defaultReadingMode(pub)).toBe('textAudio');
+    expect(voiceChoice(readingModes(pub, { brailleAsPrint: true }))).toBe('textAudio');
+  });
+});
+
+describe('what a book has', () => {
+  it('is text, audio or both', async () => {
+    const kind = async (files: Record<string, string | Uint8Array>) => bookKind(await open(files));
+    expect(await kind(daisy202FullText())).toBe('textAudio');
+    expect(await kind(epub3())).toBe('textAudio');
+    expect(await kind(epub3({ withOverlay: false }))).toBe('text');
+    expect(await kind(daisy202AudioOnly())).toBe('audio');
+    expect(await kind(ebraille())).toBe('text');
+  });
+
+  it('is only partly narrated, or partly text, when the book says so or few of its documents are narrated', async () => {
+    const pub = await open(epub3());
+    const first = pub.readingOrder[0]!;
+    pub.readingOrder = [...pub.readingOrder, ...['a', 'b', 'c', 'd', 'e'].map((name) => ({ ...first, path: `${name}.xhtml` }))];
+    expect(bookKind(pub)).toBe('partAudio');
+    pub.metadata.multimediaType = 'audioFullText';
+    expect(bookKind(pub)).toBe('textAudio');
+    pub.metadata.multimediaType = 'textPartAudio';
+    expect(bookKind(pub)).toBe('partAudio');
+    pub.metadata.multimediaType = 'audioPartText';
+    expect(bookKind(pub)).toBe('partText');
   });
 });
 
@@ -228,15 +280,14 @@ describe('eBraille', () => {
     expect(defaultReadingMode(pub)).toBe('text');
     const modes = readingModes(pub);
     expect(modes.find((m) => m.mode === 'text')).toMatchObject({ available: true, audioSource: 'none' });
-    expect(modes.find((m) => m.mode === 'audio')).toMatchObject({ available: false, reason: BRAILLE_NOT_SPOKEN });
+    expect(modes.find((m) => m.mode === 'audio')).toMatchObject({ available: false });
     expect(modes.find((m) => m.mode === 'textAudio')).toMatchObject({ available: false });
   });
 
   it('shown as print text (translated by liblouis), it is read like any other book', async () => {
     const pub = await open(ebraille());
     const modes = readingModes(pub, { brailleAsPrint: true });
-    expect(modes.find((m) => m.mode === 'audio')).toMatchObject({ available: true, audioSource: 'tts' });
-    expect(modes.find((m) => m.mode === 'textAudio')).toMatchObject({ available: true, audioSource: 'tts' });
+    expect(modes.find((m) => m.mode === 'text')).toMatchObject({ available: true, audioSource: 'tts' });
   });
 
   it('an ordinary EPUB 3 is still EPUB', async () => {

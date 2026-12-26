@@ -84,7 +84,7 @@
             <p id="ui-playing-title" class="ui-playing-title" dir="auto"></p>
             <p id="ui-playing-place" dir="auto"></p>
           </div>
-          <p>Audio only mode: the text is hidden. Use the Playback menu or its shortcuts to move through the book.</p>
+          <p>The narration plays without text. Use the Playback menu or its shortcuts to move through the book.</p>
         </div>
       </main>
     </div>
@@ -108,10 +108,8 @@
           <select id="ui-player-speed"></select>
         </div>
         <fieldset id="ui-modes" class="ui-modes">
-          <legend class="visually-hidden">Reading mode</legend>
-          <label><input type="radio" name="mode" value="text" /> Text only</label>
-          <label><input type="radio" name="mode" value="audio" /> Audio only</label>
-          <label><input type="radio" name="mode" value="textAudio" /> Text and audio</label>
+          <legend class="visually-hidden">Reading options</legend>
+          <label><input id="ui-voice-choice" type="checkbox" aria-keyshortcuts="Control+Shift+V" disabled /> Windows voice instead of narration</label>
           <span class="ui-modes-divider" aria-hidden="true"></span>
           <label><input id="ui-sr-mode" type="checkbox" aria-keyshortcuts="Control+Shift+R" /> Screen reader mode (plain text)</label>
         </fieldset>
@@ -149,7 +147,7 @@
       <p><button type="button" id="ui-help-guide">Open the user guide</button></p>
       <nav class="ui-help-contents" aria-label="Contents">
         <button type="button" data-help="ui-help-books">Books</button>
-        <button type="button" data-help="ui-help-reading-modes">Reading modes</button>
+        <button type="button" data-help="ui-help-reading-modes">How a book is read</button>
         <button type="button" data-help="ui-help-playback-and-navigation">Playback and navigation</button>
         <button type="button" data-help="ui-help-touch-screen-and-touchpad">Touch screen and touchpad</button>
         <button type="button" data-help="ui-help-moving-around-the-window">Moving around the window</button>
@@ -166,13 +164,12 @@
           <tr><th scope="row">Online libraries</th><td><kbd>Ctrl+L</kbd></td><td>Choose Project Gutenberg or Sugamya Pustakalaya. Search or browse; Gutenberg books download and open in one step. Each list is one Tab stop: Up and Down Arrow move through it, and Enter chooses.</td></tr>
         </tbody>
       </table>
-      <h3 id="ui-help-reading-modes" tabindex="-1">Reading modes</h3>
+      <h3 id="ui-help-reading-modes" tabindex="-1">How a book is read</h3>
       <table aria-labelledby="ui-help-reading-modes">
         <thead><tr><th scope="col">Command</th><th scope="col">Shortcut</th><th scope="col">What it does</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Text only</th><td><kbd>Ctrl+1</kbd></td><td>Shows the text. Play reads it aloud with the Windows voice.</td></tr>
-          <tr><th scope="row">Audio only</th><td><kbd>Ctrl+2</kbd></td><td>Plays the recorded narration (or the Windows voice) with the text hidden.</td></tr>
-          <tr><th scope="row">Text and audio</th><td><kbd>Ctrl+3</kbd></td><td>Plays the narration and highlights each phrase as it is read.</td></tr>
+          <tr><th scope="row">Play</th><td><kbd>Ctrl+Space</kbd></td><td>What the book has decides how it is read. A book with text and narration plays the narration and highlights each phrase. A book with text only is read by the Windows voice. A book with audio only plays its narration.</td></tr>
+          <tr><th scope="row">Windows voice instead of narration</th><td><kbd>Ctrl+Shift+V</kbd></td><td>In a book with both text and narration, the Windows voice reads the text instead. Turn it off to go back to the narration. Also a checkbox in the player; it is not available in other books. Remembered for each book.</td></tr>
           <tr><th scope="row">Faster / Slower</th><td><kbd>Ctrl+]</kbd> / <kbd>Ctrl+[</kbd></td><td>Changes the reading speed, from half speed to three times normal.</td></tr>
         </tbody>
       </table>
@@ -220,7 +217,7 @@
         <tbody>
           <tr><th scope="row">Table of contents</th><td><kbd>Ctrl+T</kbd></td><td>Moves to the contents list; choose an entry to go there.</td></tr>
           <tr><th scope="row">Book text</th><td><kbd>Ctrl+E</kbd></td><td>Moves to your place in the book text, for reading with your screen reader. Tabbing into the text lands there too.</td></tr>
-          <tr><th scope="row">Where am I?</th><td><kbd>Ctrl+I</kbd></td><td>Opens a window with your place (section, heading, page, how far through the book, time left), the reading mode and speed, and how long you have read this book. Escape closes it.</td></tr>
+          <tr><th scope="row">Where am I?</th><td><kbd>Ctrl+I</kbd></td><td>Opens a window with your place (section, heading, page, how far through the book, time left), how the book is read, the speed, and how long you have read this book. Escape closes it.</td></tr>
           <tr><th scope="row">Book information</th><td><kbd>Ctrl+Shift+I</kbd></td><td>Opens a window with everything the book says about itself: title, authors, narrator, publisher, subject, description, format, accessibility, and every other metadata entry. Escape closes it.</td></tr>
           <tr><th scope="row">Settings</th><td><kbd>Ctrl+Comma</kbd></td><td>Reading speed, voice, heading depth, how much of the contents is shown open, text on the toolbar buttons, and screen reader mode.</td></tr>
           <tr><th scope="row">Reading commands</th><td><kbd>F1</kbd></td><td>Shows this list.</td></tr>
@@ -415,7 +412,7 @@
     <dialog id="ui-table-dialog" class="ui-help ui-table-dialog" aria-labelledby="ui-table-title">
       <h2 id="ui-table-title" tabindex="-1">Table</h2>
       <p id="ui-table-help">Move from cell to cell with the arrow keys; Home and End go to the ends of a row, Control+Home and Control+End to the first and last cells. Your screen reader's table commands work too. Escape goes back to the text.</p>
-      <p id="ui-math-help" hidden>The equation in words, then as it is drawn. Escape goes back to the text.</p>
+      <p id="ui-math-help" hidden>The arrow keys read the words; Tab goes to the equation as drawn. Escape goes back to the text.</p>
       <div id="ui-table-body" role="application" aria-roledescription="table window"></div>
       <form method="dialog"><button value="close">Close</button></form>
     </dialog>

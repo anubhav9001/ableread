@@ -18,6 +18,7 @@ import {
   previousHeading,
   previousPage,
   readingModes,
+  voiceChoice,
   type AudioSource,
   type ModeOption,
   type NavItem,
@@ -81,6 +82,7 @@ import { log } from './log';
 import { PlainReader } from './plain-reader';
 import { RecordedPlayer } from './recorded-player';
 import { SpeechPlayer } from './speech-player';
+import { FORMAT_LABELS } from './book-kind';
 import { bookInfoSections, showInfo, type InfoBook, type InfoSection } from './info-dialog';
 import { DisplaySettingsView } from './display-settings';
 import { keepSaved } from './keep-saved';
@@ -118,7 +120,7 @@ const ui = {
   nextHeading: $<HTMLButtonElement>('ui-next-heading'),
   goto: $<HTMLButtonElement>('ui-goto'),
   speed: $<HTMLSelectElement>('ui-speed'),
-  modes: $<HTMLFieldSetElement>('ui-modes'),
+  voiceToggle: $<HTMLInputElement>('ui-voice-choice'),
   srToggle: $<HTMLInputElement>('ui-sr-mode'),
   answerDialog: $<HTMLDialogElement>('ui-answer-dialog'),
   answerTitle: $('ui-answer-title'),
@@ -154,11 +156,11 @@ const ui = {
 };
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-/** A reading mode's name, in the app's language (a function: words are looked up when said). */
+/** How a book is read, in the app's language (a function: words are looked up when said). */
 function modeLabel(m: ReadingMode): string {
+  if (m === 'text' && voiceChoice(modes)) return t('Text and audio, read by the Windows voice');
   return m === 'audio' ? t('Audio only') : m === 'textAudio' ? t('Text and audio') : t('Text only');
 }
-const FORMAT_LABELS = { epub: 'EPUB', daisy3: 'DAISY 3', daisy202: 'DAISY 2.02', ebraille: 'eBraille' }; // Format names: not translated.
 
 const bookUrl = (path: string) => `reader://book/${path.split('/').map(encodeURIComponent).join('/')}`;
 
@@ -268,6 +270,18 @@ const library = new LibraryView(
 
 /** My books is on screen (the window's home), not the reader. A book can stay open meanwhile. */
 let home = true;
+/** Kept for the next start: '1' when AbleRead was closed in My books, '0' when in a book. */
+const CLOSED_AT_HOME_KEY = 'closedInMyBooks';
+function setHome(value: boolean): void {
+  home = value;
+  // The user guide is not a book of the reader's own: what was on screen before it still counts.
+  if (!value && !book?.libraryId) return;
+  try {
+    localStorage.setItem(CLOSED_AT_HOME_KEY, value ? '1' : '0');
+  } catch {
+    // Not saved: the next start goes by the setting alone.
+  }
+}
 /** There are no books yet: the home screen says where one can come from. */
 let libraryEmpty = false;
 
@@ -279,7 +293,7 @@ async function goHome(): Promise<void> {
   // The progress shown for the open book is its place now.
   flushPosition();
   if (!home) playerAtHome = isPlaying();
-  home = true;
+  setHome(true);
   ui.homeBack.hidden = !book;
   await library.open();
   updateTitle();
@@ -291,7 +305,7 @@ async function goHome(): Promise<void> {
 /** Back to the open book, at its place. */
 function leaveHome(): void {
   if (!home || !book) return;
-  home = false;
+  setHome(false);
   applyView();
   updateTitle();
   updateNow();
@@ -480,25 +494,33 @@ void window.reader?.narratorRunning().then((running) => {
 });
 
 /**
- * Shows an equation from screen reader mode on its own, in the table window: its words first
- * (focused, read by any screen reader), then the equation as drawn, which screen readers with
- * their own maths support (NVDA with MathCAT, JAWS) can explore.
+ * Shows an equation from screen reader mode on its own, in the table window: its words first, in a
+ * read-only text box so the arrow keys read them by word and character in any screen reader, then
+ * the equation as drawn, a Tab stop, which screen readers with their own maths support (NVDA, JAWS)
+ * can explore. Not an application as a table is: in one NVDA has no browse mode, so it said a
+ * paragraph's words once and then nothing, and the drawn equation could not be reached.
  */
 function showMath(html: string, words: string): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
   const body = $('ui-table-body');
-  body.setAttribute('aria-roledescription', t('equation window'));
+  body.removeAttribute('role');
+  body.removeAttribute('aria-roledescription');
   $('ui-table-help').hidden = true;
   $('ui-math-help').hidden = false;
-  const said = document.createElement('p');
+  const said = document.createElement('textarea');
   said.className = 'ui-math-words';
-  said.tabIndex = 0;
-  said.textContent = words;
+  said.readOnly = true;
+  said.rows = 1;
+  said.setAttribute('aria-label', t('In words'));
+  said.value = words;
+  // Setting the words leaves the cursor after them.
+  said.setSelectionRange(0, 0);
   const drawn = document.createElement('div');
   drawn.className = 'ui-math-view';
   const template = document.createElement('template');
   template.innerHTML = html;
   drawn.append(template.content);
+  drawn.querySelector('math')?.setAttribute('tabindex', '0');
   body.replaceChildren(said, drawn);
   $('ui-table-title').textContent = t('Equation');
   if (!dialog.open) {
@@ -511,6 +533,7 @@ function showMath(html: string, words: string): void {
 /** Shows a table from screen reader mode as a real table, so table commands work in it. */
 function showTable(html: string, caption: string, rows: number): void {
   const dialog = $<HTMLDialogElement>('ui-table-dialog');
+  $('ui-table-body').setAttribute('role', 'application');
   $('ui-table-body').setAttribute('aria-roledescription', t('table window'));
   $('ui-table-help').hidden = false;
   $('ui-math-help').hidden = true;
@@ -656,22 +679,6 @@ function spokenTime(seconds: number): string {
   return parts.join(' ') || tp('{count} second', '{count} seconds', 0);
 }
 
-/** A mode's reason for being unavailable (the engine's words), in the app's language. */
-function modeReason(reason: string): string {
-  switch (reason) {
-    case 'This book has no text.':
-      return t('This book has no text.');
-    case 'This book has no full text, only audio.':
-      return t('This book has no full text, only audio.');
-    case 'This book has no audio or text to read aloud.':
-      return t('This book has no audio or text to read aloud.');
-    case BRAILLE_NOT_SPOKEN:
-      return brailleNotSpoken();
-    default:
-      return reason;
-  }
-}
-
 /** The engine's BRAILLE_NOT_SPOKEN, in the app's language. */
 function brailleNotSpoken(): string {
   return t(
@@ -803,10 +810,11 @@ async function closeBook(): Promise<void> {
   plain.clear();
   book = undefined;
   setBookContents([]);
+  modes = [];
+  syncModeUi();
   document.body.classList.remove('book-ebraille');
   readingStats.close();
   timeline = new NarrationTimeline([]);
-  modes = [];
   clipIndex = 0;
   place = undefined;
   blocksCache = undefined;
@@ -832,7 +840,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   plain.clear();
 
   book = info;
-  home = false;
+  setHome(false);
   sentPercent = undefined;
   // The last book's paragraphs and place go with it: its chapters may have the same file names
   // (OEBPS/ch1.xhtml), and focus then went to a paragraph no longer on the page, leaving the
@@ -879,7 +887,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   renderToc();
 
   const savedOk = saved && modes.find((m) => m.mode === saved.mode)?.available;
-  await setMode(savedOk ? saved.mode : defaultReadingMode(info, { brailleAsPrint: asPrint }), true);
+  await setMode(savedOk ? saved.mode : defaultReadingMode(info));
   if (saved?.docPath && textResource(saved.docPath) && !usesClips()) {
     await showText({ path: saved.docPath, fragment: saved.fragment }, false);
     const el = saved.block === undefined ? undefined : docBlocks()[saved.block];
@@ -897,7 +905,7 @@ async function openBook(info: BookInfo, note?: string): Promise<void> {
   }
   if (srMode) await showPlain(saved?.plainOffset);
   updateNow();
-  const opened = t('Opened {title}. {mode} mode.', { title: ui.title.textContent ?? '', mode: modeLabel(mode) });
+  const opened = t('Opened {title}. {kind}.', { title: ui.title.textContent ?? '', kind: modeLabel(mode) });
   // Straight into the book, at the saved place, so the screen reader starts reading there. Focus
   // first and the message a moment later: NVDA cut it short when it read the new window title and
   // focus, so the mode wasn't heard (BK-01).
@@ -1086,24 +1094,15 @@ function currentTocItem(): NavItem | undefined {
 
 // ---- modes --------------------------------------------------------------------------
 
-async function setMode(next: ReadingMode, quiet = false): Promise<void> {
-  const option = modes.find((m) => m.mode === next);
-  if (!book || !option) return;
-  if (!option.available) {
-    announce(option.reason ? modeReason(option.reason) : t('{mode} is not available for this book.', { mode: modeLabel(next) }));
-    syncModeUi();
-    return;
-  }
+/** Reads the book this way, from the same place. */
+async function setMode(next: ReadingMode): Promise<void> {
+  if (!book || !modes.some((m) => m.mode === next && m.available)) return;
   const wasPlaying = isPlaying();
   recorded?.pause();
   speech.pause();
 
   // Carry the position across: from the device-voice block back to a clip, or the other way.
-  if (mode !== next && !usesClips() && view.current) {
-    const id = view.current.id || view.current.querySelector('[id]')?.id;
-    const match = id ? book.narration.find((c) => c.text?.fragment === id) : undefined;
-    if (match) clipIndex = match.index;
-  }
+  if (mode !== next && !usesClips() && place) clipIndex = clipNear(place) ?? clipIndex;
   // Without recorded narration the place is a paragraph, not a clip: keep it. Going back to the
   // start of the chapter made Play start at its first line, such as Contents (issue #41).
   const fromClips = usesClips();
@@ -1123,19 +1122,27 @@ async function setMode(next: ReadingMode, quiet = false): Promise<void> {
   }
   syncModeUi();
   updateNow();
-  if (!quiet) announce(t('{mode} mode', { mode: modeLabel(mode) }));
   if (wasPlaying) await play();
 }
 
+/** The Windows voice checkbox and its menu item: only for a book with both text and narration. */
 function syncModeUi(): void {
-  const available = { text: false, audio: false, textAudio: false };
-  for (const m of modes) available[m.mode] = m.available;
-  for (const input of Array.from(ui.modes.querySelectorAll<HTMLInputElement>('input[name="mode"]'))) {
-    const m = input.value as ReadingMode;
-    input.checked = m === mode;
-    input.disabled = !available[m];
+  const available = voiceChoice(modes) !== undefined;
+  const on = available && mode === 'text';
+  ui.voiceToggle.checked = on;
+  ui.voiceToggle.disabled = !available;
+  window.reader.voiceChoiceChanged({ available, on });
+}
+
+/** A book with text and narration: read by the Windows voice instead, or by its narration again. */
+async function toggleWindowsVoice(): Promise<void> {
+  const narrated = voiceChoice(modes);
+  if (!narrated) return announce(t('This is only for books with both text and narration.'));
+  await setMode(mode === 'text' ? narrated : 'text');
+  // On the checkbox itself the screen reader says "checked".
+  if (document.activeElement !== ui.voiceToggle) {
+    announce(mode === 'text' ? t('Reading with the Windows voice.') : t("Reading with the book's narration."));
   }
-  window.reader.modeChanged({ mode, available });
 }
 
 // ---- text display -------------------------------------------------------------------
@@ -1167,7 +1174,7 @@ function showingPlain(): boolean {
   return srMode && mode !== 'audio';
 }
 
-/** Shows the formatted text, the plain-text box, or (audio only mode) neither. */
+/** Shows the formatted text, the plain-text box, or (a book with audio only) neither. */
 function applyView(): void {
   // My books, or the reader with its player.
   document.body.classList.toggle('home', home);
@@ -1192,7 +1199,7 @@ function applyView(): void {
 /** The book the audio view's cover is for. */
 let playingCover: BookInfo | undefined;
 
-/** Audio only mode: the book's cover and title, large. */
+/** A book with audio only: its cover and title, large. */
 async function showPlaying(): Promise<void> {
   if (!book || playingCover === book) return;
   const opened = (playingCover = book);
@@ -1368,6 +1375,17 @@ function clipFor(block: HTMLElement): number | undefined {
   const ids = new Set([block.id, ...Array.from(block.querySelectorAll('[id]'), (e) => e.id)].filter(Boolean));
   const path = view.currentPath.toLowerCase();
   return book.narration.find((c) => c.text?.fragment && c.text.path.toLowerCase() === path && ids.has(c.text.fragment))?.index;
+}
+
+/** The narration clip of a paragraph, or of the nearest one before it (else after it) that has one. */
+function clipNear(block: HTMLElement): number | undefined {
+  const blocks = docBlocks();
+  const at = blocks.indexOf(block);
+  for (const el of [...blocks.slice(0, at + 1).reverse(), ...blocks.slice(at + 1)]) {
+    const clip = clipFor(el);
+    if (clip !== undefined) return clip;
+  }
+  return undefined;
 }
 
 /** While reading aloud: the voice goes on from a paragraph (the reader jumped there). */
@@ -2021,8 +2039,8 @@ function closeTable(): void {
       e.stopPropagation();
       closeTable();
     } else if (e.key === 'Tab') {
-      // Tab stays in the window: the table (its current cell) and the Close button.
-      const stops = [dialog.querySelector<HTMLElement>('[role="grid"] [tabindex="0"], .ui-math-words'), dialog.querySelector('button')].filter((el): el is HTMLElement => !!el);
+      // Tab stays in the window: the table (its current cell), or an equation's words and drawing, and the Close button.
+      const stops = [...dialog.querySelectorAll<HTMLElement>('[role="grid"] [tabindex="0"], .ui-math-words, .ui-math-view > math, button')];
       const i = stops.indexOf(document.activeElement as HTMLElement);
       e.preventDefault();
       stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
@@ -2922,7 +2940,7 @@ function handle(command: Command): void {
   if (command === 'show-highlights') return setHighlightsShown(!highlightsShown);
   if (!book) return announce(t('No book open. Press Control B for My books, or Control O to open a book.'));
   // From My books, a command that moves in the open book goes back to it; Play and the speed don't.
-  if (home && !['toggle-play', 'faster', 'slower', 'sleep-timer', 'where-am-i', 'book-info'].includes(command)) leaveHome();
+  if (home && !['toggle-play', 'faster', 'slower', 'windows-voice', 'sleep-timer', 'where-am-i', 'book-info'].includes(command)) leaveHome();
   // In screen reader mode, headings and pages move the text cursor through the whole book.
   if (showingPlain() && plain.ready && !isPlaying()) {
     const back = command.startsWith('prev-') ? -1 : 1;
@@ -2978,16 +2996,12 @@ function handle(command: Command): void {
       return stepRate(1);
     case 'slower':
       return stepRate(-1);
-    case 'mode-text':
-      return void setMode('text');
-    case 'mode-audio':
-      return void setMode('audio');
-    case 'mode-textAudio':
-      return void setMode('textAudio');
+    case 'windows-voice':
+      return void toggleWindowsVoice();
     case 'focus-toc':
       return focusToc();
     case 'focus-text':
-      return mode === 'audio' ? announce(t('The text is hidden in audio only mode.')) : focusPlace();
+      return mode === 'audio' ? announce(t('The narration plays without text.')) : focusPlace();
     case 'where-am-i':
       return whereAmI();
     case 'book-info':
@@ -3053,6 +3067,8 @@ applyToolbarText();
   select.addEventListener('change', async () => {
     const info = await window.reader.setLanguage(select.value);
     setLanguage(info.language);
+    // The menus are made afresh.
+    syncModeUi();
     translateDom();
     labelToolbar();
     fillSpeeds();
@@ -3244,10 +3260,7 @@ ui.prevPhrase.addEventListener('click', () => handle('prev-phrase'));
 ui.nextPhrase.addEventListener('click', () => handle('next-phrase'));
 ui.nextHeading.addEventListener('click', () => handle('next-heading'));
 ui.goto.addEventListener('click', () => handle('goto-page'));
-ui.modes.addEventListener('change', (event) => {
-  const input = event.target as HTMLInputElement;
-  if (input.name === 'mode') void setMode(input.value as ReadingMode);
-});
+ui.voiceToggle.addEventListener('change', () => handle('windows-voice'));
 window.reader.onCommand(handle);
 showScreenReaderMode();
 // "Version 0.7.1" in My books and in Help, so anyone can tell which build is installed.
@@ -3261,9 +3274,15 @@ applyView();
 
 window.readerDebug = {
   command: handle,
+  /** Screen reader mode: the book's last equation in its window. */
+  openEquation: () => {
+    const item = plain.book?.items.filter((i) => i.kind === 'math').at(-1);
+    if (item) showMath(item.html ?? '', item.label);
+  },
   state: () => ({
     title: book?.metadata.title,
     mode,
+    voiceChoice: { available: !ui.voiceToggle.disabled, on: ui.voiceToggle.checked },
     source: audioSource(),
     clipIndex,
     time: recorded?.time,
@@ -3285,10 +3304,11 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
 void chooseTextBox();
 
 // Start where the reader left off: the book given on the command line; else, if Settings
-// asks for it, the last book read, at its saved place; else My books.
+// asks for it and AbleRead was not closed in My books, the last book read, at its saved place;
+// else My books.
 void window.reader.initialBook().then(async (info) => {
   if (info) return openBook(info);
-  if (settings.openLast) {
+  if (settings.openLast && localStorage.getItem(CLOSED_AT_HOME_KEY) !== '1') {
     const last = (await window.reader.listLibrary())[0];
     if (last) {
       try {

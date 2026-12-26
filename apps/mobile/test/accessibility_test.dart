@@ -65,8 +65,8 @@ late CatalogClient _catalog;
 Future<BookStore> _storeWithBooks(Directory root) async {
   await root.create(recursive: true);
   await File(p.join(root.path, 'books.json')).writeAsString(jsonEncode([
-    {'id': '1', 'title': 'The Making of Modern South Africa', 'authors': <String>[], 'addedAt': '2026-12-01T10:00:00.000', 'format': 'daisy202', 'percent': 38},
-    {'id': '2', 'title': 'Gitanjali', 'authors': ['Rabindranath Tagore'], 'addedAt': '2026-12-02T10:00:00.000', 'format': 'epub', 'finished': true},
+    {'id': '1', 'title': 'The Making of Modern South Africa', 'authors': <String>[], 'addedAt': '2026-12-01T10:00:00.000', 'format': 'daisy202', 'kind': 'textAudio', 'percent': 38},
+    {'id': '2', 'title': 'Gitanjali', 'authors': ['Rabindranath Tagore'], 'addedAt': '2026-12-02T10:00:00.000', 'format': 'epub', 'kind': 'partAudio', 'finished': true},
   ]));
   return BookStore.open(root);
 }
@@ -125,7 +125,7 @@ Future<void> _meetsGuidelines(WidgetTester tester) async {
 }
 
 /// The reader's controls, as the reader shows them.
-Widget _player({ValueChanged<int>? onStep, VoidCallback? onMode, ValueChanged<double>? onSeek}) => Scaffold(
+Widget _player({ValueChanged<int>? onStep, bool voiceChoice = true, ValueChanged<bool>? onPhoneVoice, ValueChanged<double>? onSeek}) => Scaffold(
       bottomNavigationBar: PlayerBar(
         place: 0.38,
         placeWords: '38 percent, Page 38 of 101',
@@ -133,8 +133,8 @@ Widget _player({ValueChanged<int>? onStep, VoidCallback? onMode, ValueChanged<do
         end: '32:40',
         onSeek: onSeek ?? (_) {},
         onStep: onStep ?? (_) {},
-        mode: 'Text and audio',
-        onMode: onMode ?? () {},
+        phoneVoice: false,
+        onPhoneVoice: voiceChoice ? onPhoneVoice ?? (_) {} : null,
         speed: 1.25,
         onSpeed: () {},
         buttons: [
@@ -150,24 +150,26 @@ Widget _player({ValueChanged<int>? onStep, VoidCallback? onMode, ValueChanged<do
       ),
     );
 
-/// A button that opens the choice of reading mode.
-class _ModeHost extends StatelessWidget {
-  const _ModeHost();
+/// A button that opens a sheet of choices, in the app's theme.
+class _SheetHost extends StatelessWidget {
+  const _SheetHost();
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: ElevatedButton(
-            onPressed: () => chooseMode(
-                context,
-                const [
-                  ModeChoice(value: 'text', name: 'Text only', about: 'Shows the text.', enabled: true),
-                  ModeChoice(value: 'audio', name: 'Audio only', about: 'Plays the book aloud.', enabled: false),
-                  ModeChoice(value: 'both', name: 'Text and audio', about: 'Plays the book and highlights the text.', enabled: true),
-                ],
-                'both'),
-            child: const Text('Ask'),
+        body: ElevatedButton(
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            showDragHandle: true,
+            builder: (_) => SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final name in ['First', 'Second', 'Third', 'Fourth'])
+                  ListTile(title: Text(name), subtitle: const Text('A line about this choice, long enough to wrap in large text.')),
+              ]),
+            ),
           ),
+          child: const Text('Ask'),
         ),
       );
 }
@@ -205,13 +207,7 @@ final _screens = <String, (Widget Function(), Future<void> Function(WidgetTester
     null
   ),
   'Player bar': (() => _player(), null),
-  'Reading mode sheet': (
-    () => const _ModeHost(),
-    (tester) async {
-      await tester.tap(find.text('Ask'));
-      await tester.pumpAndSettle();
-    }
-  ),
+  'Player bar, no choice of voice': (() => _player(voiceChoice: false), null),
   'An error panel': (() => Scaffold(body: ErrorPanel(message: 'No connection.', retryLabel: 'Try again', onRetry: () {})), null),
   'Online libraries': (
     () => LibraryScreen(store: _store, server: _server),
@@ -397,7 +393,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('Player: the place is one slider with its page in words; the mode and speed are named', (tester) async {
+    testWidgets('Player: the place is one slider with its page in words; the speed is named', (tester) async {
       final semantics = tester.ensureSemantics();
       final steps = <int>[];
       double? sought;
@@ -420,28 +416,20 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(sought, greaterThan(0.38));
-      expect(tester.getSemantics(find.bySemanticsLabel('Reading mode: Text and audio')), isSemantics(isButton: true));
       expect(tester.getSemantics(find.bySemanticsLabel('Reading speed: 1.25×')), isSemantics(isButton: true));
       semantics.dispose();
     });
 
-    testWidgets('Reading modes: a radio choice, clear of the phone buttons, and arrow keys do not choose', (tester) async {
+    testWidgets("Player: the phone's voice is one checkbox, and off and dimmed where the book has no choice", (tester) async {
       final semantics = tester.ensureSemantics();
-      await _show(tester, const _ModeHost());
-      tester.view.viewPadding = const FakeViewPadding(bottom: 180);
-      tester.view.padding = const FakeViewPadding(bottom: 180);
-      addTearDown(tester.view.resetViewPadding);
-      addTearDown(tester.view.resetPadding);
-      await tester.tap(find.text('Ask'));
-      await tester.pumpAndSettle();
-      final last = find.widgetWithText(ListTile, 'Text and audio');
-      expect(tester.getRect(last).bottom * tester.view.devicePixelRatio, lessThan(tester.view.physicalSize.height - 179.5));
-      expect(tester.getSemantics(last), isSemantics(hasCheckedState: true, isChecked: true, isInMutuallyExclusiveGroup: true, hasTapAction: true));
-      expect(tester.getSemantics(find.widgetWithText(ListTile, 'Audio only')), isSemantics(isChecked: false, isEnabled: false));
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(last, findsOneWidget);
+      bool? chosen;
+      await _show(tester, _player(onPhoneVoice: (on) => chosen = on));
+      final box = find.bySemanticsLabel("Phone's voice instead of narration");
+      expect(tester.getSemantics(box), isSemantics(hasCheckedState: true, isChecked: false, hasEnabledState: true, isEnabled: true, hasTapAction: true));
+      await tester.tap(find.text("Phone's voice"));
+      expect(chosen, isTrue);
+      await _show(tester, _player(voiceChoice: false));
+      expect(tester.getSemantics(box), isSemantics(hasCheckedState: true, isChecked: false, hasEnabledState: true, isEnabled: false, hasTapAction: false));
       semantics.dispose();
     });
 
@@ -458,7 +446,7 @@ void main() {
         await _meetsGuidelines(tester);
         final order = [for (final n in tester.semantics.simulatedAccessibilityTraversal()) n.label.isEmpty ? n.tooltip : n.label];
         expect(order.first, 'Place in the book');
-        expect(order.sublist(order.length - 2), ['Reading mode: Text and audio', 'Reading speed: 1.25×'], reason: 'text $scale');
+        expect(order.sublist(order.length - 2), ["Phone's voice instead of narration", 'Reading speed: 1.25×'], reason: 'text $scale');
       }
       semantics.dispose();
     });
@@ -482,14 +470,14 @@ void main() {
 
     testWidgets('A scroll bar shows that a dialog or sheet has more, and only then', (tester) async {
       Finder barIn(Finder box) => find.descendant(of: box, matching: find.byType(Scrollbar));
-      await _show(tester, const _ModeHost());
+      await _show(tester, const _SheetHost());
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
       final sheet = barIn(find.byType(BottomSheet));
       expect(sheet, findsOneWidget);
       expect(sheet, isNot(paints..rrect()));
       await tester.pumpWidget(const SizedBox());
-      await _show(tester, const _ModeHost(), textScale: 3);
+      await _show(tester, const _SheetHost(), textScale: 3);
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5));
@@ -615,7 +603,7 @@ void main() {
     testWidgets('Help: each group of commands has a heading, and each command is read as one item', (tester) async {
       final semantics = tester.ensureSemantics();
       await _show(tester, const HelpScreen());
-      expect(tester.getSemantics(find.text('Reading modes')), isSemantics(isHeader: true));
+      expect(tester.getSemantics(find.text('How a book is read')), isSemantics(isHeader: true));
       await tester.scrollUntilVisible(find.text('Play or Pause'), 300);
       final play = find.ancestor(of: find.text('Play or Pause'), matching: find.byType(MergeSemantics));
       expect(tester.getSemantics(play), isSemantics(label: 'Play or Pause\nStarts or stops reading from the current phrase.'));

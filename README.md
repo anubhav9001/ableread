@@ -26,10 +26,10 @@ An accessible book reader in the style of Thorium, connected to Sugamya Pustakal
 
 Opens EPUB 2/3 (with media overlays), DAISY 3 and DAISY 2.02 into one publication model:
 metadata, reading order, table of contents, page list, and a list of narration clips
-(text phrase + audio slice) that drives all three reading modes:
+(text phrase + audio slice) that drives the three ways of reading. The book decides which:
 
-- **text**: text only, optionally read aloud with the device voice
-- **audio**: recorded narration (or device voice), navigating by heading, page and phrase
+- **text**: text, read aloud with the device voice (also the reader's choice in a book with both)
+- **audio**: recorded narration, navigating by heading, page and phrase
 - **textAudio**: narration with the current phrase highlighted
 
 ```bash
@@ -59,7 +59,7 @@ All commands are in the menu bar with their shortcuts:
 | Next / previous heading | Alt+Down / Alt+Up |
 | Next / previous page | Alt+Page Down / Alt+Page Up |
 | Go to page | Ctrl+G |
-| Text only / Audio only / Text and audio | Ctrl+1 / Ctrl+2 / Ctrl+3 |
+| Windows voice instead of narration (books with both) | Ctrl+Shift+V |
 | Faster / slower | Ctrl+] / Ctrl+[ |
 | Table of contents / book text | Ctrl+T / Ctrl+E |
 | Where am I | Ctrl+I |

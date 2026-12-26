@@ -18,7 +18,7 @@ Tester builds aren't in the Play Store and aren't signed with a Windows publishe
 
 ## Does AbleRead remember where I stopped?
 
-Yes, for each book, down to the paragraph, in every reading mode. That includes where TalkBack, NVDA or JAWS read up to on their own.
+Yes, for each book, down to the paragraph, with the narration and with the device's voice. That includes where TalkBack, NVDA or JAWS read up to on their own.
 
 ## Sometimes I hear a line or two again when I come back. Why?
 

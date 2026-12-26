@@ -75,6 +75,7 @@ class NavEntry {
   }
 }
 
+/// How a book is read. The book decides, not the reader (the engine's readingModes).
 enum ReadingMode {
   text,
   audio,
@@ -86,22 +87,25 @@ enum ReadingMode {
         audio => t('Audio only'),
         textAudio => t('Text and audio'),
       };
-
-  String get shortLabel => switch (this) {
-        text => t('Text'),
-        audio => t('Audio'),
-        textAudio => t('Both'),
-      };
 }
 
+/// What a book has, in words: the engine's BookKind ('text', 'audio', 'textAudio', 'partText' or 'partAudio').
+String? kindLabel(String? kind) => switch (kind) {
+      'text' => t('Text only'),
+      'audio' => t('Audio only'),
+      'textAudio' => t('Full text and full audio'),
+      'partText' => t('Full audio and part of the text'),
+      'partAudio' => t('Full text and part of the audio'),
+      _ => null,
+    };
+
 class ModeOption {
-  const ModeOption(this.mode, this.available, this.audioSource, this.reason);
+  const ModeOption(this.mode, this.available, this.audioSource);
 
   factory ModeOption.fromJson(Map<String, dynamic> json) => ModeOption(
         ReadingMode.values.byName(json['mode'] as String),
         json['available'] as bool,
         json['audioSource'] as String,
-        json['reason'] as String?,
       );
 
   final ReadingMode mode;
@@ -109,7 +113,6 @@ class ModeOption {
 
   /// 'recorded', 'tts' or 'none'.
   final String audioSource;
-  final String? reason;
 }
 
 class OpenedBook {
@@ -130,6 +133,7 @@ class OpenedBook {
         duration = (json['duration'] as num).toDouble(),
         sectionStarts = [for (final s in json['sectionStarts'] as List) (s as num).toDouble()],
         format = json['publication']['format'] as String,
+        kind = json['kind'] as String?,
         brailleAsPrint = json['brailleAsPrint'] == true,
         narrators = [for (final a in (json['publication']['metadata']['narrators'] as List?) ?? const []) a as String],
         language = json['publication']['metadata']['language'] as String?,
@@ -171,6 +175,9 @@ class OpenedBook {
   /// For Book information: what the book says about itself (see the engine's Metadata).
   final String format;
 
+  /// What the book has (the engine's BookKind), for [kindLabel].
+  final String? kind;
+
   /// An eBraille book shown as print text (translated back from braille).
   final bool brailleAsPrint;
   final List<String> narrators;
@@ -194,6 +201,12 @@ class OpenedBook {
   final List<String> pageLabels;
 
   ModeOption option(ReadingMode mode) => modes.firstWhere((m) => m.mode == mode);
+
+  /// The mode with the book's own narration, when the reader can have the phone's voice (mode text)
+  /// instead of it: only in a book with both text and narration (the engine's voiceChoice).
+  ReadingMode? get narratedMode => option(ReadingMode.text).audioSource != 'tts'
+      ? null
+      : modes.where((m) => m.audioSource == 'recorded').firstOrNull?.mode;
 }
 
 class TextBlock {

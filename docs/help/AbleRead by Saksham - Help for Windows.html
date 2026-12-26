@@ -16,7 +16,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <li><a href="#chapter-2">Chapter 2. The window</a></li>
 <li><a href="#chapter-3">Chapter 3. Getting books</a></li>
 <li><a href="#chapter-4">Chapter 4. My books</a></li>
-<li><a href="#chapter-5">Chapter 5. Reading modes</a></li>
+<li><a href="#chapter-5">Chapter 5. How a book is read</a></li>
 <li><a href="#chapter-6">Chapter 6. Listening</a></li>
 <li><a href="#chapter-7">Chapter 7. Moving through a book</a></li>
 <li><a href="#chapter-8">Chapter 8. Reading with a screen reader</a></li>
@@ -80,7 +80,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <li><strong>Contents:</strong> the book's chapters and sections.</li>
 <li><strong>Where you are:</strong> the current heading and page.</li>
 <li><strong>The book's text.</strong></li>
-<li><strong>The player:</strong> the Place in the book slider, the reading buttons, the speed and the reading mode.</li>
+<li><strong>The player:</strong> the Place in the book slider, the reading buttons, the speed, and two checkboxes: Windows voice instead of narration, and Screen reader mode.</li>
 </ol>
 <p>Tab moves from one part to the next. The toolbar, the contents and the reading buttons are each one Tab stop: use the arrow keys inside them, and Home and End for the first and last.</p>
 <h3 id="go-to-the-book-text">Go to the book text</h3>
@@ -161,8 +161,11 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <p><strong>What it does:</strong> Shows your books as a list, or as a grid with covers.</p>
 <p><strong>When to use it:</strong> A list is quicker with a screen reader. A grid helps if you know books by their covers.</p>
 <p><strong>How to use it:</strong> Press <strong>Search, sort and filter</strong>, then choose from <strong>Show as</strong>.</p>
+<h3 id="format-text-and-audio">Format, text and audio</h3>
+<p><strong>What it does:</strong> Every book in My books says its format (EPUB, DAISY 2.02, DAISY 3 or eBraille) and what it has: <strong>Text only</strong>, <strong>Audio only</strong>, or <strong>Full text and full audio</strong>. A book with only part of its text or audio says so.</p>
+<p><strong>When to use it:</strong> You want to know before opening a book if it has recorded narration, or if there is text to read.</p>
 <h3 id="book-details">Book details</h3>
-<p><strong>What it does:</strong> Shows the title, author, narrator, language, format, publisher, dates, your tags, and what the book says about its accessibility.</p>
+<p><strong>What it does:</strong> Shows the title, author, narrator, language, format, whether it has text, audio or both, publisher, dates, your tags, and what the book says about its accessibility.</p>
 <p><strong>When to use it:</strong> You have two copies of a book, or want to know if it has narration before you open it.</p>
 <p><strong>Shortcut:</strong> Alt+Enter, on the book</p>
 <h3 id="tags">Tags</h3>
@@ -181,20 +184,22 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <p><strong>What it does:</strong> Closes the book and goes back to My books. Your place is kept.</p>
 <p><strong>When to use it:</strong> You have stopped reading for now.</p>
 <p><strong>Shortcut:</strong> Ctrl+W</p>
-<h2 id="chapter-5">Chapter 5. Reading modes</h2>
-<p>A reading mode decides what you see and hear. The app remembers it. A mode the book can't support is not available.</p>
-<h3 id="text-only">Text only</h3>
+<h2 id="chapter-5">Chapter 5. How a book is read</h2>
+<p>What the book has decides how it is read. There is nothing to choose, except in a book with both text and narration.</p>
+<h3 id="a-book-with-text-only">A book with text only</h3>
 <p><strong>What it does:</strong> Shows the text. Play reads it with a Windows voice.</p>
-<p><strong>When to use it:</strong> The book has no recording, you want to read with your own screen reader, or you prefer a computer voice.</p>
-<p><strong>Shortcut:</strong> Ctrl+1</p>
-<h3 id="audio-only">Audio only</h3>
-<p><strong>What it does:</strong> Plays the recorded narration with the text hidden. If there is no recording, a Windows voice reads.</p>
-<p><strong>When to use it:</strong> You only want to listen.</p>
-<p><strong>Shortcut:</strong> Ctrl+2</p>
-<h3 id="text-and-audio">Text and audio</h3>
+<p><strong>When to use it:</strong> You want to read with your own screen reader, or listen to a book that has no recording.</p>
+<h3 id="a-book-with-audio-only">A book with audio only</h3>
+<p><strong>What it does:</strong> Plays the recorded narration. There is no text to show, so you see the book's cover and title.</p>
+<p><strong>When to use it:</strong> You listen, and move by heading, page or phrase.</p>
+<h3 id="a-book-with-text-and-audio">A book with text and audio</h3>
 <p><strong>What it does:</strong> Plays the narration and highlights each phrase as it is read.</p>
 <p><strong>When to use it:</strong> You follow the words while you listen, for example with low vision or dyslexia, or to learn spellings.</p>
-<p><strong>Shortcut:</strong> Ctrl+3</p>
+<h3 id="windows-voice-instead-of-narration">Windows voice instead of narration</h3>
+<p><strong>What it does:</strong> In a book with text and audio, a Windows voice reads the text and the narration is not played. Your place stays the same. The app remembers it for each book. In other books the checkbox is not available.</p>
+<p><strong>When to use it:</strong> The recording is unclear, or you prefer a voice you know.</p>
+<p><strong>How to use it:</strong> The <strong>Windows voice instead of narration</strong> checkbox in the player, or the <strong>Reading</strong> menu. Turn it off to go back to the narration.</p>
+<p><strong>Shortcut:</strong> Ctrl+Shift+V</p>
 <h3 id="screen-reader-mode">Screen reader mode</h3>
 <p><strong>What it does:</strong> Shows the whole book as plain text in one text box. Single keys move by heading, page, table and more.</p>
 <p><strong>When to use it:</strong> You read with NVDA, JAWS or Narrator. <a href="#chapter-8">Chapter 8</a> explains it.</p>
@@ -226,7 +231,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <p><strong>When to use it:</strong> You want to read a textbook without a page number or note breaking the sentence.</p>
 <p><strong>How to use it:</strong> Settings (Ctrl+Comma), <strong>Reading aloud</strong>.</p>
 <h3 id="choose-the-voice">Choose the voice</h3>
-<p><strong>What it does:</strong> Sets the Windows voice for books without narration. <strong>Automatic</strong> reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if Windows has one.</p>
+<p><strong>What it does:</strong> Sets the Windows voice, for books without narration and for <strong>Windows voice instead of narration</strong>. <strong>Automatic</strong> reads each passage in its own language, so a Hindi paragraph in an English book gets a Hindi voice, if Windows has one.</p>
 <p><strong>When to use it:</strong> You don't like the current voice, or a book is in more than one language.</p>
 <p><strong>How to use it:</strong> Settings, <strong>Reading aloud</strong>. To add a language to Windows, open Windows Settings, Time and language, Language and region, and add the language with Speech ticked.</p>
 <h2 id="chapter-7">Chapter 7. Moving through a book</h2>
@@ -271,7 +276,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <p><strong>When to use it:</strong> You have read a footnote and want to go on with the sentence.</p>
 <p><strong>Shortcut:</strong> Backspace to go back, Shift+Backspace to go forward</p>
 <h3 id="where-am-i">Where am I?</h3>
-<p><strong>What it does:</strong> Opens a window with your heading, section and page, how far through the book you are, the time left, the reading mode and speed, and how long you have read this book.</p>
+<p><strong>What it does:</strong> Opens a window with your heading, section and page, how far through the book you are, the time left, how the book is read, the speed, and how long you have read this book.</p>
 <p><strong>When to use it:</strong> You have lost track, or want to note your place.</p>
 <p><strong>Shortcut:</strong> Ctrl+I. Escape closes it.</p>
 <h2 id="chapter-8">Chapter 8. Reading with a screen reader</h2>
@@ -362,6 +367,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <h3 id="equations">Equations</h3>
 <p><strong>What it does:</strong> Maths is read in words, in English or Hindi to match the book. Opening an equation shows it on its own, in words and as drawn.</p>
 <p><strong>When to use it:</strong> You read maths or science books, and want to go through an equation slowly.</p>
+<p><strong>How to use it:</strong> In the equation window, the arrow keys read the words. Tab goes to the equation as drawn: NVDA and JAWS read it with their own maths support, and Enter in NVDA starts moving through its parts.</p>
 <p><strong>Shortcut:</strong> In screen reader mode, M goes to the next equation, and Enter opens it. Escape closes it.</p>
 <h3 id="pictures">Pictures</h3>
 <p><strong>What it does:</strong> Opens a picture as large as the window, with its description.</p>
@@ -460,7 +466,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 </tbody>
 </table>
 <h3 id="open-the-last-book-when-the-app-starts">Open the last book when the app starts</h3>
-<p><strong>What it does:</strong> Goes straight to the book you read last, at your place.</p>
+<p><strong>What it does:</strong> Goes straight to the book you read last, at your place. If you were in My books when you closed AbleRead, it starts in My books.</p>
 <p><strong>When to use it:</strong> You usually read one book at a time.</p>
 <p><strong>How to use it:</strong> Settings, <strong>General</strong>.</p>
 <h3 id="touch-screen-and-touchpad-gestures">Touch screen and touchpad gestures</h3>
@@ -491,7 +497,7 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 </table>
 <p>In a right-to-left book, such as Urdu or Arabic, swipe right to go on.</p>
 <h3 id="book-information">Book information</h3>
-<p><strong>What it does:</strong> Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility.</p>
+<p><strong>What it does:</strong> Shows everything the open book says about itself, such as author, narrator, publisher, subject and accessibility. It also gives the format, and whether the book has text, audio or both.</p>
 <p><strong>When to use it:</strong> You need details for a reference, or want to know what the book offers.</p>
 <p><strong>Shortcut:</strong> Ctrl+Shift+I</p>
 <h3 id="report-a-problem">Report a problem</h3>
@@ -552,16 +558,8 @@ code{background:var(--soft);padding:.1em .3em}.skip{position:absolute;left:-999r
 <td>Ctrl+Space</td>
 </tr>
 <tr>
-<td>Text only</td>
-<td>Ctrl+1</td>
-</tr>
-<tr>
-<td>Audio only</td>
-<td>Ctrl+2</td>
-</tr>
-<tr>
-<td>Text and audio</td>
-<td>Ctrl+3</td>
+<td>Windows voice instead of narration</td>
+<td>Ctrl+Shift+V</td>
 </tr>
 <tr>
 <td>Screen reader mode on or off</td>

@@ -1,10 +1,10 @@
 import type { PublicationData } from './model.js';
 
 /**
- * The three ways of reading a book, as in Thorium:
- * - text: read the text on screen (optionally aloud with the device voice)
- * - audio: listen, navigating by heading/page/phrase, with no text shown
- * - textAudio: listen with the current phrase highlighted in the text
+ * How a book is read. The book decides, not the reader (see readingModes):
+ * - text: the text on screen, read aloud by the device voice
+ * - audio: recorded narration, navigating by heading/page/phrase, with no text shown
+ * - textAudio: recorded narration, with the current phrase highlighted in the text
  */
 export type ReadingMode = 'text' | 'audio' | 'textAudio';
 
@@ -15,8 +15,6 @@ export interface ModeOption {
   mode: ReadingMode;
   available: boolean;
   audioSource: AudioSource;
-  /** Why the mode is unavailable, for announcing to the user. */
-  reason?: string;
 }
 
 export interface BookContent {
@@ -38,6 +36,30 @@ export function bookContent(pub: PublicationData): BookContent {
   };
 }
 
+/**
+ * What a book has, as the reader is told it in My books and Book information: all its text and audio,
+ * one of them only in part, or just one of them.
+ */
+export type BookKind = 'text' | 'audio' | 'textAudio' | 'partText' | 'partAudio';
+
+export function bookKind(pub: PublicationData): BookKind {
+  if (defaultReadingMode(pub) === 'audio') return 'audio';
+  const { hasRecordedAudio, hasSyncedAudio } = bookContent(pub);
+  if (!hasRecordedAudio) return 'text';
+  const type = multimediaType(pub);
+  if (type === 'audioparttext') return 'partText';
+  if (type === 'textpartaudio') return 'partAudio';
+  if (!hasSyncedAudio || type === 'audiofulltext') return 'textAudio';
+  // Not said by the book (an EPUB never does): most of its documents are narrated, or only some (a cover or notes often aren't).
+  const narrated = new Set(pub.narration.filter((c) => c.audio && c.text).map((c) => c.text!.path.toLowerCase()));
+  return pub.readingOrder.filter((r) => narrated.has(r.path.toLowerCase())).length * 2 < pub.readingOrder.length ? 'partAudio' : 'textAudio';
+}
+
+/** The DAISY multimedia type the book declares, in one spelling. */
+function multimediaType(pub: PublicationData): string {
+  return pub.metadata.multimediaType?.toLowerCase().replace(/[\s_-]/g, '') ?? '';
+}
+
 /** Why an eBraille book without recorded narration can't be read aloud: the device voice would read braille cells by their dot numbers. */
 export const BRAILLE_NOT_SPOKEN =
   "This is a braille book (eBraille): its text is braille cells, which the device voice can't read aloud. Read it on screen or on a braille display.";
@@ -47,56 +69,33 @@ export interface ModeContext {
   brailleAsPrint?: boolean;
 }
 
+/**
+ * The modes this book has. A text book has only text and an audio book only audio. A book with both
+ * has its narration (with the text, when they are linked) and, as the reader's one choice, the text
+ * read by the device voice instead: see voiceChoice.
+ */
 export function readingModes(pub: PublicationData, context: ModeContext = {}): ModeOption[] {
   const { hasFullText, hasRecordedAudio, hasSyncedAudio } = bookContent(pub);
-  // eBraille shown as braille: read on screen or a braille display; only recorded narration can be
-  // heard. Shown as print text, it is read like any other book.
-  if (pub.format === 'ebraille' && !context.brailleAsPrint) {
-    return [
-      { mode: 'text', available: hasFullText, audioSource: 'none', reason: hasFullText ? undefined : 'This book has no text.' },
-      {
-        mode: 'audio',
-        available: hasRecordedAudio,
-        audioSource: hasRecordedAudio ? 'recorded' : 'none',
-        reason: hasRecordedAudio ? undefined : BRAILLE_NOT_SPOKEN,
-      },
-      {
-        mode: 'textAudio',
-        available: hasSyncedAudio,
-        audioSource: hasSyncedAudio ? 'recorded' : 'none',
-        reason: hasSyncedAudio ? undefined : BRAILLE_NOT_SPOKEN,
-      },
-    ];
-  }
-  const noText = 'This book has no full text, only audio.';
+  // The device voice can't read braille cells. Shown as print text, eBraille is read like any other book.
+  const spoken = pub.format !== 'ebraille' || !!context.brailleAsPrint;
+  const option = (mode: ReadingMode, available: boolean, source: AudioSource): ModeOption => ({ mode, available, audioSource: available ? source : 'none' });
   return [
-    {
-      mode: 'text',
-      available: hasFullText,
-      audioSource: hasFullText ? 'tts' : 'none',
-      reason: hasFullText ? undefined : noText,
-    },
-    {
-      mode: 'audio',
-      available: hasRecordedAudio || hasFullText,
-      audioSource: hasRecordedAudio ? 'recorded' : hasFullText ? 'tts' : 'none',
-      reason: hasRecordedAudio || hasFullText ? undefined : 'This book has no audio or text to read aloud.',
-    },
-    {
-      mode: 'textAudio',
-      available: hasFullText,
-      audioSource: hasSyncedAudio ? 'recorded' : hasFullText ? 'tts' : 'none',
-      reason: hasFullText ? undefined : noText,
-    },
+    option('text', hasFullText && (spoken || !hasSyncedAudio), spoken ? 'tts' : 'none'),
+    option('audio', hasRecordedAudio && !hasSyncedAudio, 'recorded'),
+    option('textAudio', hasSyncedAudio, 'recorded'),
   ];
 }
 
-/** The mode a book should open in, following its declared DAISY multimedia type when there is one. */
-export function defaultReadingMode(pub: PublicationData, context: ModeContext = {}): ReadingMode {
+/** The mode with the book's own narration, when the reader can have the device voice (mode text) instead of it. */
+export function voiceChoice(modes: ModeOption[]): ReadingMode | undefined {
+  if (!modes.some((m) => m.mode === 'text' && m.audioSource === 'tts')) return undefined;
+  return modes.find((m) => m.audioSource === 'recorded')?.mode;
+}
+
+/** The mode a book first opens in: with its narration, unless that would hide text it says it is made of. */
+export function defaultReadingMode(pub: PublicationData): ReadingMode {
   const { hasFullText, hasRecordedAudio, hasSyncedAudio } = bookContent(pub);
-  if (pub.format === 'ebraille' && !context.brailleAsPrint) return hasFullText ? 'text' : 'audio';
-  const type = pub.metadata.multimediaType?.toLowerCase().replace(/[\s_-]/g, '');
-  if (type === 'audioonly' || type === 'audioncc' || type === 'audioncx' || !hasFullText) return 'audio';
-  if (type === 'textncx' || type === 'textncc' || !hasRecordedAudio) return 'text';
-  return hasSyncedAudio ? 'textAudio' : 'text';
+  if (hasSyncedAudio) return 'textAudio';
+  if (!hasFullText || (hasRecordedAudio && ['audioonly', 'audioncc', 'audioncx'].includes(multimediaType(pub)))) return 'audio';
+  return 'text';
 }

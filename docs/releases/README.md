@@ -2,6 +2,7 @@
 
 | Version | Date | Platforms | Notes |
 |---|---|---|---|
+| 0.16.0 | 25 December 2026 | Android, Windows | [The new look, simpler My books, modes chosen by the book, a user guide, and fixes](0.16.0.md) |
 | 0.15.1 | 21 December 2026 | Android, Windows | [Fixes from your 0.15.0 reports, and My books: search, sort, filter, tags and covers](0.15.1.md) |
 | 0.15.0 | 13 December 2026 | Android, Windows | [Swipe gestures, TalkBack actions on the Play button, App language](0.15.0.md) |
 | 0.14.1 | 11 December 2026 | Android, Windows | [Easier first screen, fewer Tab stops in online libraries, Settings in tabs, simpler menus](0.14.1.md) |
